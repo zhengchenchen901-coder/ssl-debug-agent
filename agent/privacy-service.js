@@ -217,6 +217,24 @@ export class PrivacyService {
   async close() { this.failed = true; await this.worker?.terminate(); }
 }
 
+// Fixed vocabulary: a remote prerequisite failure is not a local-store outage.
+// Never forward remote messages, documents, paths or arbitrary error fields.
+async function executionRiskDispatch(dispatch, instanceId, route, body) {
+  const codes = {
+    MONGODB_EXECUTION_PREIMAGE_CHANGED: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
+    MONGODB_MUTATION_CONFLICT: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
+    MONGODB_EXECUTION_REVIEW_CONFLICT: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT",
+    MONGODB_EXECUTION_REVIEW_TOO_LARGE: "BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE",
+    MONGODB_EXECUTION_REVIEW_EXPIRED: "BUSINESS_EXECUTION_RISK_EXPIRED",
+    MONGODB_MUTATION_TARGET_NOT_FOUND: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_TARGET_EXISTS: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_TARGET_AMBIGUOUS: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_COLLECTION_IDENTITY_CHANGED: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_BUSY: "BUSINESS_EXECUTION_RISK_REMOTE_BUSY",
+  };
+  try { return await dispatch(instanceId, route, body); }
+  catch (error) { if (codes[error.code]) throw privacyError(codes[error.code]); throw error; }
+}
 // This authenticated protocol exposes only bounded operations. The recovery MCP
 // tool delegates here; it never receives capabilities or supplies remote proof.
 export async function privacyRequest(service, input, { instance, origin, dispatch, preflight, historicalEvidence } = {}) {
@@ -286,7 +304,7 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       if (context.existing) return context.existing;
       const b = context.binding;
       // Only Manager-fetched fixed-helper observations enter the protected store.
-      const observed = await dispatch(b.instanceId, "/mongodb/imports/execution-review", {
+      const observed = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-review", {
         binding: b, _businessExecution: b.execution, operationId: input.operationId, timeoutMs: input.timeoutMs, deadlineAt: input.deadlineAt });
       if (observed?.ok !== true) throw privacyError("BUSINESS_EXECUTION_RISK_OBSERVATION_REQUIRED");
       return service.call("execution_risk_prepare", { ...input, context, proposal: observed.proposal, proposalDigest: observed.proposalDigest });
@@ -296,7 +314,7 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       const reserved = await service.call("execution_risk_reserve", input);
       if (reserved.done) { const { done, ...result } = reserved; return result; }
       const b = reserved.binding;
-      const result = await dispatch(b.instanceId, "/mongodb/imports/execution-continue", { ...reserved,
+      const result = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-continue", { ...reserved,
         _businessExecution: b.execution, operationId: input.operationId, timeoutMs: input.timeoutMs, deadlineAt: input.deadlineAt });
       return service.call("execution_risk_result", { ...input, result });
     }
@@ -470,7 +488,7 @@ export function installPrivacyRoutes(app, { directory, registry, service, dispat
       response.json({ ok: true, result });
     } catch (error) {
       response.status(409).json({ ok: false, error: { code: error.code?.startsWith("BUSINESS_") ? error.code : "BUSINESS_STORAGE_UNAVAILABLE",
-        message: error.code === "BUSINESS_DISPOSITION_INPUT_INVALID" ? "Risk replacement input failed bulk validation; inspect the exact original and proposed first chunks. No request was dispatched." : privacyError().message,
+        message: error.code === "BUSINESS_DISPOSITION_INPUT_INVALID" ? "Risk replacement input failed bulk validation; inspect the exact original and proposed first chunks. No request was dispatched." : privacyError(error.code).message,
         retriable: false, ...(importReviewDiagnostic(error.inputDiagnostic) ? { inputDiagnostic: importReviewDiagnostic(error.inputDiagnostic) } : {}) } });
     }
   });

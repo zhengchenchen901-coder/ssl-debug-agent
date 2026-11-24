@@ -102,7 +102,7 @@ test("old prepare approval, caller proof and cross-context requests cannot autho
 test("UUID change, duplicates and expiry never silently change approved plan; expired drafts retain revisions", async t => {
   const x = await executionRiskFixture(t), { f } = x, p = await x.prepare(); await x.approve(p);
   f.h.state.collectionUuid = "new-after-review";
-  await assert.rejects(x.continue(p), { code: "MONGODB_EXECUTION_REVIEW_CONFLICT" });
+  await assert.rejects(x.continue(p), { code: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT" });
   assert.equal((await x.pub({ mode: "inspect_execution_risk", riskPlanId: p.riskPlanId })).state, "reserved");
   assert.equal(f.call("inspect_operation", { id: x.intent.id }).state, "uncertain");
   const y = await executionRiskFixture(t), draft = await y.prepare(); y.f.advance(900001);
@@ -188,7 +188,7 @@ test("remote old-journal lock rejection releases the separate global lock withou
   const x = await executionRiskFixture(t), p = await x.prepare(); await x.approve(p);
   const lock = "/tmp/remote-debug-agent/mutations/" + x.batch.mutationId + "/.lock";
   x.f.h.files.set(lock, "synthetic-live-owner");
-  await assert.rejects(x.continue(p), { code: "MONGODB_MUTATION_BUSY" });
+  await assert.rejects(x.continue(p), { code: "BUSINESS_EXECUTION_RISK_REMOTE_BUSY" });
   assert.equal(x.f.h.files.get(lock), "synthetic-live-owner");
   assert.equal(x.f.h.files.has("/tmp/remote-debug-agent/mutations/import-control-lock/.lock"), false);
   assert.equal((await x.pub({ mode: "inspect_execution_risk", riskPlanId: p.riskPlanId })).state, "reserved");
@@ -197,12 +197,12 @@ test("remote old-journal lock rejection releases the separate global lock withou
 test("duplicate prerequisites, wrong execution operation and changed UUID cannot enter human approval", async t => {
   const x = await executionRiskFixture(t), { f } = x;
   f.h.state.rows.set(f.h.key(f.candidate.documents[0]._id), f.candidate.documents[0]);
-  await assert.rejects(x.prepare(), { code: "MONGODB_MUTATION_TARGET_EXISTS" }); f.h.state.rows.clear();
+  await assert.rejects(x.prepare(), { code: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED" }); f.h.state.rows.clear();
   const context = f.call("execution_risk_context", { id: x.intent.id, riskPlanId: x.lineage.riskPlanId });
   const b = context.binding;
   await assert.rejects(f.h.run({ mode: "execution_risk_review", binding: b, _businessExecution: { ...b.execution, operationId: "different-operation" } }), { code: "MONGODB_EXECUTION_REVIEW_CONFLICT" });
   const p = await x.prepare(); await x.approve(p);
   // UUID is a prerequisite, never silently changed under an approved hash.
   f.h.state.collectionUuid = "recreated-after-approval";
-  await assert.rejects(x.continue(p), { code: "MONGODB_EXECUTION_REVIEW_CONFLICT" }); assert.equal(f.h.state.rows.size, 0);
+  await assert.rejects(x.continue(p), { code: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT" }); assert.equal(f.h.state.rows.size, 0);
 });

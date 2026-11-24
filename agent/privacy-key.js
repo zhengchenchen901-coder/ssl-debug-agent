@@ -3,7 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import windowsPrivacy from "../plugins/remote-debug-agent/windows-privacy.cjs";
 
 export function privacyError(code = "BUSINESS_STORAGE_UNAVAILABLE") {
-  return Object.assign(new Error("Protected local storage is unavailable; no business operation was replayed."), { code, statusCode: 409, retriable: false });
+  const messages = {
+    BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED: "Current documents differ from the original immutable preimages. No risk plan or business retry was authorized; original outcome remains unknown.",
+    BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT: "Original remote execution facts or reviewed prerequisites changed. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE: "The exact execution review exceeds the bounded review size. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_TARGET_CHANGED: "Execution review target prerequisites changed. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REMOTE_BUSY: "The remote journal is busy. No lock was cleared and no business retry was authorized.",
+  };
+  return Object.assign(new Error(messages[code] || "Protected local storage is unavailable; no business operation was replayed."), { code, statusCode: 409, retriable: false });
 }
 
 // No file/environment fallback. The key never appears in argv, logs, or config.

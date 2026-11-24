@@ -2,6 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { documentExecutionRiskFixture as fixture } from "./helpers/document-execution-risk-fixture.js";
 
+for (const transaction of [false, true]) test(`legacy ${transaction ? "transaction" : "document"}: key order is not value drift`, async t => {
+  const x = await fixture(t, { transaction }), { f } = x;
+  const file = "/tmp/remote-debug-agent/mutations/" + x.original.mutationId + "/manifest.json";
+  const bytes = f.h.files.get(file);
+  for (const id of ["a", "b"]) f.h.state.rows.set(f.h.key(id), { value: 1, _id: id });
+  const p = await x.prepare(); assert.equal(p.state, "awaiting_human");
+  await x.approve(p); assert.equal((await x.next(p)).state, "prepared");
+  assert.equal(f.h.files.get(file), bytes); assert.equal(f.call("inspect_operation", { id: x.intent.id }).state, "uncertain");
+});
+
+test("real value drift stays protected and never creates a review", async t => {
+  const x = await fixture(t, { transaction: true }), { f } = x;
+  f.h.state.rows.set(f.h.key("b"), { _id: "b", value: 99 });
+  await assert.rejects(x.prepare(), { code: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED" });
+  assert.equal(f.store.db.prepare("SELECT count(*) n FROM records WHERE kind='execution_risk'").get().n, 0);
+  assert.equal(f.call("inspect_operation", { id: x.intent.id }).state, "uncertain");
+});
+
 
 for (const transaction of [false, true]) test(`ordinary ${transaction ? "transaction" : "document"}: planned legacy history, independent approval, unique child, commit and rollback`, async t => {
   const x = await fixture(t, { transaction }), p = await x.prepare(), { f } = x;
@@ -10,7 +28,7 @@ for (const transaction of [false, true]) test(`ordinary ${transaction ? "transac
   await x.approve(p); await x.approve(p);
   const results = await Promise.allSettled([x.next(p), x.next(p)]);
   const child = results.find(r => r.status === "fulfilled").value;
-  for (const r of results) if (r.status === "rejected") assert.equal(r.reason.code, "MONGODB_MUTATION_BUSY");
+  for (const r of results) if (r.status === "rejected") assert.equal(r.reason.code, "BUSINESS_EXECUTION_RISK_REMOTE_BUSY");
   const repeated = await x.next(p);
   assert.equal(child.mutationId, repeated.mutationId); assert.equal(child.planHash, repeated.planHash);
   f.reopen(); assert.equal((await x.next(p)).mutationId, child.mutationId);
@@ -32,7 +50,7 @@ for (const transaction of [false, true]) test(`ordinary ${transaction ? "transac
 test("committed write with lost reply is never treated as absent or replayed", async t => {
   const x = await fixture(t, { dispatched: true });
   assert.equal(x.f.h.state.rows.get(x.f.h.key("a")).value, 2);
-  await assert.rejects(x.prepare(), { code: "MONGODB_MUTATION_CONFLICT" });
+  await assert.rejects(x.prepare(), { code: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED" });
 });
 
 test("expiry, changed preimage/UUID, forged approval and wrong context fail closed", async t => {
@@ -40,7 +58,7 @@ test("expiry, changed preimage/UUID, forged approval and wrong context fail clos
   await assert.rejects(x.pub({ mode: "continue_execution", riskPlanId: p.riskPlanId, reviewHash: p.reviewHash, actor: { username: "forged" } }));
   assert.throws(() => f.call("execution_risk_inspect", { riskPlanId: p.riskPlanId, scope: f.scope + "wrong" }));
   await x.approve(p); f.h.state.collectionUuid = "changed";
-  await assert.rejects(x.next(p), { code: "MONGODB_EXECUTION_REVIEW_CONFLICT" });
+  await assert.rejects(x.next(p), { code: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT" });
   f.advance(900001); await assert.rejects(x.approve(p));
 });
 

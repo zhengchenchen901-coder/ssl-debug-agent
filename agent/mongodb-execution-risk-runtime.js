@@ -1,6 +1,14 @@
 // Fixed, Node 12 compatible remote protocol. Human acceptance never changes
 // historical receipts. It reserves one child for the exact original effects.
 export const EXECUTION_RISK_SCRIPT = String.raw`
+function __ordinaryPreimagesMatch(original, current) {
+  // Ordinary commits compare encoded values by document identity and canonical
+  // object keys. Import request byte order is a different protocol contract.
+  if (!Array.isArray(original) || !Array.isArray(current) || original.length !== current.length) return false;
+  const expected = new Map(original.map(d => [__hash(d._id), __hash(d)]));
+  return expected.size === original.length && new Set(current.map(d => __hash(d._id))).size === current.length &&
+    current.every(d => expected.get(__hash(d._id)) === __hash(d));
+}
 async function __ordinaryExecutionRiskProposal(old, binding) {
   if (!["document", "transaction"].includes(old.kind) || old.executionContinuation || old.riskLineage ||
       old.request.database !== binding.database || old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
@@ -18,9 +26,9 @@ async function __ordinaryExecutionRiskProposal(old, binding) {
       if (r.database !== binding.database) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "target mismatch");
       const collectionIdentity = await __importPreconditions(loaded.client, r);
       const current = await __prepareDocumentRequest(r, loaded.client.db(r.database).collection(r.collection));
-      if (__importOrderedDigest(current.before) !== __importOrderedDigest(item.before))
-        __fail("MONGODB_MUTATION_CONFLICT", "current exact preimage differs from original immutable effect");
-      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: current.before });
+      if (!__ordinaryPreimagesMatch(item.before, current.before))
+        __fail("MONGODB_EXECUTION_PREIMAGE_CHANGED", "current exact preimage differs from original immutable effect");
+      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: item.before });
     }
     const continuation = { version: 1, reviewId: binding.reviewId, binding, historicalOutcome: "unknown", exactPreconditions, source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
     const candidate = { schemaVersion: old.schemaVersion, mutationId: "retry-" + __importOrderedDigest({ continuation }).slice(0, 56),

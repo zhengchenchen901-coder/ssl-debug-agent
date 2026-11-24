@@ -1,0 +1,17 @@
+{
+  "version": "2.4.0+codex.20261124.2",
+  "runtimeId": "2.4.0:1e1d00c380e721552a3d8c0d2f03927d8881a678a1c4a88e4b2a498f7fe98066",
+  "installedPath": "C:/Users/yjydev/.codex/plugins/cache/remote-debug-local/remote-debug-agent/2.4.0+codex.20261124.2",
+  "filesMatched": 104,
+  "artifactsVerified": 26,
+  "previousVersionsPreserved": [
+    "2.4.0+codex.20261113.1",
+    "2.4.0+codex.20261124.1"
+  ],
+  "zipSHA256": "4a5dca2d9684077d6cd276ca9588c9e28e91953b2b2af363d792d378c25175f6",
+  "reloaded": false,
+  "productionActions": 0,
+  "environmentChecksPassed": 7,
+  "sourceTestsPassed": 81,
+  "installedIsolatedTestsPassed": 2
+}

@@ -6,7 +6,14 @@ import { attachPosixContext } from "./posix-business-context.js";
 import { selectContext, contextFailure } from "./business-context.js";
 
 function failure(code = "BUSINESS_STORAGE_UNAVAILABLE", intentId) {
-  return Object.assign(new Error("Protected local state requires recovery or reconciliation. No uncertain write was replayed."), { code, retriable: false, intentId });
+  const messages = {
+    BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED: "Current documents differ from the original immutable preimages. No risk plan or business retry was authorized; original outcome remains unknown.",
+    BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT: "Original remote execution facts or reviewed prerequisites changed. Inspect the same protected intent; no business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE: "The exact execution review exceeds the bounded review size. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_TARGET_CHANGED: "Execution review target prerequisites changed. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REMOTE_BUSY: "The remote journal is busy. No lock was cleared and no business retry was authorized.",
+  };
+  return Object.assign(new Error(messages[code] || "Protected local state requires recovery or reconciliation. No uncertain write was replayed."), { code, retriable: false, intentId });
 }
 function refsIn(value, found = new Set()) {
   if (typeof value === "string" && /^rda_ref_v1_[a-f0-9]{48}$/.test(value)) found.add(value);

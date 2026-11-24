@@ -25,3 +25,9 @@
 源码在 agent/ 与 plugins/remote-debug-agent/，使用 npm run build:runtime --prefix agent 构建。分发目录为 plugins/remote-debug-agent/，runtime-manifest.json 记录产物哈希。按仓库 scripts/install.ps1 安装后重新加载插件，运行中的 Manager/worker 需要在业务空闲并获授权后更新到新 runtime；旧进程不会因磁盘文件更新自动获得能力。
 
 本任务只准备可安装源码和 runtime，未修改安装缓存，未重启真实服务，未审批、消费或执行生产意图。
+
+## 2026-11-24.2 审核前像比较与错误分类修复
+
+普通文档和事务的前像比较改为按文档身份和规范化类型值核对，与普通提交保护规则一致；对象字段顺序、查询返回文档顺序不同不会单独造成冲突。数组顺序、类型、值和文档身份的变化仍会阻断，原请求和原计划不变。导入的有序字节约束不变。
+
+BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED 表示远端当前文档与原前像不符，不表示本地存储损坏；不会创建风险计划或允许重试业务写入。不要清锁、换身份或改写原前像绕过此拒绝。此前某次 BUSINESS_STORAGE_UNAVAILABLE 实为远端 MONGODB_MUTATION_CONFLICT；新版为固定安全分类并使用固定提示，不泄露原文档或驱动错误。实际生产冲突是否只有字段顺序差异，须原会话加载新版后沿同一意图核实，本次没有重新读取生产文档或执行真实准备。

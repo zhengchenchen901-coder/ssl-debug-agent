@@ -48519,11 +48519,26 @@ function importReviewDiagnostic(input) {
 // privacy-key.js
 var import_windows_privacy = __toESM(require_windows_privacy(), 1);
 function privacyError(code = "BUSINESS_STORAGE_UNAVAILABLE") {
-  return Object.assign(new Error("Protected local storage is unavailable; no business operation was replayed."), { code, statusCode: 409, retriable: false });
+  const messages = {
+    BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED: "Current documents differ from the original immutable preimages. No risk plan or business retry was authorized; original outcome remains unknown.",
+    BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT: "Original remote execution facts or reviewed prerequisites changed. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE: "The exact execution review exceeds the bounded review size. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_TARGET_CHANGED: "Execution review target prerequisites changed. No business retry was authorized.",
+    BUSINESS_EXECUTION_RISK_REMOTE_BUSY: "The remote journal is busy. No lock was cleared and no business retry was authorized."
+  };
+  return Object.assign(new Error(messages[code] || "Protected local storage is unavailable; no business operation was replayed."), { code, statusCode: 409, retriable: false });
 }
 
 // mongodb-execution-risk-runtime.js
 var EXECUTION_RISK_SCRIPT = String.raw`
+function __ordinaryPreimagesMatch(original, current) {
+  // Ordinary commits compare encoded values by document identity and canonical
+  // object keys. Import request byte order is a different protocol contract.
+  if (!Array.isArray(original) || !Array.isArray(current) || original.length !== current.length) return false;
+  const expected = new Map(original.map(d => [__hash(d._id), __hash(d)]));
+  return expected.size === original.length && new Set(current.map(d => __hash(d._id))).size === current.length &&
+    current.every(d => expected.get(__hash(d._id)) === __hash(d));
+}
 async function __ordinaryExecutionRiskProposal(old, binding) {
   if (!["document", "transaction"].includes(old.kind) || old.executionContinuation || old.riskLineage ||
       old.request.database !== binding.database || old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
@@ -48541,9 +48556,9 @@ async function __ordinaryExecutionRiskProposal(old, binding) {
       if (r.database !== binding.database) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "target mismatch");
       const collectionIdentity = await __importPreconditions(loaded.client, r);
       const current = await __prepareDocumentRequest(r, loaded.client.db(r.database).collection(r.collection));
-      if (__importOrderedDigest(current.before) !== __importOrderedDigest(item.before))
-        __fail("MONGODB_MUTATION_CONFLICT", "current exact preimage differs from original immutable effect");
-      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: current.before });
+      if (!__ordinaryPreimagesMatch(item.before, current.before))
+        __fail("MONGODB_EXECUTION_PREIMAGE_CHANGED", "current exact preimage differs from original immutable effect");
+      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: item.before });
     }
     const continuation = { version: 1, reviewId: binding.reviewId, binding, historicalOutcome: "unknown", exactPreconditions, source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
     const candidate = { schemaVersion: old.schemaVersion, mutationId: "retry-" + __importOrderedDigest({ continuation }).slice(0, 56),
@@ -55875,6 +55890,26 @@ var PrivacyService = class {
     await this.worker?.terminate();
   }
 };
+async function executionRiskDispatch(dispatch, instanceId2, route2, body) {
+  const codes = {
+    MONGODB_EXECUTION_PREIMAGE_CHANGED: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
+    MONGODB_MUTATION_CONFLICT: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
+    MONGODB_EXECUTION_REVIEW_CONFLICT: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT",
+    MONGODB_EXECUTION_REVIEW_TOO_LARGE: "BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE",
+    MONGODB_EXECUTION_REVIEW_EXPIRED: "BUSINESS_EXECUTION_RISK_EXPIRED",
+    MONGODB_MUTATION_TARGET_NOT_FOUND: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_TARGET_EXISTS: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_TARGET_AMBIGUOUS: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_COLLECTION_IDENTITY_CHANGED: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
+    MONGODB_MUTATION_BUSY: "BUSINESS_EXECUTION_RISK_REMOTE_BUSY"
+  };
+  try {
+    return await dispatch(instanceId2, route2, body);
+  } catch (error2) {
+    if (codes[error2.code]) throw privacyError(codes[error2.code]);
+    throw error2;
+  }
+}
 async function privacyRequest(service, input, { instance: instance2, origin, dispatch, preflight, historicalEvidence } = {}) {
   const actions = ["create", "attach", "resolve", "commit", "intent", "outcome", "delivered", "cleanup", "dispatch_prepare", "claim_execution", "recover_operation", "resolve_import", "disposition"];
   if (!actions.includes(input?.action)) throw privacyError("BUSINESS_STORAGE_ACTION_DENIED");
@@ -55944,7 +55979,7 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
       const context = await service.call("execution_risk_context", input);
       if (context.existing) return context.existing;
       const b = context.binding;
-      const observed = await dispatch(b.instanceId, "/mongodb/imports/execution-review", {
+      const observed = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-review", {
         binding: b,
         _businessExecution: b.execution,
         operationId: input.operationId,
@@ -55962,7 +55997,7 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
         return result2;
       }
       const b = reserved.binding;
-      const result = await dispatch(b.instanceId, "/mongodb/imports/execution-continue", {
+      const result = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-continue", {
         ...reserved,
         _businessExecution: b.execution,
         operationId: input.operationId,
@@ -56204,7 +56239,7 @@ function installPrivacyRoutes(app, { directory, registry, service, dispatch, pre
     } catch (error2) {
       response.status(409).json({ ok: false, error: {
         code: error2.code?.startsWith("BUSINESS_") ? error2.code : "BUSINESS_STORAGE_UNAVAILABLE",
-        message: error2.code === "BUSINESS_DISPOSITION_INPUT_INVALID" ? "Risk replacement input failed bulk validation; inspect the exact original and proposed first chunks. No request was dispatched." : privacyError().message,
+        message: error2.code === "BUSINESS_DISPOSITION_INPUT_INVALID" ? "Risk replacement input failed bulk validation; inspect the exact original and proposed first chunks. No request was dispatched." : privacyError(error2.code).message,
         retriable: false,
         ...importReviewDiagnostic(error2.inputDiagnostic) ? { inputDiagnostic: importReviewDiagnostic(error2.inputDiagnostic) } : {}
       } });

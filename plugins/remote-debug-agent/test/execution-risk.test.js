@@ -19,7 +19,7 @@ import localAuth from "../local-auth.cjs";
 import windowsPrivacy from "../windows-privacy.cjs";
 
 import { WorkerManager, workerConfigFingerprint } from "../../../agent/worker-manager.js";
-for (const ordinary of [false, true, "success"]) test(`${ordinary ? "ordinary-" + ordinary : "import"}: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay`, async t => {
+for (const ordinary of [false, true, "success", "transaction", "transaction-drift"]) test(`${ordinary ? "ordinary-" + ordinary : "import"}: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay`, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "rda-execution-risk-mcp-")); fs.chmodSync(root, 0o700);
   const directory = path.join(root, "storage"), key = randomBytes(32), h = importHarness();
   const registry = new InstanceRegistry({ cwd: root, env: {}, registryPath: path.join(root, "instances.json") });
@@ -67,8 +67,22 @@ for (const ordinary of [false, true, "success"]) test(`${ordinary ? "ordinary-" 
   const created = await call({ mode: "create_replacement", riskPlanId: lineage.riskPlanId, reviewHash: lineage.reviewHash }); let batch = created.result.batches[0];
   if (ordinary) batch = await h.run({ mode: "prepare", kind: "document", database: "test", collection: "members", operation: "insertOne", document: { _id: "ordinary-fixture", value: 1 }, purpose: "isolated ordinary risk" });
   const execute = (b, confirmation = "确认执行") => peer.call("remote_debug_mongodb_execute_mutation", { ...target, mutationId: b.mutationId, planHash: b.planHash, confirmation });
-  h.state.failInsert = true; h.state.failAbort = true;
-  const failed = await execute(batch); assert.equal(failed.isError, true); const intentId = failed.payload.error.intentId; assert.ok(intentId); h.state.failAbort = false;
+  const transaction = typeof ordinary === "string" && ordinary.startsWith("transaction");
+  if (transaction) {
+    for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { _id: id, value: 1 });
+    batch = await h.run({ mode: "prepare", kind: "transaction", database: "test", purpose: "isolated legacy transaction",
+      operations: ["tx-a", "tx-b"].map(id => ({ collection: "members", operation: "updateOne", filter: { _id: id }, update: { $set: { value: 2 } } })) });
+    runtime.status = "stopped";
+  } else { h.state.failInsert = true; h.state.failAbort = true; }
+  const failed = await execute(batch); assert.equal(failed.isError, true); const intentId = failed.payload.error.intentId; assert.ok(intentId); h.state.failAbort = false; runtime.status = "running";
+  if (transaction) for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { value: ordinary === "transaction-drift" ? 9 : 1, _id: id });
+  if (ordinary === "transaction-drift") {
+    const failedReview = await peer.call("remote_debug_mongodb_disposition", { ...target, mode: "prepare_document_execution_risk", intentId });
+    assert.equal(failedReview.payload.error.code, "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED");
+    assert.doesNotMatch(JSON.stringify(failedReview), /test-uri|fixture-admin-secret/);
+    assert.equal(failedReview.payload.riskPlanId, undefined);
+    return;
+  }
   const plan = await call(ordinary ? { mode: "prepare_document_execution_risk", intentId } : { mode: "prepare_execution_risk", intentId, riskPlanId: lineage.riskPlanId });
   assert.equal(plan.kind, ordinary ? "document_execution" : "import_execution"); assert.equal(plan.humanApproved, false); assert.equal(plan.binding.mutationId, batch.mutationId);
   if (!ordinary) assert.equal(plan.binding.importId, "unique-replacement"); assert.notEqual(plan.planHash, batch.planHash);
@@ -80,15 +94,15 @@ for (const ordinary of [false, true, "success"]) test(`${ordinary ? "ordinary-" 
   rejectNative = true; assert.notEqual((await approve("execution-risk", plan.riskPlanId)).status, 200);
   rejectNative = false; assert.equal((await approve("execution-risk", plan.riskPlanId)).status, 200); assert.equal(nativeChecks, 3);
   const child = await call({ mode: "continue_execution", riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash });
-  assert.equal(child.state, "prepared"); if (!ordinary) assert.equal(child.result.importId, "unique-replacement"); assert.equal(h.state.rows.size, 0);
+  assert.equal(child.state, "prepared"); if (!ordinary) assert.equal(child.result.importId, "unique-replacement"); assert.equal(h.state.rows.size, transaction ? 2 : 0);
   assert.equal((await execute(child, "wrong")).isError, true);
-  if (ordinary === "success") {
+  if (ordinary === "success" || transaction) {
     const committed = await execute(child); assert.notEqual(committed.isError, true, JSON.stringify(committed));
     assert.equal(committed.payload.status, "committed");
     const repeated = await execute(child); assert.notEqual(repeated.isError, true, JSON.stringify(repeated));
-    assert.equal(h.state.rows.size, 1);
+    assert.equal(h.state.rows.size, transaction ? 2 : 1);
     const rolledBack = await peer.call("remote_debug_mongodb_rollback_mutation", { ...target, mutationId: child.mutationId, planHash: child.planHash, confirmation: "确认回滚" });
-    assert.notEqual(rolledBack.isError, true, JSON.stringify(rolledBack)); assert.equal(rolledBack.payload.status, "rolled_back"); assert.equal(h.state.rows.size, 0);
+    assert.notEqual(rolledBack.isError, true, JSON.stringify(rolledBack)); assert.equal(rolledBack.payload.status, "rolled_back"); assert.equal(h.state.rows.size, transaction ? 2 : 0);
     return;
   }
   h.state.failInsert = true; h.state.failAbort = true;

@@ -1,0 +1,52 @@
+TAP version 13
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: import: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+ok 1 - import: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+  ---
+  duration_ms: 11219.8862
+  type: 'test'
+  ...
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ordinary-true: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+ok 2 - ordinary-true: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+  ---
+  duration_ms: 11178.5586
+  type: 'test'
+  ...
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ordinary-success: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+ok 3 - ordinary-success: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+  ---
+  duration_ms: 10971.1096
+  type: 'test'
+  ...
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ordinary-transaction: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+ok 4 - ordinary-transaction: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+  ---
+  duration_ms: 11143.0555
+  type: 'test'
+  ...
+# (node:46700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ordinary-transaction-drift: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+ok 5 - ordinary-transaction-drift: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay
+  ---
+  duration_ms: 10578.0136
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 55418.9187
