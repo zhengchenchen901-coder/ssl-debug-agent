@@ -179,7 +179,7 @@ const prepareRiskIntro = element("riskIntro").textContent, prepareRiskFooter = e
 element("riskStage").addEventListener("change", () => {
   const execution = element("riskStage").value === "execution", orphan = element("riskStage").value === "orphan";
   element("riskIntro").textContent = orphan ? "没有原 intentId 或历史回执。请核对原 operationId/importId、固定输入摘要、实例/数据库及精确数据范围，审阅重复、迟到执行和回滚风险。原状态保持 unresolved/unknown。" : execution ? "原执行及历史在途事务结果仍未知。请核对原执行身份、精确文档和顺序、集合前置条件的变化，并明确接受迟到提交、重复及部分成功风险。本次审核独立于准备阶段审批。" : prepareRiskIntro;
-  element("riskFooter").textContent = orphan ? "批准只授权一次此精确导入准备；不证明历史未派发，不执行业务写入。每批实际执行或回滚仍需单独确认。处置结果未知时不能重派。" : execution ? "批准只允许在同一导入中准备一个新的精确接续计划。原执行仍未知；此页面不会执行业务写入。接续计划准备后，仍须单独确认其精确范围及计划身份。" : prepareRiskFooter;
+  element("riskFooter").textContent = orphan ? "批准只授权一次此精确导入准备；不证明历史未派发，不执行业务写入。每批实际执行或回滚仍需单独确认。处置结果未知时不能重派。" : execution ? "批准只允许为原业务效果准备唯一精确接续计划。原执行仍未知；此页面不会执行业务写入。接续计划准备后，仍须单独确认其精确范围及计划身份。" : prepareRiskFooter;
   currentRiskReview = null; element("riskDetails").textContent = ""; riskButtonState(); });
 function resetRiskReview() {
   resetTerminationReview();
@@ -205,13 +205,13 @@ function renderRiskReview(plan) {
         消费审计: plan.consumptionAuditId, 到期时间: new Date(plan.expiresAt).toLocaleString()
       }, null, 2); return;
     }
-    if (plan.kind === "import_execution") {
+    if (["import_execution", "document_execution"].includes(plan.kind)) {
       element("riskDetails").textContent = JSON.stringify({
         审核阶段: "执行结果未知：独立人工风险接受", 绑定身份: plan.binding, 原执行已知事实: plan.knownExecution,
         原状态: plan.originalStatus, 历史结果: plan.historicalOutcome, 缺失证据: plan.missingEvidence, 唯一替代谱系: plan.lineage,
         原集合UUID: plan.originalCollectionIdentity, 当前集合UUID: plan.collectionIdentity, 前置条件读取来源: plan.prerequisiteSource,
         新批次: plan.mutationId, 新不可变计划: plan.planHash, 文档数: plan.documentCount,
-        精确文档含类型及顺序: plan.orderedDocuments, 精确批次请求: plan.orderedRequest,
+        精确文档含类型及顺序: plan.orderedDocuments, 精确批次请求: plan.orderedRequest, 精确前置条件: plan.exactPreconditions,
         剩余风险: plan.warning, 审核哈希: plan.reviewHash, 批准审计: plan.approvalAuditId,
         迟到机器观测: plan.lateObservation, 已观察到原执行精确提交回执: plan.lateOriginalCommitObserved,
         状态: plan.state, 到期时间: new Date(plan.expiresAt).toLocaleString()
@@ -273,7 +273,7 @@ element("riskApprove").addEventListener("click", async () => {
       confirmation: element("riskConfirmation").value });
     currentRiskReview = approved;
     renderRiskReview(approved);
-    element("riskMessage").textContent = plan.kind === "import_execution" ? "已独立接受本次执行未知风险。尚未执行业务写入；请通过结构化接续入口建立同一导入的唯一新计划，再单独确认新 mutationId/planHash。原执行仍未知。" : "此计划已获人工批准。原任务已关闭本机后续调度；下一步将记录远端终止并建立关联替代任务，尚未执行补分。";
+    element("riskMessage").textContent = ["import_execution", "document_execution"].includes(plan.kind) ? "已独立接受本次执行未知风险。尚未执行业务写入；请通过结构化接续入口建立原业务效果的唯一关联计划，再单独确认新 mutationId/planHash。原执行仍未知。" : "此计划已获人工批准。原任务已关闭本机后续调度；下一步将记录远端终止并建立关联替代任务，尚未执行补分。";
     lastInputAt = Date.now();
   } catch (error) { currentRiskReview = null; element("riskMessage").textContent = error.message + " 请重新读取计划。"; }
   riskButtonState();

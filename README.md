@@ -1409,3 +1409,7 @@ no `node_modules` or `NODE_PATH`.
 Remote Debug Agent 支持为每个实例独立保存后端启动配置，通过管理面板「后端服务启动」或 `remote_debug_list_service_profiles` / `remote_debug_start_service` 选择并启动。它只补齐缺失的 PM2 fork 进程，核验实际 Node/PID/端口/环境/启动标记与稳定性，异常状态不会被自动删除或重启。配置缺失不继承其他实例。
 
 详见 [使用、安全边界与结果判定](docs/service-start.md)，以及 [仅绑定 test-server 的 BE 配置示例](docs/examples/test-server-be-service.json)。服务启动能力包含在插件中；示例配置不会自动写入任何实例。
+
+## 普通执行未知的人工核实重试（2026-11-24）
+
+普通文档和事务支持独立管理员批准唯一关联接续计划；风险批准与实际业务执行分开。见 [操作与保护说明](docs/ordinary-execution-risk.md)。

@@ -994,6 +994,7 @@ function __summary(manifest) {
 }
 
 function __assertManifestScope(manifest) {
+  if (manifest.executionContinuation && manifest.executionContinuation.binding.kind === "ordinary" && __hash(manifest.executionContinuation.source) !== __hash({ configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey })) __fail("MONGODB_MUTATION_POLICY_CHANGED", "continuation belongs to a different connection profile");
   if (manifest.prepare && __hash(manifest.prepareSource) !== __hash({ configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey })) {
     __fail("MONGODB_MUTATION_POLICY_CHANGED", "preparation belongs to a different connection profile");
   }
@@ -1485,6 +1486,16 @@ function __assertNotExpired(manifest) {
   if (Date.parse(manifest.rollbackExpiresAt) <= Date.now()) __fail("MONGODB_ROLLBACK_EXPIRED", "mutation rollback window has expired");
 }
 
+async function __assertOrdinaryContinuation(client) {
+  const m = __loadManifest();
+  if (!m.executionContinuation || m.executionContinuation.binding.kind !== "ordinary") return;
+  if (!__request.execution || __request.execution.version !== 2) __fail("MONGODB_EXECUTION_IDENTITY_INVALID", "protected child execution required");
+  __assertImportLive(m.request, m.mutationId);
+  for (const p of m.executionContinuation.exactPreconditions) {
+    const identity = await __importPreconditions(client, p);
+    if (__importOrderedDigest(identity) !== __importOrderedDigest(p.collectionIdentity)) __fail("MONGODB_COLLECTION_IDENTITY_CHANGED", "reviewed collection changed");
+  }
+}
 async function __commitDocumentRequest(request, beforeValue, collection, session) {
   const before = __decode(beforeValue || []);
   if (request.operation === "insertOne") {
@@ -1515,11 +1526,13 @@ async function __commitDocumentRequest(request, beforeValue, collection, session
 }
 
 async function __commitDocument(manifest, client, collection) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   let after;
   try {
     await session.withTransaction(async () => {
       after = await __commitDocumentRequest(manifest.request, manifest.before, collection, session);
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -1601,6 +1614,7 @@ async function __runImportTransaction(manifest, client, collection, rollback) {
 }
 
 async function __commitTransaction(manifest, client) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   const afterOperations = [];
   try {
@@ -1611,6 +1625,7 @@ async function __commitTransaction(manifest, client) {
         const after = await __commitDocumentRequest(item.request, item.before, collection, session);
         afterOperations.push({ request: item.request, before: item.before, afterHashes: __documentHashes(after) });
       }
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -1859,7 +1874,7 @@ async function __commit() {
   const releaseLock = __acquireMutationLock(false);
   try {
     const manifest = __loadManifest();
-    if (manifest.kind === "import") __assertImportLive(manifest.request, manifest.mutationId);
+    __assertImportLive(manifest.request, manifest.mutationId);
     if (manifest.status === "committed") return __summary(manifest);
     if (manifest.status === "rolled_back") __fail("MONGODB_MUTATION_ALREADY_ROLLED_BACK", "mutation was already rolled back");
     if (manifest.status !== "planned" && !(manifest.kind === "import" && manifest.status === "commit_retryable") && !(manifest.kind === "bulk_storage" && manifest.status === "commit_retryable")) __fail("MONGODB_MUTATION_STATE_INVALID", "mutation is not ready to commit; inspect uncertain outcomes before retrying");
@@ -1898,10 +1913,12 @@ async function __commit() {
 }
 
 async function __rollbackDocument(manifest, client, collection) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
       await __rollbackDocumentRequest(manifest.request, manifest.before, manifest.afterHashes, collection, session);
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -1939,6 +1956,7 @@ async function __rollbackDocumentRequest(request, beforeValue, afterHashesValue,
 }
 
 async function __rollbackTransaction(manifest, client) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
@@ -1948,6 +1966,7 @@ async function __rollbackTransaction(manifest, client) {
         const collection = client.db(item.request.database).collection(item.request.collection);
         await __rollbackDocumentRequest(item.request, item.before, item.afterHashes, collection, session);
       }
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -1993,7 +2012,7 @@ async function __rollback() {
   const releaseLock = __acquireMutationLock(false);
   try {
     const manifest = __loadManifest();
-    if (manifest.kind === "import") __assertImportLive(manifest.request, manifest.mutationId);
+    __assertImportLive(manifest.request, manifest.mutationId);
     if (manifest.status === "rolled_back") return __summary(manifest);
     if (manifest.kind === "collection") __fail("MONGODB_COLLECTION_NOT_ROLLBACKABLE", "created collections are retained; automatic drop could delete later business data");
     if (manifest.kind === "bulk_storage") __fail("MONGODB_BULK_STORAGE_NOT_ROLLBACKABLE", "bulk storage initialization is retained; disable bulk capability instead of deleting its records");
@@ -2258,14 +2277,15 @@ export async function runMongoMutation(input = {}, options = {}) {
       }
     } else if (["execution_risk_review", "execution_risk_continue"].includes(mode)) {
       const b = input.binding;
-      const hashes = ["reviewId", "riskPlanId", "intentId", "planHash", "batchRequestDigest", "originalPrepareIntentId", "replacementPrepareIntentId"];
+      const ordinary = b?.kind === "ordinary";
+      const hashes = ordinary ? ["reviewId", "intentId", "planHash"] : ["reviewId", "riskPlanId", "intentId", "planHash", "batchRequestDigest", "originalPrepareIntentId", "replacementPrepareIntentId"];
       if (!b || hashes.some(f => !/^[a-f0-9]{64}$/.test(b[f] || "")) || !execution ||
           JSON.stringify(execution) !== JSON.stringify(b.execution) || !Number.isSafeInteger(b.expiresAt) ||
-          !/^[A-Za-z0-9._-]{1,64}$/.test(b.importId || "") || typeof b.contextId !== "string" ||
-          Object.keys(b).some(f => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt"].includes(f)))
+          (!ordinary && !/^[A-Za-z0-9._-]{1,64}$/.test(b.importId || "")) || typeof b.contextId !== "string" ||
+          Object.keys(b).some(f => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt", ...(ordinary ? ["kind"] : [])].includes(f)))
         throw mutationError("exact execution review binding required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
       const database = assertDatabaseAllowed(b.database, config);
-      assertCollectionAllowed(b.collection, config);
+      if (!ordinary) assertCollectionAllowed(b.collection, config);
       request = { mode, binding: b, execution, database, mutationId: normalizeMutationId(b.mutationId), planHash: normalizePlanHash(b.planHash) };
       if (mode === "execution_risk_continue") {
         if (![input.proposalDigest, input.approvalAuditId].every(v => /^[a-f0-9]{64}$/.test(v || "")))

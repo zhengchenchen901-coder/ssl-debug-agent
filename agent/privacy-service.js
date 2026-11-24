@@ -256,7 +256,7 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       : ["inspect_orphan_risk", "consume_orphan_risk"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "consume_orphan_risk" ? ["reviewHash"] : [])]
       : input.mode === "prepare" ? ["id", "originalRequest"] : input.mode === "quarantine"
       ? ["dispositionId", "reviewHash", "confirmation"] : input.mode === "admit_replacement" ? ["dispositionId", "reviewHash"] : input.mode === "inspect" ? ["dispositionId"]
-        : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"]
+        : input.mode === "prepare_document_execution_risk" ? ["id"] : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"]
           : ["inspect_execution_risk", "continue_execution"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "continue_execution" ? ["reviewHash"] : [])]
         : input.mode === "prepare_risk" ? ["dispositionId", "reviewHash", "originalRequest", "replacementRequest", "reviewMemo"]
           : ["inspect_risk", "create_replacement"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "create_replacement" ? ["reviewHash"] : [])] : [];
@@ -281,7 +281,7 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
         action: "dispatch_prepare", request: reserved.request }, record, target, { instance, dispatch, preflight }, saved => saved);
       return service.call("orphan_risk_result", { ...input, result });
     }
-    if (input.mode === "prepare_execution_risk") {
+    if (["prepare_execution_risk", "prepare_document_execution_risk"].includes(input.mode)) {
       const context = await service.call("execution_risk_context", input);
       if (context.existing) return context.existing;
       const b = context.binding;

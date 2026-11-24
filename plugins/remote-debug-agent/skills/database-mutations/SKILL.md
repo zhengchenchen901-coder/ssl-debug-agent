@@ -446,3 +446,11 @@ Only managed future dispatch is closed. Already-dispatched legacy code may still
 commit; that residual risk is displayed and explicitly accepted, never described
 as global credential fencing. Current zero counts, lists, commit_retryable and
 lock age are not execution evidence or approval.
+
+## Ordinary document/transaction unknown execution: independent human review
+
+For an uncertain ordinary mutations/execute intent, including legacy_execution_evidence_required with a remote planned manifest, use remote_debug_mongodb_disposition with original explicit instanceId/database, mode=prepare_document_execution_risk and intentId. Do not supply an import riskPlanId. The Manager fetches the original immutable manifest, exact operation identity, current preimages and collection UUIDs. Missing execution acknowledgement is a disclosed gap; planned, unchanged data and absent receipts never prove non-execution. Only document/transaction plans are supported here; unchanged original requests and preimages are required. Drift fails closed.
+
+Inspect with inspect_execution_risk. In the independent administrator workbench choose 执行结果未知（独立批准）, review the exact original and child identities, effects, preconditions, expiry and late/duplicate/partial success risks, type the displayed phrase and complete fresh native OS owner verification. Chat, Manager token, MCP and invented actor/proof cannot approve. Approval never executes business writes.
+
+After approval use continue_execution with the exact riskPlanId/reviewHash. It reserves and prepares one linked child plan, never changes original history or clears locks. A lost reply or concurrent busy response can recover only that same reservation. Review the returned mutationId/planHash and obtain separate actual business execution confirmation before normal execute. Only a known committed child can use ordinary guarded rollback. A child becoming unknown cannot obtain another human child. Original unknown remains pinned; late exact observations close child admission. Previously dispatched legacy helpers may still commit; approval explicitly accepts that residual risk. Plans expire after fifteen minutes; do not change identities to bypass expiry or protection.

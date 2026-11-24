@@ -220,7 +220,7 @@ export class PrivacyStore {
       const prepare = input.route === "/mongodb/mutations/prepare" && /^[a-f0-9]{64}$/.test(input.dispatchDigest || "")
         ? { mutationId: previous?.prepare?.mutationId || randomUUID(), binding: id, requestDigest: input.dispatchDigest, attempt: (previous?.prepare?.attempt || 0) + 1 } : undefined;
       const record = { state: "uncertain", route: input.route, identity: input.identity, started: this.now(),
-        ...(["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(input.route) && /^import-[a-f0-9]{64}$/.test(input.identity?.mutationId || "")
+        ...(["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(input.route) && (/^import-[a-f0-9]{64}$/.test(input.identity?.mutationId || "") || this.get("execution_risk_gate", this.hash("execution-risk-gate", input.identity?.instanceId, input.identity?.mutationId), "", "")?.role === "child")
           ? { executionProtocol: 2, executionAttempt: (previous?.executionAttempt || 0) + 1 } : {}),
         ...(input.route === "/mongodb/imports/prepare" && /^[a-f0-9]{64}$/.test(input.dispatchDigest || "") ? { importPrepare: { binding: id, requestDigest: input.dispatchDigest, attempt: (previous?.importPrepare?.attempt || 0) + 1 }, previousRejection: previous?.rejection } : {}),
         ...(prepare ? { prepare, previousRejection: previous?.rejection } : {}),
@@ -383,10 +383,12 @@ export class PrivacyStore {
       if (previous.route === "/mongodb/bulk/prepare") throw privacyError("BUSINESS_OPERATION_DENIED");
       let proof;
       const identity = previous.identity || {};
-      if (action === "outcome" && previous.executionProtocol === 2 && (previous.state !== "uncertain" ||
+      const ordinaryContinuation = /^retry-[a-f0-9]{56}$/.test(identity.mutationId || "") &&
+        this.get("execution_risk_gate", this.hash("execution-risk-gate", identity.instanceId, identity.mutationId), "", "")?.role === "child";
+      if (action === "outcome" && previous.executionProtocol === 2 && !ordinaryContinuation && (previous.state !== "uncertain" ||
           JSON.stringify(input.result?.execution) !== JSON.stringify(previous.execution) ||
           input.result?.importExecution?.stage !== "acknowledged")) return { state: previous.state };
-      if (action === "reconcile" && previous.executionProtocol === 2) {
+      if (action === "reconcile" && previous.executionProtocol === 2 && !ordinaryContinuation) {
         const entry = input.result?.ok === true && input.result.entries?.find(e => e.mutationId === identity.mutationId && e.planHash === identity.planHash);
         const receipt = entry?.importExecution;
         const exact = previous.state === "uncertain" && previous.execution && receipt?.version === 2 &&

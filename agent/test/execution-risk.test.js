@@ -18,7 +18,7 @@ for (const stage of ["closure", "child"]) test(`remote SIGKILL after durable ${s
   const file = path.join(root, "synthetic-request.json"); fs.writeFileSync(file, JSON.stringify(request), { mode: 0o600 });
   const proc = spawn(process.execPath, [path.join(import.meta.dirname, "helpers/execution-risk-crash.mjs"), root, file, stage], { stdio: "ignore" });
   const result = await new Promise((resolve, reject) => { proc.on("error", reject); proc.on("exit", (code, signal) => resolve({ code, signal })); });
-  assert.equal(result.signal, "SIGKILL");
+  if (process.platform === "win32") assert.notEqual(result.code, 0); else assert.equal(result.signal, "SIGKILL");
   const originalLock = fs.readFileSync(path.join(root, x.batch.mutationId, ".lock"), "utf8");
   x.f.reopen(); const child = await x.continue(p);
   assert.equal(child.mutationId, p.mutationId); assert.equal(child.planHash, p.planHash);
@@ -36,7 +36,9 @@ for (const action of ["human_execution_risk_approve", "execution_risk_reserve"])
     const child = fork(path.join(import.meta.dirname, "helpers/human-risk-crash.mjs"), { stdio: ["ignore", "ignore", "ignore", "ipc"] });
     const exited = new Promise((resolve, reject) => { child.on("error", reject); child.on("exit", (code, signal) => resolve({ code, signal })); });
     child.send({ directory: f.directory, key: f.key.toString("hex"), boundary, action, args });
-    assert.equal((await exited).signal, "SIGKILL"); f.reopen();
+    const killed = await exited;
+    if (process.platform === "win32") assert.notEqual(killed.code, 0); else assert.equal(killed.signal, "SIGKILL");
+    f.reopen();
     const state = await x.pub({ mode: "inspect_execution_risk", riskPlanId: p.riskPlanId });
     if (action === "human_execution_risk_approve") assert.equal(state.humanApproved, boundary === "afterCommit");
     else assert.equal(state.state, boundary === "afterCommit" ? "reserved" : "human_approved");

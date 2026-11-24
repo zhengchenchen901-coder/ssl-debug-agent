@@ -24,7 +24,7 @@ function current(s, p, ctx, scope) {
 }
 function view(s, p, human = false) {
   const c = p.proposal?.candidate;
-  return { ok: true, kind: "import_execution", riskPlanId: p.id, reviewHash: p.reviewHash, state: p.state,
+  return { ok: true, kind: p.binding.kind === "ordinary" ? "document_execution" : "import_execution", riskPlanId: p.id, reviewHash: p.reviewHash, state: p.state,
     approvalPolicy: EXECUTION_RISK_POLICY, approvalAuthority: "independent-human-administrator", binding: p.binding,
     historicalOutcome: "unknown", legacyInFlightOutcome: "unknown", humanApproved: !!p.approval,
     canApprove: !p.lateCommitted && p.state === "awaiting_human" && s.now() < p.binding.expiresAt,
@@ -32,12 +32,12 @@ function view(s, p, human = false) {
     expiresAt: p.binding.expiresAt, confirmation: EXECUTION_RISK_CONFIRMATION,
     proposalDigest: p.proposalDigest, originalStatus: p.proposal.originalStatus,
     originalCollectionIdentity: p.proposal.originalCollectionIdentity, collectionIdentity: p.proposal.collectionIdentity,
-    mutationId: c.mutationId, planHash: c.planHash, documentCount: c.request.documents.length,
-    effectDigest: digest({ documents: c.request.documents }), missingEvidence: p.proposal.missingEvidence,
+    mutationId: c.mutationId, planHash: c.planHash, documentCount: c.affectedCount || c.request.documents?.length,
+    effectDigest: digest({ request: c.request, before: c.before, beforeOperations: c.beforeOperations }), missingEvidence: p.proposal.missingEvidence,
     approvalAuditId: p.approval?.auditId, reservationAuditId: p.reservationAuditId, result: p.result,
-    ...(human ? { orderedDocuments: JSON.stringify(c.request.documents), orderedRequest: JSON.stringify(c.request),
+    ...(human ? { orderedDocuments: JSON.stringify(c.request.documents || (c.kind === "transaction" ? c.beforeOperations : c.before)), exactPreconditions: p.proposal.exactPreconditions, orderedRequest: JSON.stringify(c.request),
       knownExecution: p.original, lineage: p.lineage, prerequisiteSource: p.proposal.source } : {}),
-    warning: "原执行结果仍未知；当前缺少文档不是历史未执行证明。接受历史进程迟到提交、重复、部分成功和唯一键冲突风险。只批准同一导入的一个接续计划；不证明安全终止、不授予历史所有权、不执行写入。新计划仍需独立精确业务确认；新未知不会自动重派。" };
+    warning: "原执行结果仍未知；当前文档状态不是历史未执行证明。接受历史进程迟到提交、重复、部分成功和唯一键冲突风险。只批准原不可变业务效果的一个接续计划；不证明安全终止、不授予历史所有权、不执行写入。新计划仍需独立精确业务确认；新未知不会自动重派。" };
 }
 export function executionRiskHumanAction(s, action, input) {
   if (typeof action !== "string" || !action.startsWith("human_execution_risk_")) return;
@@ -66,6 +66,20 @@ export function executionRiskHumanAction(s, action, input) {
 export function executionRiskStoreAction(s, action, input, ctx, scope) {
   if (action === "execution_risk_context") {
     const target = JSON.parse(input.scope), old = s.get("operation", input.id, ctx, scope);
+    if (input.mode === "prepare_document_execution_risk") {
+      const execution = old?.execution;
+      if (old?.state !== "uncertain" || old.route !== "/mongodb/mutations/execute" || !execution ||
+          execution.intentId !== input.id || !execution.operationId || old.identity?.instanceId !== target.id ||
+          !old.identity?.mutationId || !old.identity?.planHash || input.riskPlanId) denied();
+      if (s.get("execution_risk_gate", gateId(s, target.id, old.identity.mutationId), "", "")?.role === "child") denied();
+      const id = s.hash("execution-risk", ctx, input.scope, input.id);
+      const previous = s.get("execution_risk", id, ctx, scope);
+      if (previous && (!["awaiting_human", "human_approved"].includes(previous.state) || s.now() < previous.binding.expiresAt)) return { existing: view(s, previous) };
+      return { binding: { kind: "ordinary", reviewId: id, contextId: ctx, instanceId: target.id, database: target.database,
+        intentId: input.id, execution, attempt: old.executionAttempt || null, executionProtocol: old.executionProtocol || null,
+        mutationId: old.identity.mutationId, planHash: old.identity.planHash, expiresAt: s.now() + 900000 },
+        recordFingerprint: s.hash("execution-risk-original", old), original: old, lineage: null };
+    }
     const row = s.db.prepare("SELECT * FROM records WHERE kind='risk_replacement' AND id=? AND ctx=? AND scope=?").get(input.riskPlanId, ctx, scope);
     const lineage = row && s.open(row), execution = old?.execution;
     const batch = lineage?.preparedBatches?.find(b => b.mutationId === old?.identity?.mutationId && b.planHash === old?.identity?.planHash);
@@ -91,8 +105,8 @@ export function executionRiskStoreAction(s, action, input, ctx, scope) {
     const proposal = input.proposal, b = input.context.binding;
     if (!proposal || digest(proposal) !== input.proposalDigest || digest(proposal.binding) !== digest(b) ||
         proposal.candidate.executionContinuation?.binding?.reviewId !== b.reviewId ||
-        proposal.candidate.request.database !== b.database || proposal.candidate.request.collection !== b.collection ||
-        proposal.candidate.request.importId !== b.importId) denied();
+        proposal.candidate.request.database !== b.database || (b.kind !== "ordinary" && (proposal.candidate.request.collection !== b.collection ||
+        proposal.candidate.request.importId !== b.importId))) denied();
     const p = { id: b.reviewId, binding: b, targetScope: input.scope, state: "awaiting_human", proposal,
       proposalDigest: input.proposalDigest, recordFingerprint: input.context.recordFingerprint, original: input.context.original, lineage: input.context.lineage };
     current(s, p, ctx, scope);
@@ -129,7 +143,7 @@ export function executionRiskStoreAction(s, action, input, ctx, scope) {
     const r = input.result, c = p.proposal.candidate;
     if (p.state !== "reserved" || r?.ok !== true || r.reviewId !== p.id || r.proposalDigest !== p.proposalDigest ||
         r.approvalAuditId !== p.approval.auditId || r.managedOriginalClosed !== true || r.historicalOutcome !== "unknown" ||
-        r.mutationId !== c.mutationId || r.planHash !== c.planHash || r.database !== p.binding.database || r.collection !== p.binding.collection) denied();
+        r.mutationId !== c.mutationId || r.planHash !== c.planHash || r.database !== p.binding.database || r.collection !== c.request.collection) denied();
     p.state = "prepared"; p.result = JSON.parse(JSON.stringify(r));
     p.completionAuditId = audit(s, "execution_risk_child_prepared", p, ctx, scope, { mutationId: r.mutationId, planHash: r.planHash });
     s.put("execution_risk", p.id, ctx, scope, p, MAX, true);
@@ -143,7 +157,7 @@ export function executionRiskAdmission(s, instanceId, admission) {
   if (!gate) return false;
   if (gate.role === "original") denied("BUSINESS_EXECUTION_ORIGINAL_PROTECTED");
   const { p } = load(s, gate.reviewId), c = p.proposal.candidate;
-  if (p.state !== "prepared" || p.lateCommitted || admission.ctx && admission.ctx !== gate.ctx || r.planHash !== c.planHash ||
+  if (p.state !== "prepared" || p.lateCommitted || admission.ctx && admission.ctx !== gate.ctx || admission.scope && admission.scope !== p.targetScope || r.planHash !== c.planHash ||
       !["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(admission.route)) denied();
   // The immutable plan's TTL and v2 execution receipts remain authoritative.
   // The prepare-stage approval need not be renewed for this independent grant.
@@ -168,7 +182,7 @@ export function recordExecutionRiskEvidence(s, action, input, ctx, scope) {
         digest(entry.execution) === digest(p.binding.execution) && digest(receipt.execution) === digest(p.binding.execution) &&
         receipt.mutationId === p.binding.mutationId && receipt.planHash === p.binding.planHash &&
         receipt.database === p.binding.database && receipt.collection === p.binding.collection && receipt.mode === "commit" && receipt.confirmation === "确认执行";
-    s.put("execution_risk", p.id, ctx, scope, { ...p, lateCommitted: !!(p.lateCommitted || exactAcknowledgedCommit),
+    s.put("execution_risk", p.id, ctx, scope, { ...p, lateCommitted: !!(p.lateCommitted || exactAcknowledgedCommit || p.binding.kind === "ordinary" && entry.status === "committed" && digest(entry.execution) === digest(p.binding.execution)),
       latestMachineObservation: { receiptDigest, status: entry.status, observedAt: s.now(), exactAcknowledgedCommit: !!exactAcknowledgedCommit, auditId } }, MAX, true);
   }
   return { state: old.state };

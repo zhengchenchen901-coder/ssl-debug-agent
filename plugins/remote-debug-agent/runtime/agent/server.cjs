@@ -48524,8 +48524,41 @@ function privacyError(code = "BUSINESS_STORAGE_UNAVAILABLE") {
 
 // mongodb-execution-risk-runtime.js
 var EXECUTION_RISK_SCRIPT = String.raw`
+async function __ordinaryExecutionRiskProposal(old, binding) {
+  if (!["document", "transaction"].includes(old.kind) || old.executionContinuation || old.riskLineage ||
+      old.request.database !== binding.database || old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
+      __planHash(old) !== binding.planHash || ["committed", "rolled_back"].includes(old.status) ||
+      old.execution && __importOrderedDigest(old.execution) !== __importOrderedDigest(binding.execution))
+    __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "exact ordinary unknown original required");
+  if (Buffer.byteLength(JSON.stringify({ request: old.request, before: old.before, beforeOperations: old.beforeOperations })) > 128 * 1024)
+    __fail("MONGODB_EXECUTION_REVIEW_TOO_LARGE", "bounded ordinary review required");
+  const loaded = await __loadClient();
+  try {
+    const items = old.kind === "transaction" ? old.beforeOperations : [{ request: old.request, before: old.before }];
+    const exactPreconditions = [];
+    for (const item of items) {
+      const r = item.request;
+      if (r.database !== binding.database) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "target mismatch");
+      const collectionIdentity = await __importPreconditions(loaded.client, r);
+      const current = await __prepareDocumentRequest(r, loaded.client.db(r.database).collection(r.collection));
+      if (__importOrderedDigest(current.before) !== __importOrderedDigest(item.before))
+        __fail("MONGODB_MUTATION_CONFLICT", "current exact preimage differs from original immutable effect");
+      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: current.before });
+    }
+    const continuation = { version: 1, reviewId: binding.reviewId, binding, historicalOutcome: "unknown", exactPreconditions, source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
+    const candidate = { schemaVersion: old.schemaVersion, mutationId: "retry-" + __importOrderedDigest({ continuation }).slice(0, 56),
+      operationId: old.operationId, kind: old.kind, request: old.request, before: old.before, beforeIndex: old.beforeIndex,
+      beforeOperations: old.beforeOperations, affectedCount: old.affectedCount, affectedIds: old.affectedIds,
+      changedFields: old.changedFields, executionContinuation: continuation };
+    candidate.planHash = __planHash(candidate);
+    return { binding, candidate, originalStatus: old.status, exactPreconditions,
+      missingEvidence: ["exact_historical_terminal_receipt", "legacy_in_flight_drain_not_proven", ...(!old.execution ? ["remote_execution_identity_unacknowledged"] : [])],
+      source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
+  } finally { await __cleanup(() => loaded.client.close()); }
+}
 async function __executionRiskProposal(binding) {
   const old = __loadManifest();
+  if (binding.kind === "ordinary") return await __ordinaryExecutionRiskProposal(old, binding);
   if (old.kind !== "import" || old.executionContinuation || old.request.database !== binding.database ||
       old.request.collection !== binding.collection || old.request.importId !== binding.importId ||
       old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
@@ -48593,8 +48626,8 @@ async function __executionRisk(consume) {
     if (proposalDigest !== __request.proposalDigest) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "prerequisites or original facts changed; review again");
     const candidate = { ...proposal.candidate, status: "planned", rollbackMode: "transactional", riskLevel: "high", requiresConfirmation: true,
       createdAt: new Date().toISOString(), rollbackExpiresAt: new Date(binding.expiresAt).toISOString(),
-      affectedCount: proposal.candidate.request.documents.length, affectedIds: [],
-      changedFields: [...new Set(proposal.candidate.request.documents.flatMap(d => Object.keys(d)))].slice(0, 20),
+      affectedCount: proposal.candidate.affectedCount || proposal.candidate.request.documents.length, affectedIds: proposal.candidate.affectedIds || [],
+      changedFields: proposal.candidate.changedFields || [...new Set(proposal.candidate.request.documents.flatMap(d => Object.keys(d)))].slice(0, 20),
       afterHashes: [], afterOperations: [], afterIndex: null };
     if (__readImportFile(candidate.mutationId, "manifest.json")) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "cannot adopt an existing child");
     // Close new managed dispatches first, then publish the child. Old helpers
@@ -53407,6 +53440,7 @@ function __summary(manifest) {
 }
 
 function __assertManifestScope(manifest) {
+  if (manifest.executionContinuation && manifest.executionContinuation.binding.kind === "ordinary" && __hash(manifest.executionContinuation.source) !== __hash({ configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey })) __fail("MONGODB_MUTATION_POLICY_CHANGED", "continuation belongs to a different connection profile");
   if (manifest.prepare && __hash(manifest.prepareSource) !== __hash({ configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey })) {
     __fail("MONGODB_MUTATION_POLICY_CHANGED", "preparation belongs to a different connection profile");
   }
@@ -53898,6 +53932,16 @@ function __assertNotExpired(manifest) {
   if (Date.parse(manifest.rollbackExpiresAt) <= Date.now()) __fail("MONGODB_ROLLBACK_EXPIRED", "mutation rollback window has expired");
 }
 
+async function __assertOrdinaryContinuation(client) {
+  const m = __loadManifest();
+  if (!m.executionContinuation || m.executionContinuation.binding.kind !== "ordinary") return;
+  if (!__request.execution || __request.execution.version !== 2) __fail("MONGODB_EXECUTION_IDENTITY_INVALID", "protected child execution required");
+  __assertImportLive(m.request, m.mutationId);
+  for (const p of m.executionContinuation.exactPreconditions) {
+    const identity = await __importPreconditions(client, p);
+    if (__importOrderedDigest(identity) !== __importOrderedDigest(p.collectionIdentity)) __fail("MONGODB_COLLECTION_IDENTITY_CHANGED", "reviewed collection changed");
+  }
+}
 async function __commitDocumentRequest(request, beforeValue, collection, session) {
   const before = __decode(beforeValue || []);
   if (request.operation === "insertOne") {
@@ -53928,11 +53972,13 @@ async function __commitDocumentRequest(request, beforeValue, collection, session
 }
 
 async function __commitDocument(manifest, client, collection) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   let after;
   try {
     await session.withTransaction(async () => {
       after = await __commitDocumentRequest(manifest.request, manifest.before, collection, session);
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -54014,6 +54060,7 @@ async function __runImportTransaction(manifest, client, collection, rollback) {
 }
 
 async function __commitTransaction(manifest, client) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   const afterOperations = [];
   try {
@@ -54024,6 +54071,7 @@ async function __commitTransaction(manifest, client) {
         const after = await __commitDocumentRequest(item.request, item.before, collection, session);
         afterOperations.push({ request: item.request, before: item.before, afterHashes: __documentHashes(after) });
       }
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -54272,7 +54320,7 @@ async function __commit() {
   const releaseLock = __acquireMutationLock(false);
   try {
     const manifest = __loadManifest();
-    if (manifest.kind === "import") __assertImportLive(manifest.request, manifest.mutationId);
+    __assertImportLive(manifest.request, manifest.mutationId);
     if (manifest.status === "committed") return __summary(manifest);
     if (manifest.status === "rolled_back") __fail("MONGODB_MUTATION_ALREADY_ROLLED_BACK", "mutation was already rolled back");
     if (manifest.status !== "planned" && !(manifest.kind === "import" && manifest.status === "commit_retryable") && !(manifest.kind === "bulk_storage" && manifest.status === "commit_retryable")) __fail("MONGODB_MUTATION_STATE_INVALID", "mutation is not ready to commit; inspect uncertain outcomes before retrying");
@@ -54311,10 +54359,12 @@ async function __commit() {
 }
 
 async function __rollbackDocument(manifest, client, collection) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
       await __rollbackDocumentRequest(manifest.request, manifest.before, manifest.afterHashes, collection, session);
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -54352,6 +54402,7 @@ async function __rollbackDocumentRequest(request, beforeValue, afterHashesValue,
 }
 
 async function __rollbackTransaction(manifest, client) {
+  await __assertOrdinaryContinuation(client);
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
@@ -54361,6 +54412,7 @@ async function __rollbackTransaction(manifest, client) {
         const collection = client.db(item.request.database).collection(item.request.collection);
         await __rollbackDocumentRequest(item.request, item.before, item.afterHashes, collection, session);
       }
+      await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
@@ -54406,7 +54458,7 @@ async function __rollback() {
   const releaseLock = __acquireMutationLock(false);
   try {
     const manifest = __loadManifest();
-    if (manifest.kind === "import") __assertImportLive(manifest.request, manifest.mutationId);
+    __assertImportLive(manifest.request, manifest.mutationId);
     if (manifest.status === "rolled_back") return __summary(manifest);
     if (manifest.kind === "collection") __fail("MONGODB_COLLECTION_NOT_ROLLBACKABLE", "created collections are retained; automatic drop could delete later business data");
     if (manifest.kind === "bulk_storage") __fail("MONGODB_BULK_STORAGE_NOT_ROLLBACKABLE", "bulk storage initialization is retained; disable bulk capability instead of deleting its records");
@@ -54640,11 +54692,12 @@ async function runMongoMutation(input = {}, options = {}) {
       }
     } else if (["execution_risk_review", "execution_risk_continue"].includes(mode)) {
       const b = input.binding;
-      const hashes = ["reviewId", "riskPlanId", "intentId", "planHash", "batchRequestDigest", "originalPrepareIntentId", "replacementPrepareIntentId"];
-      if (!b || hashes.some((f) => !/^[a-f0-9]{64}$/.test(b[f] || "")) || !execution2 || JSON.stringify(execution2) !== JSON.stringify(b.execution) || !Number.isSafeInteger(b.expiresAt) || !/^[A-Za-z0-9._-]{1,64}$/.test(b.importId || "") || typeof b.contextId !== "string" || Object.keys(b).some((f) => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt"].includes(f)))
+      const ordinary = b?.kind === "ordinary";
+      const hashes = ordinary ? ["reviewId", "intentId", "planHash"] : ["reviewId", "riskPlanId", "intentId", "planHash", "batchRequestDigest", "originalPrepareIntentId", "replacementPrepareIntentId"];
+      if (!b || hashes.some((f) => !/^[a-f0-9]{64}$/.test(b[f] || "")) || !execution2 || JSON.stringify(execution2) !== JSON.stringify(b.execution) || !Number.isSafeInteger(b.expiresAt) || !ordinary && !/^[A-Za-z0-9._-]{1,64}$/.test(b.importId || "") || typeof b.contextId !== "string" || Object.keys(b).some((f) => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt", ...ordinary ? ["kind"] : []].includes(f)))
         throw mutationError("exact execution review binding required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
       const database = assertDatabaseAllowed(b.database, config);
-      assertCollectionAllowed(b.collection, config);
+      if (!ordinary) assertCollectionAllowed(b.collection, config);
       request = { mode, binding: b, execution: execution2, database, mutationId: normalizeMutationId(b.mutationId), planHash: normalizePlanHash(b.planHash) };
       if (mode === "execution_risk_continue") {
         if (![input.proposalDigest, input.approvalAuditId].every((v) => /^[a-f0-9]{64}$/.test(v || "")))
@@ -55857,7 +55910,7 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
   }
   if (input.action === "disposition") {
     const common2 = ["action", "auth", "scope", "mode", "operationId", "timeoutMs", "deadlineAt"];
-    const fields3 = input.mode === "prepare_orphan_risk" ? ["originalOperationId", "importId", "requestDigest", "originalRequest", "replacementRequest", "reviewMemo"] : ["inspect_orphan_risk", "consume_orphan_risk"].includes(input.mode) ? ["riskPlanId", ...input.mode === "consume_orphan_risk" ? ["reviewHash"] : []] : input.mode === "prepare" ? ["id", "originalRequest"] : input.mode === "quarantine" ? ["dispositionId", "reviewHash", "confirmation"] : input.mode === "admit_replacement" ? ["dispositionId", "reviewHash"] : input.mode === "inspect" ? ["dispositionId"] : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"] : ["inspect_execution_risk", "continue_execution"].includes(input.mode) ? ["riskPlanId", ...input.mode === "continue_execution" ? ["reviewHash"] : []] : input.mode === "prepare_risk" ? ["dispositionId", "reviewHash", "originalRequest", "replacementRequest", "reviewMemo"] : ["inspect_risk", "create_replacement"].includes(input.mode) ? ["riskPlanId", ...input.mode === "create_replacement" ? ["reviewHash"] : []] : [];
+    const fields3 = input.mode === "prepare_orphan_risk" ? ["originalOperationId", "importId", "requestDigest", "originalRequest", "replacementRequest", "reviewMemo"] : ["inspect_orphan_risk", "consume_orphan_risk"].includes(input.mode) ? ["riskPlanId", ...input.mode === "consume_orphan_risk" ? ["reviewHash"] : []] : input.mode === "prepare" ? ["id", "originalRequest"] : input.mode === "quarantine" ? ["dispositionId", "reviewHash", "confirmation"] : input.mode === "admit_replacement" ? ["dispositionId", "reviewHash"] : input.mode === "inspect" ? ["dispositionId"] : input.mode === "prepare_document_execution_risk" ? ["id"] : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"] : ["inspect_execution_risk", "continue_execution"].includes(input.mode) ? ["riskPlanId", ...input.mode === "continue_execution" ? ["reviewHash"] : []] : input.mode === "prepare_risk" ? ["dispositionId", "reviewHash", "originalRequest", "replacementRequest", "reviewMemo"] : ["inspect_risk", "create_replacement"].includes(input.mode) ? ["riskPlanId", ...input.mode === "create_replacement" ? ["reviewHash"] : []] : [];
     if (!fields3.length || Object.keys(input).some((key) => ![...common2, ...fields3].includes(key))) throw privacyError("BUSINESS_DISPOSITION_DENIED");
     if (input.mode === "prepare_orphan_risk") {
       validateImportLookup(input);
@@ -55887,7 +55940,7 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
       }, record, target2, { instance: instance2, dispatch, preflight }, (saved) => saved);
       return service.call("orphan_risk_result", { ...input, result });
     }
-    if (input.mode === "prepare_execution_risk") {
+    if (["prepare_execution_risk", "prepare_document_execution_risk"].includes(input.mode)) {
       const context = await service.call("execution_risk_context", input);
       if (context.existing) return context.existing;
       const b = context.binding;
@@ -58185,7 +58238,9 @@ function securityCapabilities(config = {}) {
       authority: "independent-administrator-with-native-owner-verification",
       originalHistory: "unknown",
       maximumDocumentBytes: 131072,
-      sameImportOnly: true,
+      sameImportOnly: false,
+      supportedKinds: ["document", "transaction", "import"],
+      ordinaryPrepareMode: "prepare_document_execution_risk",
       singleChildPlan: true,
       machineTerminalEvidenceRequiredForHumanReview: false,
       businessExecutionRequiresSeparateConfirmation: true,

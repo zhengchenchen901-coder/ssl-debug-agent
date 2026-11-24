@@ -16,9 +16,10 @@ import { importWire } from "../../../agent/test/helpers/import-risk-fixture.js";
 import { mcpPeer } from "./helpers/local-mcp.js";
 import { businessTargetScope } from "../business-privacy.js";
 import localAuth from "../local-auth.cjs";
+import windowsPrivacy from "../windows-privacy.cjs";
 
 import { WorkerManager, workerConfigFingerprint } from "../../../agent/worker-manager.js";
-test("public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay", async t => {
+for (const ordinary of [false, true, "success"]) test(`${ordinary ? "ordinary-" + ordinary : "import"}: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay`, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "rda-execution-risk-mcp-")); fs.chmodSync(root, 0o700);
   const directory = path.join(root, "storage"), key = randomBytes(32), h = importHarness();
   const registry = new InstanceRegistry({ cwd: root, env: {}, registryPath: path.join(root, "instances.json") });
@@ -46,7 +47,10 @@ test("public MCP to Manager to authenticated Worker HTTP and fixed helper: indep
     documents: [{ _id: { $oid: "507f1f77bcf86cd799439011" }, nested: { b: 1, a: 2 } }, { _id: "synthetic-member", value: 3 }], purpose: "isolated execution review" });
   const store = new PrivacyStore({ directory, key }), auth = store.execute("create");
   const old = store.execute("intent", { auth, scope, route: "/mongodb/imports/prepare", request: original, identity: { instanceId: instance.id } }); store.close();
-  const contextFile = path.join(root, "context.json"); fs.writeFileSync(contextFile, JSON.stringify({ version: 1, origin, auth }), { mode: 0o600 });
+  const contextDir = path.join(root, "contexts");
+  if (process.platform === "win32") windowsPrivacy.prepareContext(contextDir); else fs.mkdirSync(contextDir, { mode: 0o700 });
+  const contextFile = path.join(contextDir, "context.json"), content = JSON.stringify({ version: 1, origin, auth });
+  if (process.platform === "win32") windowsPrivacy.createContext(contextFile, content); else fs.writeFileSync(contextFile, content, { mode: 0o600 });
   const peer = await mcpPeer(t, { root, url: origin, contextFile }), target = { instanceId: instance.id, database: "test" };
   const call = async input => { const r = await peer.call("remote_debug_mongodb_disposition", { ...target, ...input }); assert.notEqual(r.isError, true, JSON.stringify(r)); return r.payload; };
   const base = await call({ mode: "prepare", intentId: old.id, originalRequest: original });
@@ -60,13 +64,14 @@ test("public MCP to Manager to authenticated Worker HTTP and fixed helper: indep
   const approve = async (stage, id) => { const r = await human(stage, "review", { riskPlanId: id }); assert.equal(r.status, 200, JSON.stringify(r));
     return human(stage, "approve", { riskPlanId: id, reviewHash: r.body.reviewHash, confirmation: r.body.confirmation }); };
   assert.equal((await approve("risk-replacement", lineage.riskPlanId)).status, 200);
-  const created = await call({ mode: "create_replacement", riskPlanId: lineage.riskPlanId, reviewHash: lineage.reviewHash }); const batch = created.result.batches[0];
+  const created = await call({ mode: "create_replacement", riskPlanId: lineage.riskPlanId, reviewHash: lineage.reviewHash }); let batch = created.result.batches[0];
+  if (ordinary) batch = await h.run({ mode: "prepare", kind: "document", database: "test", collection: "members", operation: "insertOne", document: { _id: "ordinary-fixture", value: 1 }, purpose: "isolated ordinary risk" });
   const execute = (b, confirmation = "确认执行") => peer.call("remote_debug_mongodb_execute_mutation", { ...target, mutationId: b.mutationId, planHash: b.planHash, confirmation });
   h.state.failInsert = true; h.state.failAbort = true;
   const failed = await execute(batch); assert.equal(failed.isError, true); const intentId = failed.payload.error.intentId; assert.ok(intentId); h.state.failAbort = false;
-  const plan = await call({ mode: "prepare_execution_risk", intentId, riskPlanId: lineage.riskPlanId });
-  assert.equal(plan.kind, "import_execution"); assert.equal(plan.humanApproved, false); assert.equal(plan.binding.mutationId, batch.mutationId);
-  assert.equal(plan.binding.importId, "unique-replacement"); assert.notEqual(plan.planHash, batch.planHash);
+  const plan = await call(ordinary ? { mode: "prepare_document_execution_risk", intentId } : { mode: "prepare_execution_risk", intentId, riskPlanId: lineage.riskPlanId });
+  assert.equal(plan.kind, ordinary ? "document_execution" : "import_execution"); assert.equal(plan.humanApproved, false); assert.equal(plan.binding.mutationId, batch.mutationId);
+  if (!ordinary) assert.equal(plan.binding.importId, "unique-replacement"); assert.notEqual(plan.planHash, batch.planHash);
   assert.equal((await peer.call("remote_debug_mongodb_disposition", { ...target, mode: "continue_execution", riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash })).isError, true);
   for (const bearer of [token, auth.capability]) assert.equal((await human("execution-risk", "review", { riskPlanId: plan.riskPlanId }, bearer)).status, 401);
   for (const route of ["/mongodb/imports/execution-review", "/mongodb/imports/execution-continue", "/api/execution-risk/approve"]) {
@@ -75,13 +80,22 @@ test("public MCP to Manager to authenticated Worker HTTP and fixed helper: indep
   rejectNative = true; assert.notEqual((await approve("execution-risk", plan.riskPlanId)).status, 200);
   rejectNative = false; assert.equal((await approve("execution-risk", plan.riskPlanId)).status, 200); assert.equal(nativeChecks, 3);
   const child = await call({ mode: "continue_execution", riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash });
-  assert.equal(child.state, "prepared"); assert.equal(child.result.importId, "unique-replacement"); assert.equal(h.state.rows.size, 0);
+  assert.equal(child.state, "prepared"); if (!ordinary) assert.equal(child.result.importId, "unique-replacement"); assert.equal(h.state.rows.size, 0);
   assert.equal((await execute(child, "wrong")).isError, true);
+  if (ordinary === "success") {
+    const committed = await execute(child); assert.notEqual(committed.isError, true, JSON.stringify(committed));
+    assert.equal(committed.payload.status, "committed");
+    const repeated = await execute(child); assert.notEqual(repeated.isError, true, JSON.stringify(repeated));
+    assert.equal(h.state.rows.size, 1);
+    const rolledBack = await peer.call("remote_debug_mongodb_rollback_mutation", { ...target, mutationId: child.mutationId, planHash: child.planHash, confirmation: "确认回滚" });
+    assert.notEqual(rolledBack.isError, true, JSON.stringify(rolledBack)); assert.equal(rolledBack.payload.status, "rolled_back"); assert.equal(h.state.rows.size, 0);
+    return;
+  }
   h.state.failInsert = true; h.state.failAbort = true;
   const newUnknown = await execute(child); assert.equal(newUnknown.isError, true); h.state.failAbort = false;
   const insertCalls = h.state.insert;
   assert.equal((await execute(child)).payload.error.code, "BUSINESS_OPERATION_RECONCILIATION_REQUIRED"); assert.equal(h.state.insert, insertCalls);
-  const secondReview = await peer.call("remote_debug_mongodb_disposition", { ...target, mode: "prepare_execution_risk", intentId: newUnknown.payload.error.intentId, riskPlanId: lineage.riskPlanId }); assert.equal(secondReview.isError, true);
+  const secondReview = await peer.call("remote_debug_mongodb_disposition", { ...target, ...(ordinary ? { mode: "prepare_document_execution_risk", intentId: newUnknown.payload.error.intentId } : { mode: "prepare_execution_risk", intentId: newUnknown.payload.error.intentId, riskPlanId: lineage.riskPlanId }) }); assert.equal(secondReview.isError, true);
   const retained = await call({ mode: "inspect_execution_risk", riskPlanId: plan.riskPlanId }); assert.equal(retained.historicalOutcome, "unknown"); assert.equal(retained.mutationId, child.mutationId);
   const auditText = fs.readFileSync(path.join(root, "worker-audit.jsonl"), "utf8"); assert.match(auditText, /mongodb-mutation-execution_risk_continue/);
 });

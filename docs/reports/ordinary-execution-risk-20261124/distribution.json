@@ -1,0 +1,9 @@
+{
+  "pluginVersion": "2.4.0+codex.20261124.1",
+  "artifact": "output/remote-debug-agent-2.4.0+codex.20261124.1.zip",
+  "sha256": "952d03198d21488efd4621dde6ec0e3c761e95a5dd2ed571e1d1756a9dac7747",
+  "runtimeId": "2.4.0:f1a14b43e2a70c3deb5315f08ec4eb589967fd49325d9efdc5637d6b28420e59",
+  "installed": false,
+  "reloaded": false,
+  "productionActions": 0
+}

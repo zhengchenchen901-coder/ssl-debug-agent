@@ -1,0 +1,352 @@
+TAP version 13
+# Subtest: rollback starts directly from a user-paused job without inheriting its pause control
+ok 1 - rollback starts directly from a user-paused job without inheriting its pause control
+  ---
+  duration_ms: 469.0058
+  type: 'test'
+  ...
+# Subtest: pausing a resource-waiting bulk job preserves the user pause reason
+ok 2 - pausing a resource-waiting bulk job preserves the user pause reason
+  ---
+  duration_ms: 2.5207
+  type: 'test'
+  ...
+# Subtest: a user pause racing dispatch cleanup preserves intent without hiding transaction conflicts
+ok 3 - a user pause racing dispatch cleanup preserves intent without hiding transaction conflicts
+  ---
+  duration_ms: 1.6309
+  type: 'test'
+  ...
+# Subtest: bulk policy is opt-in and keeps sandbox storage outside business allowlists
+ok 4 - bulk policy is opt-in and keeps sandbox storage outside business allowlists
+  ---
+  duration_ms: 0.9525
+  type: 'test'
+  ...
+# Subtest: disabling bulk blocks new jobs and resume but preserves inspection, pause, and rollback
+ok 5 - disabling bulk blocks new jobs and resume but preserves inspection, pause, and rollback
+  ---
+  duration_ms: 2.9413
+  type: 'test'
+  ...
+# Subtest: bulk chunk normalization preserves missing versus null preconditions and hashes stable content
+ok 6 - bulk chunk normalization preserves missing versus null preconditions and hashes stable content
+  ---
+  duration_ms: 0.7145
+  type: 'test'
+  ...
+# Subtest: bulk validator rejects unapproved targets, incomplete originals, duplicate update paths, and unsafe operators
+ok 7 - bulk validator rejects unapproved targets, incomplete originals, duplicate update paths, and unsafe operators
+  ---
+  duration_ms: 0.4794
+  type: 'test'
+  ...
+# Subtest: bulk helper is fixed Node code, bounded, and parses with legacy target syntax
+ok 8 - bulk helper is fixed Node code, bounded, and parses with legacy target syntax
+  ---
+  duration_ms: 2.4844
+  type: 'test'
+  ...
+# Subtest: generated bulk helper decodes ObjectIds and original values with legacy BSON drivers
+ok 9 - generated bulk helper decodes ObjectIds and original values with legacy BSON drivers
+  ---
+  duration_ms: 5.0871
+  type: 'test'
+  ...
+# Subtest: runMongoBulk forwards a fixed helper with the exact confirmation and uses the bulk channel
+ok 10 - runMongoBulk forwards a fixed helper with the exact confirmation and uses the bulk channel
+  ---
+  duration_ms: 0.817
+  type: 'test'
+  ...
+# Subtest: job runner runs bounded concurrent waves and waits for every started transaction
+ok 11 - job runner runs bounded concurrent waves and waits for every started transaction
+  ---
+  duration_ms: 68.7137
+  type: 'test'
+  ...
+# Subtest: job runner pauses only after the other in-flight batch settles
+ok 12 - job runner pauses only after the other in-flight batch settles
+  ---
+  duration_ms: 32.5279
+  type: 'test'
+  ...
+# Subtest: bulk arrays require canonical paths, exact originals, unchanged identities and full tail elements
+ok 13 - bulk arrays require canonical paths, exact originals, unchanged identities and full tail elements
+  ---
+  duration_ms: 1.7767
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: tail
+ok 14 - bulk array runtime checks actual preimage: tail
+  ---
+  duration_ms: 251.6246
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: sparse
+ok 15 - bulk array runtime checks actual preimage: sparse
+  ---
+  duration_ms: 126.0256
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: hole
+ok 16 - bulk array runtime checks actual preimage: hole
+  ---
+  duration_ms: 129.8534
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: object-index
+ok 17 - bulk array runtime checks actual preimage: object-index
+  ---
+  duration_ms: 133.347
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: identity-conflict
+ok 18 - bulk array runtime checks actual preimage: identity-conflict
+  ---
+  duration_ms: 136.8236
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: tail-conflict
+ok 19 - bulk array runtime checks actual preimage: tail-conflict
+  ---
+  duration_ms: 124.7034
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: duplicate-identity
+ok 20 - bulk array runtime checks actual preimage: duplicate-identity
+  ---
+  duration_ms: 136.7065
+  type: 'test'
+  ...
+# Subtest: bulk preflight attests no dispatch only before SSH invocation
+ok 21 - bulk preflight attests no dispatch only before SSH invocation
+  ---
+  duration_ms: 1.351
+  type: 'test'
+  ...
+# Subtest: bulk chunk and seal retries keep hashes and plans immutable and reject changed content
+ok 22 - bulk chunk and seal retries keep hashes and plans immutable and reject changed content
+  ---
+  duration_ms: 228.0424
+  type: 'test'
+  ...
+# Subtest: import splits at 2000 independently of ordinary transaction limits and applies instance policy
+ok 23 - import splits at 2000 independently of ordinary transaction limits and applies instance policy
+  ---
+  duration_ms: 24.7902
+  type: 'test'
+  ...
+# Subtest: import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+ok 24 - import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+  ---
+  duration_ms: 25.404
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with void cleanup
+ok 25 - document preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 23.5513
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with void cleanup
+ok 26 - document retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 6.6516
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with void cleanup
+ok 27 - transaction preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 16.7382
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with void cleanup
+ok 28 - transaction retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 7.1185
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with void cleanup
+ok 29 - import preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 19.735
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with void cleanup
+ok 30 - import retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 9.3088
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 31 - document preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 16.8676
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 32 - document retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 6.7385
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 33 - transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 16.7816
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 34 - transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 8.8913
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 35 - import preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 21.0934
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 36 - import retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 8.3095
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with rejected promise cleanup
+ok 37 - document preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 16.3104
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 38 - document retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 7.0748
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with rejected promise cleanup
+ok 39 - transaction preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 16.5997
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 40 - transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 8.2989
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with rejected promise cleanup
+ok 41 - import preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 20.2823
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 42 - import retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 9.0481
+  type: 'test'
+  ...
+# Subtest: legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+ok 43 - legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+  ---
+  duration_ms: 23.443
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId menu updates retain typed references and restore original snapshots
+ok 44 - legacy ObjectId menu updates retain typed references and restore original snapshots
+  ---
+  duration_ms: 41.11
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId rollback still rejects externally changed documents
+ok 45 - legacy ObjectId rollback still rejects externally changed documents
+  ---
+  duration_ms: 12.2126
+  type: 'test'
+  ...
+# Subtest: import commit retry and rollback override secondaryPreferred without changing the plan
+ok 46 - import commit retry and rollback override secondaryPreferred without changing the plan
+  ---
+  duration_ms: 19.6191
+  type: 'test'
+  ...
+# Subtest: single and combined mutation commits and rollbacks override secondaryPreferred
+ok 47 - single and combined mutation commits and rollbacks override secondaryPreferred
+  ---
+  duration_ms: 25.5364
+  type: 'test'
+  ...
+# Subtest: import journals support remote crypto without randomUUID through prepare, commit and rollback
+ok 48 - import journals support remote crypto without randomUUID through prepare, commit and rollback
+  ---
+  duration_ms: 16.6248
+  type: 'test'
+  ...
+# Subtest: 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+ok 49 - 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+  ---
+  duration_ms: 203.1269
+  type: 'test'
+  ...
+# Subtest: failed batch aborts atomically and retries without repeating completed batches
+ok 50 - failed batch aborts atomically and retries without repeating completed batches
+  ---
+  duration_ms: 23.7905
+  type: 'test'
+  ...
+# Subtest: lost commit reply remains unknown and blocks unsafe retries or rollback
+ok 51 - lost commit reply remains unknown and blocks unsafe retries or rollback
+  ---
+  duration_ms: 16.2521
+  type: 'test'
+  ...
+# Subtest: connection failures before a transaction can retry the same import plan
+ok 52 - connection failures before a transaction can retry the same import plan
+  ---
+  duration_ms: 16.5112
+  type: 'test'
+  ...
+# Subtest: partial preparation exposes completed plans and an explicit failed batch
+ok 53 - partial preparation exposes completed plans and an explicit failed batch
+  ---
+  duration_ms: 4.9411
+  type: 'test'
+  ...
+# Subtest: rollback detects external changes and batch scope/plan confirmation is enforced
+ok 54 - rollback detects external changes and batch scope/plan confirmation is enforced
+  ---
+  duration_ms: 25.6685
+  type: 'test'
+  ...
+# Subtest: ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+ok 55 - ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+  ---
+  duration_ms: 17.0358
+  type: 'test'
+  ...
+# Subtest: lost rollback reply blocks deletion retries and preserves the uncertain state
+ok 56 - lost rollback reply blocks deletion retries and preserves the uncertain state
+  ---
+  duration_ms: 28.1284
+  type: 'test'
+  ...
+# Subtest: large import script parses and fits the dedicated bounded transport
+ok 57 - large import script parses and fits the dedicated bounded transport
+  ---
+  duration_ms: 46.6552
+  type: 'test'
+  ...
+1..57
+# tests 57
+# suites 0
+# pass 57
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2011.6845

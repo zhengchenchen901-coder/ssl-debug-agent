@@ -998,7 +998,7 @@ function view2(s, p, human = false) {
   const c = p.proposal?.candidate;
   return {
     ok: true,
-    kind: "import_execution",
+    kind: p.binding.kind === "ordinary" ? "document_execution" : "import_execution",
     riskPlanId: p.id,
     reviewHash: p.reviewHash,
     state: p.state,
@@ -1019,20 +1019,21 @@ function view2(s, p, human = false) {
     collectionIdentity: p.proposal.collectionIdentity,
     mutationId: c.mutationId,
     planHash: c.planHash,
-    documentCount: c.request.documents.length,
-    effectDigest: digest({ documents: c.request.documents }),
+    documentCount: c.affectedCount || c.request.documents?.length,
+    effectDigest: digest({ request: c.request, before: c.before, beforeOperations: c.beforeOperations }),
     missingEvidence: p.proposal.missingEvidence,
     approvalAuditId: p.approval?.auditId,
     reservationAuditId: p.reservationAuditId,
     result: p.result,
     ...human ? {
-      orderedDocuments: JSON.stringify(c.request.documents),
+      orderedDocuments: JSON.stringify(c.request.documents || (c.kind === "transaction" ? c.beforeOperations : c.before)),
+      exactPreconditions: p.proposal.exactPreconditions,
       orderedRequest: JSON.stringify(c.request),
       knownExecution: p.original,
       lineage: p.lineage,
       prerequisiteSource: p.proposal.source
     } : {},
-    warning: "原执行结果仍未知；当前缺少文档不是历史未执行证明。接受历史进程迟到提交、重复、部分成功和唯一键冲突风险。只批准同一导入的一个接续计划；不证明安全终止、不授予历史所有权、不执行写入。新计划仍需独立精确业务确认；新未知不会自动重派。"
+    warning: "原执行结果仍未知；当前文档状态不是历史未执行证明。接受历史进程迟到提交、重复、部分成功和唯一键冲突风险。只批准原不可变业务效果的一个接续计划；不证明安全终止、不授予历史所有权、不执行写入。新计划仍需独立精确业务确认；新未知不会自动重派。"
   };
 }
 function executionRiskHumanAction(s, action, input) {
@@ -1062,6 +1063,33 @@ function executionRiskHumanAction(s, action, input) {
 function executionRiskStoreAction(s, action, input, ctx, scope) {
   if (action === "execution_risk_context") {
     const target = JSON.parse(input.scope), old = s.get("operation", input.id, ctx, scope);
+    if (input.mode === "prepare_document_execution_risk") {
+      const execution3 = old?.execution;
+      if (old?.state !== "uncertain" || old.route !== "/mongodb/mutations/execute" || !execution3 || execution3.intentId !== input.id || !execution3.operationId || old.identity?.instanceId !== target.id || !old.identity?.mutationId || !old.identity?.planHash || input.riskPlanId) denied();
+      if (s.get("execution_risk_gate", gateId(s, target.id, old.identity.mutationId), "", "")?.role === "child") denied();
+      const id2 = s.hash("execution-risk", ctx, input.scope, input.id);
+      const previous2 = s.get("execution_risk", id2, ctx, scope);
+      if (previous2 && (!["awaiting_human", "human_approved"].includes(previous2.state) || s.now() < previous2.binding.expiresAt)) return { existing: view2(s, previous2) };
+      return {
+        binding: {
+          kind: "ordinary",
+          reviewId: id2,
+          contextId: ctx,
+          instanceId: target.id,
+          database: target.database,
+          intentId: input.id,
+          execution: execution3,
+          attempt: old.executionAttempt || null,
+          executionProtocol: old.executionProtocol || null,
+          mutationId: old.identity.mutationId,
+          planHash: old.identity.planHash,
+          expiresAt: s.now() + 9e5
+        },
+        recordFingerprint: s.hash("execution-risk-original", old),
+        original: old,
+        lineage: null
+      };
+    }
     const row = s.db.prepare("SELECT * FROM records WHERE kind='risk_replacement' AND id=? AND ctx=? AND scope=?").get(input.riskPlanId, ctx, scope);
     const lineage = row && s.open(row), execution2 = old?.execution;
     const batch2 = lineage?.preparedBatches?.find((b) => b.mutationId === old?.identity?.mutationId && b.planHash === old?.identity?.planHash);
@@ -1105,7 +1133,7 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
   }
   if (action === "execution_risk_prepare") return s.transaction(() => {
     const proposal = input.proposal, b = input.context.binding;
-    if (!proposal || digest(proposal) !== input.proposalDigest || digest(proposal.binding) !== digest(b) || proposal.candidate.executionContinuation?.binding?.reviewId !== b.reviewId || proposal.candidate.request.database !== b.database || proposal.candidate.request.collection !== b.collection || proposal.candidate.request.importId !== b.importId) denied();
+    if (!proposal || digest(proposal) !== input.proposalDigest || digest(proposal.binding) !== digest(b) || proposal.candidate.executionContinuation?.binding?.reviewId !== b.reviewId || proposal.candidate.request.database !== b.database || b.kind !== "ordinary" && (proposal.candidate.request.collection !== b.collection || proposal.candidate.request.importId !== b.importId)) denied();
     const p = {
       id: b.reviewId,
       binding: b,
@@ -1147,7 +1175,7 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
     }
     if (p.state === "prepared") return view2(s, p);
     const r = input.result, c = p.proposal.candidate;
-    if (p.state !== "reserved" || r?.ok !== true || r.reviewId !== p.id || r.proposalDigest !== p.proposalDigest || r.approvalAuditId !== p.approval.auditId || r.managedOriginalClosed !== true || r.historicalOutcome !== "unknown" || r.mutationId !== c.mutationId || r.planHash !== c.planHash || r.database !== p.binding.database || r.collection !== p.binding.collection) denied();
+    if (p.state !== "reserved" || r?.ok !== true || r.reviewId !== p.id || r.proposalDigest !== p.proposalDigest || r.approvalAuditId !== p.approval.auditId || r.managedOriginalClosed !== true || r.historicalOutcome !== "unknown" || r.mutationId !== c.mutationId || r.planHash !== c.planHash || r.database !== p.binding.database || r.collection !== c.request.collection) denied();
     p.state = "prepared";
     p.result = JSON.parse(JSON.stringify(r));
     p.completionAuditId = audit2(s, "execution_risk_child_prepared", p, ctx, scope, { mutationId: r.mutationId, planHash: r.planHash });
@@ -1162,7 +1190,7 @@ function executionRiskAdmission(s, instanceId, admission) {
   if (!gate) return false;
   if (gate.role === "original") denied("BUSINESS_EXECUTION_ORIGINAL_PROTECTED");
   const { p } = load2(s, gate.reviewId), c = p.proposal.candidate;
-  if (p.state !== "prepared" || p.lateCommitted || admission.ctx && admission.ctx !== gate.ctx || r.planHash !== c.planHash || !["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(admission.route)) denied();
+  if (p.state !== "prepared" || p.lateCommitted || admission.ctx && admission.ctx !== gate.ctx || admission.scope && admission.scope !== p.targetScope || r.planHash !== c.planHash || !["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(admission.route)) denied();
   return true;
 }
 function recordExecutionRiskEvidence(s, action, input, ctx, scope) {
@@ -1179,7 +1207,7 @@ function recordExecutionRiskEvidence(s, action, input, ctx, scope) {
     const exactAcknowledgedCommit = entry2.status === "committed" && receipt?.version === 2 && receipt.stage === "acknowledged" && digest(entry2.execution) === digest(p.binding.execution) && digest(receipt.execution) === digest(p.binding.execution) && receipt.mutationId === p.binding.mutationId && receipt.planHash === p.binding.planHash && receipt.database === p.binding.database && receipt.collection === p.binding.collection && receipt.mode === "commit" && receipt.confirmation === "确认执行";
     s.put("execution_risk", p.id, ctx, scope, {
       ...p,
-      lateCommitted: !!(p.lateCommitted || exactAcknowledgedCommit),
+      lateCommitted: !!(p.lateCommitted || exactAcknowledgedCommit || p.binding.kind === "ordinary" && entry2.status === "committed" && digest(entry2.execution) === digest(p.binding.execution)),
       latestMachineObservation: { receiptDigest, status: entry2.status, observedAt: s.now(), exactAcknowledgedCommit: !!exactAcknowledgedCommit, auditId }
     }, MAX2, true);
   }
@@ -2539,7 +2567,7 @@ var PrivacyStore = class {
         route: input.route,
         identity: input.identity,
         started: this.now(),
-        ...["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(input.route) && /^import-[a-f0-9]{64}$/.test(input.identity?.mutationId || "") ? { executionProtocol: 2, executionAttempt: (previous?.executionAttempt || 0) + 1 } : {},
+        ...["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(input.route) && (/^import-[a-f0-9]{64}$/.test(input.identity?.mutationId || "") || this.get("execution_risk_gate", this.hash("execution-risk-gate", input.identity?.instanceId, input.identity?.mutationId), "", "")?.role === "child") ? { executionProtocol: 2, executionAttempt: (previous?.executionAttempt || 0) + 1 } : {},
         ...input.route === "/mongodb/imports/prepare" && /^[a-f0-9]{64}$/.test(input.dispatchDigest || "") ? { importPrepare: { binding: id, requestDigest: input.dispatchDigest, attempt: (previous?.importPrepare?.attempt || 0) + 1 }, previousRejection: previous?.rejection } : {},
         ...prepare ? { prepare, previousRejection: previous?.rejection } : {},
         ...input.route === "/mongodb/bulk/prepare" && /^[a-f0-9]{64}$/.test(input.dispatchDigest || "") ? { bulkPrepare: { binding: id, requestDigest: input.dispatchDigest, attempt: (previous?.bulkPrepare?.attempt || 0) + 1 }, previousRejection: previous?.rejection } : {}
@@ -2725,8 +2753,9 @@ var PrivacyStore = class {
       if (previous.route === "/mongodb/bulk/prepare") throw privacyError("BUSINESS_OPERATION_DENIED");
       let proof;
       const identity = previous.identity || {};
-      if (action === "outcome" && previous.executionProtocol === 2 && (previous.state !== "uncertain" || JSON.stringify(input.result?.execution) !== JSON.stringify(previous.execution) || input.result?.importExecution?.stage !== "acknowledged")) return { state: previous.state };
-      if (action === "reconcile" && previous.executionProtocol === 2) {
+      const ordinaryContinuation = /^retry-[a-f0-9]{56}$/.test(identity.mutationId || "") && this.get("execution_risk_gate", this.hash("execution-risk-gate", identity.instanceId, identity.mutationId), "", "")?.role === "child";
+      if (action === "outcome" && previous.executionProtocol === 2 && !ordinaryContinuation && (previous.state !== "uncertain" || JSON.stringify(input.result?.execution) !== JSON.stringify(previous.execution) || input.result?.importExecution?.stage !== "acknowledged")) return { state: previous.state };
+      if (action === "reconcile" && previous.executionProtocol === 2 && !ordinaryContinuation) {
         const entry2 = input.result?.ok === true && input.result.entries?.find((e) => e.mutationId === identity.mutationId && e.planHash === identity.planHash);
         const receipt = entry2?.importExecution;
         const exact = previous.state === "uncertain" && previous.execution && receipt?.version === 2 && JSON.stringify(entry2.execution) === JSON.stringify(previous.execution) && JSON.stringify(receipt.execution) === JSON.stringify(previous.execution) && receipt.mutationId === identity.mutationId && receipt.planHash === identity.planHash && receipt.database === JSON.parse(input.scope).database && entry2.database === receipt.database && entry2.collection === receipt.collection && receipt.mode === (previous.route.endsWith("rollback") ? "rollback" : "commit") && receipt.confirmation === (previous.route.endsWith("rollback") ? "确认回滚" : "确认执行");

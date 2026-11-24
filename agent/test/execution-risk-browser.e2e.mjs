@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { documentExecutionRiskFixture } from "./helpers/document-execution-risk-fixture.js";
 import { executionRiskFixture } from "./helpers/execution-risk-fixture.js";
 import { ManualWorkbench } from "../manual-workbench.js";
 const cleanups = [], t = { after: fn => cleanups.push(fn) };
 let browser, w;
 try {
-  const x = await executionRiskFixture(t, { liveClock: true, legacy: true, legacyNoUuid: true }), { f } = x, p = await x.prepare();
+  const ordinary = process.env.RDA_ORDINARY_EXECUTION_RISK === "1";
+  const x = await (ordinary ? documentExecutionRiskFixture : executionRiskFixture)(t, { liveClock: true, legacy: true, legacyNoUuid: true }), { f } = x, p = await x.prepare();
   let nativeChecks = 0;
   w = new ManualWorkbench({ registry: { getInternal: () => f.instance }, dataDirectory: f.root,
     ownerVerification: { status: () => ({ supported: true }), verify: async () => { nativeChecks++; } },
@@ -27,16 +29,16 @@ try {
   await page.locator("#riskPlanId").fill(p.riskPlanId); await page.locator("#riskLoad").click();
   await page.waitForFunction(() => document.getElementById("riskMessage").textContent.includes("请核对"));
   const details = await page.locator("#riskDetails").textContent();
-  for (const expected of [x.intent.id, x.batch.planHash, p.planHash, "原集合UUID", "当前集合UUID", "唯一替代谱系", "精确文档含类型及顺序", "synthetic-uuid-1", "迟到提交"])
+  for (const expected of [x.intent.id, x.batch.planHash, p.planHash, ...(ordinary ? ["精确前置条件"] : ["原集合UUID", "当前集合UUID"]), "唯一替代谱系", "精确文档含类型及顺序", "synthetic-uuid-1", "迟到提交"])
     assert.ok(details.includes(expected), "actual rendered review must contain " + expected);
   assert.equal(await page.locator("#riskApprove").isDisabled(), true);
-  await page.locator("#riskAcknowledgement").check(); await page.locator("#riskConfirmation").fill(x.lineage.confirmation);
+  await page.locator("#riskAcknowledgement").check(); await page.locator("#riskConfirmation").fill(x.lineage?.confirmation || "错误的旧阶段批准句");
   assert.equal(await page.locator("#riskApprove").isDisabled(), true, "old prepare phrase cannot approve execution");
   await page.locator("#riskConfirmation").fill(p.confirmation); assert.equal(await page.locator("#riskApprove").isEnabled(), true);
   await page.screenshot({ path: path.join(output, "execution-review.png"), fullPage: true });
   const operations = f.store.db.prepare("SELECT count(*) n FROM records WHERE kind='operation'").get().n;
   await page.locator("#riskApprove").click(); await page.waitForFunction(() => document.getElementById("riskMessage").textContent.includes("已独立接受本次执行未知风险"));
-  assert.equal(nativeChecks, 1); assert.equal(f.h.state.rows.size, 0);
+  assert.equal(nativeChecks, 1); assert.equal(f.h.state.rows.size, ordinary ? 2 : 0);
   assert.equal(f.store.db.prepare("SELECT count(*) n FROM records WHERE kind='operation'").get().n, operations);
   assert.equal(await page.locator("#riskApprove").isDisabled(), true);
   await page.screenshot({ path: path.join(output, "execution-approved-no-write.png"), fullPage: true });

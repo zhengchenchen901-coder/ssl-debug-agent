@@ -1,8 +1,41 @@
 // Fixed, Node 12 compatible remote protocol. Human acceptance never changes
-// historical receipts. It reserves one child plan inside the existing import.
+// historical receipts. It reserves one child for the exact original effects.
 export const EXECUTION_RISK_SCRIPT = String.raw`
+async function __ordinaryExecutionRiskProposal(old, binding) {
+  if (!["document", "transaction"].includes(old.kind) || old.executionContinuation || old.riskLineage ||
+      old.request.database !== binding.database || old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
+      __planHash(old) !== binding.planHash || ["committed", "rolled_back"].includes(old.status) ||
+      old.execution && __importOrderedDigest(old.execution) !== __importOrderedDigest(binding.execution))
+    __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "exact ordinary unknown original required");
+  if (Buffer.byteLength(JSON.stringify({ request: old.request, before: old.before, beforeOperations: old.beforeOperations })) > 128 * 1024)
+    __fail("MONGODB_EXECUTION_REVIEW_TOO_LARGE", "bounded ordinary review required");
+  const loaded = await __loadClient();
+  try {
+    const items = old.kind === "transaction" ? old.beforeOperations : [{ request: old.request, before: old.before }];
+    const exactPreconditions = [];
+    for (const item of items) {
+      const r = item.request;
+      if (r.database !== binding.database) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "target mismatch");
+      const collectionIdentity = await __importPreconditions(loaded.client, r);
+      const current = await __prepareDocumentRequest(r, loaded.client.db(r.database).collection(r.collection));
+      if (__importOrderedDigest(current.before) !== __importOrderedDigest(item.before))
+        __fail("MONGODB_MUTATION_CONFLICT", "current exact preimage differs from original immutable effect");
+      exactPreconditions.push({ database: r.database, collection: r.collection, collectionIdentity, before: current.before });
+    }
+    const continuation = { version: 1, reviewId: binding.reviewId, binding, historicalOutcome: "unknown", exactPreconditions, source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
+    const candidate = { schemaVersion: old.schemaVersion, mutationId: "retry-" + __importOrderedDigest({ continuation }).slice(0, 56),
+      operationId: old.operationId, kind: old.kind, request: old.request, before: old.before, beforeIndex: old.beforeIndex,
+      beforeOperations: old.beforeOperations, affectedCount: old.affectedCount, affectedIds: old.affectedIds,
+      changedFields: old.changedFields, executionContinuation: continuation };
+    candidate.planHash = __planHash(candidate);
+    return { binding, candidate, originalStatus: old.status, exactPreconditions,
+      missingEvidence: ["exact_historical_terminal_receipt", "legacy_in_flight_drain_not_proven", ...(!old.execution ? ["remote_execution_identity_unacknowledged"] : [])],
+      source: { configPath: __configPath, driverPath: __driverPath, profile: __profileName, uriKey: __uriKey } };
+  } finally { await __cleanup(() => loaded.client.close()); }
+}
 async function __executionRiskProposal(binding) {
   const old = __loadManifest();
+  if (binding.kind === "ordinary") return await __ordinaryExecutionRiskProposal(old, binding);
   if (old.kind !== "import" || old.executionContinuation || old.request.database !== binding.database ||
       old.request.collection !== binding.collection || old.request.importId !== binding.importId ||
       old.mutationId !== binding.mutationId || old.planHash !== binding.planHash ||
@@ -70,8 +103,8 @@ async function __executionRisk(consume) {
     if (proposalDigest !== __request.proposalDigest) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "prerequisites or original facts changed; review again");
     const candidate = { ...proposal.candidate, status: "planned", rollbackMode: "transactional", riskLevel: "high", requiresConfirmation: true,
       createdAt: new Date().toISOString(), rollbackExpiresAt: new Date(binding.expiresAt).toISOString(),
-      affectedCount: proposal.candidate.request.documents.length, affectedIds: [],
-      changedFields: [...new Set(proposal.candidate.request.documents.flatMap(d => Object.keys(d)))].slice(0, 20),
+      affectedCount: proposal.candidate.affectedCount || proposal.candidate.request.documents.length, affectedIds: proposal.candidate.affectedIds || [],
+      changedFields: proposal.candidate.changedFields || [...new Set(proposal.candidate.request.documents.flatMap(d => Object.keys(d)))].slice(0, 20),
       afterHashes: [], afterOperations: [], afterIndex: null };
     if (__readImportFile(candidate.mutationId, "manifest.json")) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "cannot adopt an existing child");
     // Close new managed dispatches first, then publish the child. Old helpers

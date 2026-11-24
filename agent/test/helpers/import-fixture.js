@@ -49,8 +49,23 @@ export function importHarness({ cryptoModule = crypto, readPreference = "primary
     // Import control durability syncs the journal root's parent directory too.
     // This fixture permits that single read-only directory handle, not writes
     // outside its disposable journal root.
+    // Windows cannot open/fsync directory handles through Node. The isolated
+    // remote-Linux fixture models that operation; real file fsync stays real.
+    const directoryHandles = new Set();
+    const realClose = fs.closeSync, realSync = fs.fsyncSync;
+    if (process.platform === "win32") {
+      const openFile = fs.openSync;
+      fs.openSync = (p, flags, ...args) => {
+        if (flags === "r" && (p === "/tmp/remote-debug-agent" || realFs.statSync(translate(p)).isDirectory())) {
+          const handle = -1000 - directoryHandles.size; directoryHandles.add(handle); return handle;
+        }
+        return openFile(p, flags, ...args);
+      };
+      fs.closeSync = h => directoryHandles.has(h) ? directoryHandles.delete(h) : realClose(h);
+      fs.fsyncSync = h => { if (!directoryHandles.has(h)) realSync(h); };
+    }
     const openJournal = fs.openSync;
-    fs.openSync = (p, flags, ...args) => p === "/tmp/remote-debug-agent" && flags === "r"
+    fs.openSync = (p, flags, ...args) => p === "/tmp/remote-debug-agent" && flags === "r" && process.platform !== "win32"
       ? realFs.openSync(path.dirname(realFiles), "r") : openJournal(p, flags, ...args);
     fs.readFileSync = (p, ...args) => p === importConfig.configPath ? JSON.stringify({ test: { url: "fixture-only" } }) : realFs.readFileSync(translate(p), ...args);
     fs.renameSync = (a, b) => { beforeRename?.(translate(a), translate(b)); realFs.renameSync(translate(a), translate(b)); fault?.(translate(b)); };

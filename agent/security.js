@@ -201,7 +201,7 @@ export function securityCapabilities(config = {}) {
       originalState: "unresolved", originalHistory: "unknown", provesNotDispatched: false,
       singlePreparation: true, businessExecutionRequiresSeparateConfirmation: true, autoReplayUnknown: false },
     humanExecutionRisk: { policy: "human-execution-risk-v1", authority: "independent-administrator-with-native-owner-verification",
-      originalHistory: "unknown", maximumDocumentBytes: 131072, sameImportOnly: true, singleChildPlan: true,
+      originalHistory: "unknown", maximumDocumentBytes: 131072, sameImportOnly: false, supportedKinds: ["document", "transaction", "import"], ordinaryPrepareMode: "prepare_document_execution_risk", singleChildPlan: true,
       machineTerminalEvidenceRequiredForHumanReview: false, businessExecutionRequiresSeparateConfirmation: true, autoReplayUnknown: false },
     humanRiskReplacement: { policy: "human-risk-acceptance-v2", authority: "independent-administrator-with-native-owner-verification",
       externalMigrationReceiptRequired: false, originalHistory: "unknown", terminationScope: "managed-job-admissions-and-cooperative-workers",
