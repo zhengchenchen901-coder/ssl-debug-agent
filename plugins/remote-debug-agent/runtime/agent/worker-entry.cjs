@@ -60832,6 +60832,7 @@ function createOrderContract(crypto2) {
 }
 var orderContract = createOrderContract(import_node_crypto11.default);
 var exportErrors = Object.freeze({
+  EXPORT_DISCOVERY_DENIED: 403,
   EXPORT_GRANT: 403,
   EXPORT_INVALID: 400,
   EXPORT_DENIED: 403,
@@ -60840,6 +60841,7 @@ var exportErrors = Object.freeze({
   EXPORT_SCOPE: 503,
   EXPORT_DATABASE: 403,
   EXPORT_PRIVILEGES: 403,
+  EXPORT_GRANT_EMPTY: 403,
   EXPORT_SNAPSHOT: 503,
   EXPORT_INDEX: 503,
   EXPORT_CLOCK: 503,
@@ -60864,26 +60866,41 @@ async function remoteOrders(request, config, validate2, checkpoint) {
   };
   validate2(request);
   const deadline = Date.now() + 45e3;
+  const discover = request.type === "order-scenarios-discover";
+  function readPolicy() {
+    try {
+      const fd = fs16.openSync("/etc/remote-debug-agent/order-scenarios.json", fs16.constants.O_RDONLY | fs16.constants.O_NOFOLLOW);
+      try {
+        const file2 = fs16.fstatSync(fd);
+        if (!file2.isFile() || file2.size > 65536 || file2.nlink !== 1 || file2.uid !== process.getuid() || (file2.mode & 511) !== 384) stop("EXPORT_KEY");
+        return fs16.readFileSync(fd, "utf8");
+      } finally {
+        fs16.closeSync(fd);
+      }
+    } catch (error2) {
+      if (error2.code === "ENOENT") stop("EXPORT_POLICY_MISSING");
+      stop("EXPORT_KEY");
+    }
+  }
+  const original = readPolicy();
   let policy;
   try {
-    const fd = fs16.openSync("/etc/remote-debug-agent/order-scenarios.json", fs16.constants.O_RDONLY | fs16.constants.O_NOFOLLOW);
-    try {
-      const file2 = fs16.fstatSync(fd);
-      if (!file2.isFile() || file2.size > 65536 || file2.nlink !== 1 || file2.uid !== process.getuid() || (file2.mode & 511) !== 384) stop("EXPORT_KEY");
-      policy = JSON.parse(fs16.readFileSync(fd, "utf8"));
-    } finally {
-      fs16.closeSync(fd);
-    }
-  } catch (error2) {
-    if (request.type === "order-scenarios-preflight" && error2.code === "ENOENT") stop("EXPORT_POLICY_MISSING");
+    policy = JSON.parse(original);
+  } catch {
     stop("EXPORT_KEY");
   }
+  const fields3 = original.replace(/"(?:[^"\\]|\\.)*"/g, "").split(":").length - 1;
+  let actual = 0;
+  JSON.stringify(policy, (_, value) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) actual += Object.keys(value).length;
+    return value;
+  });
+  requireScope(actual === fields3);
   if (!policy || typeof policy.key !== "string" || !/^[0-9a-f]{64}$/.test(policy.key) || /^(.+)\1+$/.test(policy.key)) stop("EXPORT_KEY");
   const key = Buffer.from(policy.key, "hex");
   const mac = (text2) => crypto2.createHmac("sha256", key).update(text2).digest("hex");
-  const discover = request.type === "order-scenarios-discover";
   const database = "yenneferbak";
-  const validIds = (list) => Array.isArray(list) && list.length <= 512 && new Set(list).size === list.length && list.every((id) => typeof id === "string" && /^(?:[A-Z0-9]{5}|[A-Z0-9]{8})$/.test(id));
+  const validIds = (list2) => Array.isArray(list2) && list2.length <= 512 && new Set(list2).size === list2.length && list2.every((id) => typeof id === "string" && /^(?:[A-Z0-9]{5}|[A-Z0-9]{8})$/.test(id));
   requireScope(Object.keys(policy).every((k) => [
     "key",
     "profile",
@@ -60893,10 +60910,16 @@ async function remoteOrders(request, config, validate2, checkpoint) {
     "retired",
     "clock",
     "currency",
-    "historicalZones"
+    "historicalZones",
+    "discovery"
   ].includes(k)));
+  const list = policy.restaurants;
+  const reviewed = list && typeof list === "object" && !Array.isArray(list) && Object.keys(list).length === 1 && typeof list.reviewedScope === "string" && /^[a-f0-9]{64}$/.test(list.reviewedScope);
+  const empty = Array.isArray(list) && list.length === 0;
   if (config.database !== database || policy.database !== void 0 && policy.database !== database) stop("EXPORT_DATABASE");
-  requireScope((policy.profile === void 0 || policy.profile === config.configProfile) && (policy.currency === void 0 || policy.currency === "EUR") && [policy.absent, policy.retired].every((list) => list === void 0 || validIds(list) && !list.length) && (policy.restaurants === void 0 || validIds(policy.restaurants)));
+  requireScope((policy.profile === void 0 || policy.profile === config.configProfile) && (policy.currency === void 0 || policy.currency === "EUR") && [policy.absent, policy.retired].every((list2) => list2 === void 0 || validIds(list2) && !list2.length) && (policy.discovery === void 0 || typeof policy.discovery === "boolean") && (list === void 0 || validIds(list) || reviewed));
+  if (discover && policy.discovery !== true) stop("EXPORT_DISCOVERY_DENIED");
+  if (!discover && empty) stop("EXPORT_GRANT_EMPTY");
   if (policy.clock !== void 0 && policy.clock !== "wall-iso/date-utc") stop("EXPORT_CLOCK");
   const names = /* @__PURE__ */ new Map(), targets = /* @__PURE__ */ new Set(["Restaurant"]);
   const zones = /* @__PURE__ */ Object.create(null);
@@ -60954,13 +60977,13 @@ async function remoteOrders(request, config, validate2, checkpoint) {
     const fulfillment = o.type === "0" ? "delivery" : o.type === "4" ? "park" : "pickup";
     const online = o.payment_type === "0";
     if (!online && o.payment_type !== "1" || o.channels !== 1 || !(online ? ["STRIPE", "stripe"] : ["COD", "cod"]).includes(o.channel)) return skip("payment");
-    const empty = (list) => list == null || Array.isArray(list) && list.length === 0;
+    const empty2 = (list2) => list2 == null || Array.isArray(list2) && list2.length === 0;
     const bag = Array.isArray(o.bags) && o.bags.length === 1 && o.bags[0];
     const d = bag && Array.isArray(bag.dishs) && bag.dishs.length === 1 && bag.dishs[0];
-    if (!d || d.dish_type !== (fulfillment === "park" ? "4" : "0") || !empty(bag.set_meals) || !empty(bag.temp_dishs) || !empty(bag.package_meals) || !Number.isSafeInteger(d.num) || d.num < 1 || d.num > 500) return skip("items");
-    if (!empty(d.condiment) || !empty(d.discounts) || d.old_price != null || d.is_points_redemption || d.is_return_dish || d.discount_reduced_fees || d.total_condiment_price || o.adjusted || !empty(o.discounts)) return skip("adjustments");
+    if (!d || d.dish_type !== (fulfillment === "park" ? "4" : "0") || !empty2(bag.set_meals) || !empty2(bag.temp_dishs) || !empty2(bag.package_meals) || !Number.isSafeInteger(d.num) || d.num < 1 || d.num > 500) return skip("items");
+    if (!empty2(d.condiment) || !empty2(d.discounts) || d.old_price != null || d.is_points_redemption || d.is_return_dish || d.discount_reduced_fees || d.total_condiment_price || o.adjusted || !empty2(o.discounts)) return skip("adjustments");
     let couponCents = 0;
-    if (!empty(o.coupons)) {
+    if (!empty2(o.coupons)) {
       const c = Array.isArray(o.coupons) && o.coupons.length === 1 && o.coupons[0];
       if (!c || c.coupon_type !== "standard" || c.discount_type !== "1" || !(couponCents = cents(c.discount_value, 1e6))) return skip("adjustments");
     }
@@ -61096,8 +61119,10 @@ async function remoteOrders(request, config, validate2, checkpoint) {
     await checkpoint();
     budget();
     await client.connect();
-    const db = client.db();
-    if (db.databaseName !== config.database) stop("EXPORT_DATABASE");
+    const defaultName = client.db().databaseName;
+    if (defaultName !== database && defaultName !== "admin") stop("EXPORT_DATABASE");
+    const db = client.db(database);
+    if (db.databaseName !== database) stop("EXPORT_DATABASE");
     const command = (cmd) => db.command({ ...cmd, maxTimeMS: budget() }, { readPreference: "primary" });
     let principal;
     async function privileges() {
@@ -61164,8 +61189,9 @@ async function remoteOrders(request, config, validate2, checkpoint) {
       if (field === "paired") ids.push(id);
     }
     ids.sort();
-    if (policy.restaurants !== void 0) requireScope(JSON.stringify(ids) === JSON.stringify(policy.restaurants.sort()));
-    const legacy2 = policy.historicalZones;
+    if (Array.isArray(list) && !empty) requireScope(JSON.stringify(ids) === JSON.stringify(list.slice().sort()));
+    const history = policy.historicalZones;
+    const legacy2 = empty && history && typeof history === "object" && !Array.isArray(history) && !Object.keys(history).length ? void 0 : history;
     if (legacy2 !== void 0 && (!legacy2 || typeof legacy2 !== "object" || Array.isArray(legacy2) || Object.keys(legacy2).length !== ids.length)) stop("EXPORT_CLOCK");
     const candidates = [], approved = new Map(discover ? [] : request.policy.entries);
     for (const id of ids) {
@@ -61205,6 +61231,7 @@ async function remoteOrders(request, config, validate2, checkpoint) {
       ids.map((id) => [id, zones[id]]),
       [...targets].map((name2) => [name2, before.found.get(name2)])
     ]));
+    if (reviewed) requireScope(list.reviewedScope === crypto2.createHash("sha256").update(JSON.stringify(["order-review:v4", scope2])).digest("hex"));
     if (discover) {
       targets.clear();
       targets.add("Restaurant");
@@ -61212,6 +61239,7 @@ async function remoteOrders(request, config, validate2, checkpoint) {
       requireScope(approved.size === ids.length && request.policy.scope === scope2);
       if (config.grant !== null && config.grant !== scope2) stop("EXPORT_SCOPE");
       if (policy.restaurants === void 0 && config.grant !== scope2) stop("EXPORT_GRANT");
+      requireScope(readPolicy() === original);
       await privileges();
     }
     phase = "EXPORT_INDEX";
@@ -61315,6 +61343,7 @@ async function remoteOrders(request, config, validate2, checkpoint) {
     const { policy: ignored, ...header } = request;
     const result = discover ? { ...header, scope: scope2, stores, candidates } : { ...header, complete: true, scope: scope2, stores, count: rows.length, rows };
     validate2(request, result);
+    requireScope(readPolicy() === original);
     budget();
     return result;
   } catch (error2) {
@@ -61487,6 +61516,7 @@ async function execute(def, request, config, operation, runSSH2, resources) {
     }
     if (data?.code) fail2(safeExportCode(data.code));
     if (!batches) fail2("EXPORT_BUDGET");
+    if (localGrant(config) !== mongo.grant) fail2("EXPORT_SCOPE");
     try {
       def.validate(request, data);
     } catch {

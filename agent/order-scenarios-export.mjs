@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import auth from "../plugins/remote-debug-agent/local-auth.cjs";
 import { resolveDataDir } from "../plugins/remote-debug-agent/runtime-support.js";
 import { orderContract, safeExportCode } from "./order-export-contract.js";
@@ -23,6 +24,11 @@ async function main() {
     } finally { clearTimeout(timer); }
   } catch { throw Error("EXPORT_INVALID"); }
 
+  process.stdout.write(JSON.stringify(await callOrderSource(request)) + "\n");
+}
+
+export async function callOrderSource(request) {
+  orderContract(request);
   const dir = resolveDataDir();
   const token = auth.readAuthToken(auth.resolveAuthFile(dir));
   const { port, host } = JSON.parse(readFileSync(path.join(dir, ".runtime", "agent-state.json"), "utf8"));
@@ -46,10 +52,10 @@ async function main() {
   const body = await response.json();
   if (!response.ok || body.ok !== true) throw Error(safeExportCode(body.error?.code));
   orderContract(request, body.result);
-  process.stdout.write(JSON.stringify(body.result) + "\n");
+  return body.result;
 }
 
-main().catch(error => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(error => {
   process.stderr.write(safeExportCode(error?.message) + "\n");
   process.exitCode = 1;
 });

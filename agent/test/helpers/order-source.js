@@ -35,7 +35,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
   const data = {
     stores: [{ string_id: "EXAMPLE1", time_zone: "UTC" }], byName: {}, inventories: 0, audits: 0, aborts: 0,
     base, config, names, current: [], history: [], pages: 0, executions: 0,
-    policy: { database: "yenneferbak", profile: "example", restaurants: ["EXAMPLE1"], absent: [], retired: [], historicalZones: { EXAMPLE1: "UTC" }, clock: "wall-iso/date-utc", currency: "EUR",
+    policy: { discovery: true, database: "yenneferbak", profile: "example", restaurants: ["EXAMPLE1"], absent: [], retired: [], historicalZones: { EXAMPLE1: "UTC" }, clock: "wall-iso/date-utc", currency: "EUR",
       key: crypto.randomBytes(32).toString("hex") },
   };
   const files = {
@@ -44,7 +44,8 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
       return 1;
     }, closeSync() {},
     fstatSync: () => ({ isFile: () => true, nlink: 1, mode: 0o600, uid: 123, size: 400 }),
-    readFileSync: file => JSON.stringify(file === 1 ? data.policy : { example: { url: "synthetic-private", ...data.profile } }),
+    readFileSync: file => file === 1 ? data.policyText ?? JSON.stringify(data.policy) :
+      JSON.stringify({ example: { url: "synthetic-private", ...data.profile } }),
   };
   function cursor(values, pageSize) {
     let i = 0;
@@ -76,16 +77,18 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
         endSession() {},
       };
     }
-    db() {
+    db(name) {
+      if (name === undefined) return { databaseName: data.database ?? "yenneferbak" };
+      (data.selectedDatabases ||= []).push(name);
       const events = this.events;
       return {
-        databaseName: data.database ?? "yenneferbak",
+        databaseName: data.selectedDatabase ?? name,
         command(cmd) {
           if (cmd.connectionStatus && cmd.showPrivileges) {
             const grant = (collection, ...actions) => ({ resource: { db: data.grantDatabase ?? "yenneferbak", collection }, actions });
             return { authInfo: { authenticatedUsers: [{ user: "synthetic" }], authenticatedUserPrivileges: data.privileges ||
               [grant("", "listCollections"), grant("Restaurant", "find"),
-                ...(data.policy.restaurants || data.stores.map(s => s.string_id)).flatMap(id => ["_Order", "_History_Order"].map(suffix => grant("Res_" + id + suffix, "find", "listIndexes"))),
+                ...(Array.isArray(data.policy.restaurants) ? data.policy.restaurants : data.stores.map(s => s.string_id)).flatMap(id => ["_Order", "_History_Order"].map(suffix => grant("Res_" + id + suffix, "find", "listIndexes"))),
                 ...(data.extra || [])] } };
           }
           if (cmd.isMaster) return { setName: "synthetic", ismaster: true, logicalSessionTimeoutMinutes: 30,
@@ -98,6 +101,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
             ({ name, type: "collection", info: { uuid: name + (data.change ? data.inventories : 0) } })));
         },
         collection(name) {
+          (data.opened ||= []).push(name);
           const docs = data.byName[name] ?? (name === names[0] ? data.current : name === names[1] ? data.history : []);
           return {
             listIndexes() {
@@ -112,7 +116,10 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
               events.commandStarted({ commandName: "aggregate", command: { aggregate: name, lsid: {}, txnNumber: 1,
                 autocommit: false, startTransaction: session.first, readConcern: { level: data.noSnapshot ? "local" : data.snapshot } } });
               session.first = false;
-              if (name === "Restaurant") return cursor(data.stores.slice(0, pipeline[0].$limit));
+              if (name === "Restaurant") {
+                data.projection = pipeline;
+                return cursor(data.stores.slice(0, pipeline[0].$limit));
+              }
               if (!["order_range", "_id_"].includes(options.hint)) throw Error();
               const success = docs.filter(d => d.status === "4" && ["0", "1"].includes(d.payment_status));
               const match = (o, range) => typeof o.create_time === typeof range.$gt &&
@@ -221,7 +228,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
   fs.writeFileSync(statePath, JSON.stringify({ host: "127.0.0.1", port }));
   // 独立合成旧范围，防止协议升级改变已有水位绑定。
   data.approved = header => {
-    const ids = [...(data.policy.restaurants || data.stores.map(s => s.string_id))].sort();
+    const ids = [...(Array.isArray(data.policy.restaurants) ? data.policy.restaurants : data.stores.map(s => s.string_id))].sort();
     const mac = text => crypto.createHmac("sha256", Buffer.from(data.policy.key || "00", "hex")).update(text).digest("hex");
     const zone = id => data.stores.find(s => s.string_id === id)?.time_zone || "UTC";
     const targets = ["Restaurant", ...ids.flatMap(id => ["Res_" + id + "_Order", "Res_" + id + "_History_Order"])];

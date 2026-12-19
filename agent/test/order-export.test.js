@@ -4,6 +4,7 @@ import test from "node:test";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { order, syntheticSource } from "./helpers/order-source.js";
+import { firstGrantPatch, reviewOrders } from "../order-scenarios-review.mjs";
 import { normalizeMongoQuery } from "../mongodb.js";
 
 const through = Date.UTC(2026, 0, 3);
@@ -230,6 +231,23 @@ test("default 只接受生产库 yenneferbak，配置、策略、连接和授权
   assert.equal((await s.request(request)).ok, true);
 });
 
+test("默认库 admin 只检查名称，发现、预检和导出均显式选择生产业务库", async t => {
+  const s = await syntheticSource(t);
+  s.database = "admin";
+  const discover = { schema: 4, type: "order-scenarios-discover" };
+  for (const body of [discover, { ...request, type: "order-scenarios-preflight" }, request]) {
+    const reply = await s.request(body);
+    assert.equal(reply.ok, true, reply.error?.code);
+  }
+  assert.deepEqual(s.selectedDatabases, Array(3).fill("yenneferbak"));
+  const previous = s.inventories;
+  for (const name of ["admin", "yennefer", "other"]) {
+    s.selectedDatabase = name;
+    assert.equal((await s.request(discover)).error.code, "EXPORT_DATABASE");
+  }
+  assert.equal(s.inventories, previous);
+});
+
 test("实际库、账号有效权限、索引、会话和事务单独阻断", async t => {
   const s = await syntheticSource(t);
   for (const [obj, field, value, code] of [
@@ -287,6 +305,102 @@ test("等待批次预算时断开请求，快照中止并释放资源", async t 
   assert.ok(s.pages < 8);
 });
 
+test("独立发现许可与订单权限分离，空许可只访问最小投影，拒绝请求自授权", async t => {
+  const s = await syntheticSource(t);
+  const discovery = { schema: 4, type: "order-scenarios-discover" };
+  const { fixture, ...header } = request;
+  const valid = s.approved(header);
+  s.policyText = '{"restaurants":[],' + JSON.stringify(s.policy).slice(1);
+  assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+  delete s.policyText;
+  delete s.policy.discovery;
+  assert.equal((await s.request(discovery)).error.code, "EXPORT_DISCOVERY_DENIED");
+  assert.ok((await s.request(valid)).ok);
+  s.indexReads = [];
+  s.opened = [];
+  s.policy.restaurants = [];
+  s.policy.historicalZones = {};
+  s.policy.discovery = false;
+  const before = s.inventories;
+  assert.equal((await s.request(discovery)).error.code, "EXPORT_DISCOVERY_DENIED");
+  for (const extra of [{ discovery: true }, { grant: valid.policy.scope }, { restaurants: [] }, { reviewedScope: valid.policy.scope }]) {
+    assert.equal((await s.request({ ...discovery, ...extra })).error.code, "EXPORT_INVALID");
+  }
+  assert.equal(s.inventories, before);
+  s.policy.discovery = true;
+  const first = await s.request(discovery);
+  assert.deepEqual(first.result.candidates, valid.policy.entries);
+  assert.deepEqual(s.opened, ["Restaurant"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.projection)), [{ $limit: 513 }, { $project: { _id: 0, string_id: 1, time_zone: 1 } }]);
+  assert.deepEqual(s.indexReads, []);
+  assert.doesNotMatch(s.wire, /EXAMPLE1|synthetic-private|rows|key/);
+  const audit = fs.readFileSync(s.config.audit.logPath, "utf8");
+  assert.match(audit, /order-scenarios-discover/);
+  assert.match(audit, /EXPORT_DISCOVERY_DENIED/);
+  assert.ok(!audit.includes(first.result.scope) && !audit.includes(first.result.candidates[0][0]));
+  for (const [k, value, code] of [["discovery", 1, "EXPORT_SCOPE"], ["unknown", true, "EXPORT_SCOPE"],
+    ["historicalZones", { EXAMPLE1: "Asia/Tokyo" }, "EXPORT_CLOCK"], ["restaurants", ["A1234"], "EXPORT_SCOPE"]]) {
+    const prev = s.policy[k];
+    s.policy[k] = value;
+    assert.equal((await s.request(discovery)).error.code, code);
+    s.policy[k] = prev;
+  }
+});
+
+test("管理员两次独立发现，拒绝错码、未核准、漂移及越权，源端迁移才生效", async t => {
+  const s = await syntheticSource(t);
+  const { fixture, ...header } = request;
+  const valid = s.approved(header);
+  const code = crypto.createHash("sha256").update(JSON.stringify(["order-review:v4", valid.policy.scope])).digest("hex");
+  s.policy.restaurants = [];
+  const read = async q => (await s.request(q)).result;
+  const answers = (...values) => () => values.shift();
+  const confirm = () => answers(code.slice(0, 16), "y", "REVIEW");
+  await assert.rejects(reviewOrders(answers("bad"), read), /EXPORT_SCOPE/);
+  await assert.rejects(reviewOrders(answers(code.slice(0, 16), "n"), read), /EXPORT_CLOCK/);
+  let count = 0;
+  await assert.rejects(reviewOrders(confirm(), async q => {
+    if (count++) s.names.push("Res_A1234_Order");
+    return read(q);
+  }), /EXPORT_SCOPE/);
+  const result = await reviewOrders(confirm(), read);
+  assert.deepEqual(result, { reviewedScope: code });
+  assert.deepEqual(firstGrantPatch(result, false), [
+    { op: "test", path: "/discovery", value: true },
+    { op: "test", path: "/restaurants", value: [] },
+    { op: "replace", path: "/restaurants", value: result },
+  ]);
+  assert.deepEqual(firstGrantPatch(result, true).slice(2, 4), [
+    { op: "test", path: "/historicalZones", value: {} }, { op: "remove", path: "/historicalZones" },
+  ]);
+  assert.equal((await s.request(valid)).error.code, "EXPORT_GRANT_EMPTY");
+  assert.equal((await s.request({ ...valid, ...result })).error.code, "EXPORT_INVALID");
+  assert.equal(s.indexReads, undefined);
+  for (const bad of [{ ...result, all: true }, { reviewedScope: "0".repeat(64) }, { reviewedScope: "*" }]) {
+    s.policy.restaurants = bad;
+    assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+  }
+  s.policy.restaurants = result;
+  assert.ok((await s.request(valid)).ok);
+  const indices = s.indexReads.length;
+  s.names.push("Res_A1234_History_Order");
+  s.stores.push({ string_id: "A1234", time_zone: "UTC" });
+  delete s.policy.historicalZones;
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  assert.equal(s.indexReads.length, indices);
+  s.policy.restaurants = [];
+  assert.equal((await s.request(valid)).error.code, "EXPORT_GRANT_EMPTY");
+});
+
+test("快照内撤销发现或订单授权，拒绝交付", async t => {
+  const s = await syntheticSource(t);
+  s.onBoundary = () => { s.policy.discovery = false; };
+  assert.equal((await s.request({ schema: 4, type: "order-scenarios-discover" })).error.code, "EXPORT_SCOPE");
+  s.onBoundary = () => { s.policy.restaurants = []; };
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  assert.equal(s.indexReads, undefined);
+});
+
 test("独立预检不读订单内容，缺策略、权限或快照时关闭", async t => {
   const s = await syntheticSource(t);
   const probe = { ...request, type: "order-scenarios-preflight" };
@@ -327,7 +441,11 @@ test("发现仅返回稳定引用和候选，拒绝旧协议、伪造配置与�
     assert.equal((await s.request(bad)).error.code, "EXPORT_INVALID");
   }
   s.policy.restaurants = [];
-  assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+  const before = s.inventories;
+  for (const body of [valid, { ...valid, type: "order-scenarios-preflight" }]) {
+    assert.equal((await s.request(body)).error.code, "EXPORT_GRANT_EMPTY");
+  }
+  assert.equal(s.inventories, before);
   s.policy = { key: s.policy.key };
   assert.equal((await s.request(valid)).error.code, "EXPORT_GRANT");
   assert.equal((await s.request({ ...valid, grant: valid.policy.scope })).error.code, "EXPORT_INVALID");
@@ -335,6 +453,9 @@ test("发现仅返回稳定引用和候选，拒绝旧协议、伪造配置与�
   fs.writeFileSync(file, "0".repeat(64));
   assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
   fs.writeFileSync(file, valid.policy.scope);
+  s.policy.restaurants = [];
+  assert.equal((await s.request(valid)).error.code, "EXPORT_GRANT_EMPTY");
+  delete s.policy.restaurants;
   assert.ok((await s.request(valid)).ok);
   assert.ok(!s.command.includes(valid.policy.entries[0][0]));
   assert.ok(!s.wire.includes(valid.policy.entries[0][0]));

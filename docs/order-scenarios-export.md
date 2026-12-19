@@ -13,22 +13,33 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 | key | 源端安全随机生成的独立 32 字节密钥，以 64 位小写十六进制编码。不得复用业务凭据或反复生成 |
 | profile | 与已批准的 RDA 自动 MongoDB 配置分组完全一致 |
 | database | 固定 yenneferbak |
-| restaurants | 批准读取的全部成对集合编号数组，1–512 项，五位或八位大写字母数字，不能重复 |
+| discovery | 仅布尔 true 允许专用元数据发现。缺失或 false 关闭发现，不改变订单许可 |
+| restaurants | 空数组明确拒绝订单。非空编号数组为原许可，1–512 项，五位或八位大写字母数字，不能重复。新模式只接受一个字段 reviewedScope 的对象，值为审核范围的 64 位小写十六进制指纹 |
 | absent | 保留字段，必须为空数组 |
 | retired | 保留字段，必须为空数组 |
 | clock | 固定 `wall-iso/date-utc`，仅接受已确认的墙钟字符串与 UTC BSON Date 语义 |
 | historicalZones | 以 restaurants 编号为键、经核实全历史适用的 IANA 时区名为值，仅批准的在册成对门店，逐店一项 |
 | currency | 只允许 EUR。须确认所有门店和历史期间均符合 |
 
-密钥必填。其他字段只要存在就作为独立限制，缺项不从请求补写，不接受未知字段、冲突或旧例外。已有 restaurants 必须精确匹配，空清单不授权。严禁删除旧字段绕过限制。旧文件中的时区、时钟、分组、数据库或授权与实际情况不符时继续阻断，由负责人单独审核。
+密钥必填。其他字段只要存在就作为独立限制，缺项不从请求补写，不接受未知字段、冲突或旧例外。已有非空 restaurants 必须精确匹配，空清单不授权订单。重复字段拒绝，严禁删除旧字段绕过限制。旧文件中的时区、时钟、分组、数据库或授权与实际情况不符时继续阻断，由负责人单独审核。
 
 没有 restaurants 时，仅持有密钥不能授权订单读取。经授权发现后，RDA 管理员独立核查范围、来源、身份和门店，才可在本机 default Worker 实例目录（与 .runtime 同级）的受控文件 `order-scenarios.scope` 中绑定发现结果的 scope。仅允许 64 位小写十六进制和可选换行，普通单链接文件，限制写入权限。此文件如存在也会约束已有门店许可。Worker 每次从固定位置读取，单独通过 SSH 标准输入交给源端，OD 无接口设置它。缺少必要授权返回 EXPORT_GRANT，绑定冲突返回 EXPORT_SCOPE。此授权不得随发现或业务批准自动签发。不向远端写入配置。
 
-发现与采集只读取 Restaurant 的 string_id、time_zone，最多在册 512 家，元数据最多 1024 个合法编号。严格匹配 Res_<编号>_Order 和 Res_<编号>_History_Order。在册且两表齐全的编号集合必须与 restaurants 完全相同，新增匹配未经批准、授权店缺表或离册、编号重复、异常命名、视图、UUID 缺失或批内变化均拒收。其余仅历史、仅当前、两表皆无、未在册各类只统计数量，不查索引或内容。忽略已知的 Customer_Order、Restaurant_Coupon_Order、ResServiceOrder、ResServiceOrderLog 及合法门店前缀下的 Booking_Order 及其 History、Log 表、Customer_Order、Order_Log 和 Order_Auto_Coupon_State。其余以 Res 开头含 order 或以 _Order、-Order 结尾的可疑名称按大小写不敏感方式发现，严格校验目标大小写。不能按抽样数量直接生成许可。
+## 首次发现和空清单迁移
+
+1. **源端管理员**在受保护策略中单独审批 `"discovery":true`，保留 `"restaurants":[]` 及全部其他限制。用现有配置变更审计记录授权阶段、时间和结论。元数据许可只供专用发现请求使用，不能经客户端传入。仅核验拓扑、身份、listCollections 和 Restaurant 的 find，快照内只聚合 Restaurant。订单表只出现于集合清单，禁止访问索引和内容。关闭发现不影响已获批的订单预检和导出。
+2. **OD 业务审核人**发现并保存草稿，核对分类和历史证据，逐项核准后批准本地版本。只在受控界面向管理员出示该版本的 16 位范围核对码。不得通过日志或消息转交源端策略、密钥、门店清单或原始 scope。无独立历史证据与引用对应关系时停止。
+3. **RDA 管理员**在受控交互终端从本仓根目录运行 `node agent/order-scenarios-review.mjs`。工具复用本机鉴权、固定发现入口和两级审计，拒绝参数和管道输入。核对分类并输入 OD 范围核对码。逐店按独立证据核准全历史时区，输入 y 确认每家。确认 EUR、墙钟 ISO 和 UTC BSON Date 后输入 REVIEW。工具再次发现，比较全部分类、候选、引用与范围，任一不同则停止。未知时区、空范围或取消均不生成变更。
+4. **首次授权变更**只生成带前置检查的 JSON Patch。输入 KEEP 保留已有时区约束，包括字段缺省的情况。旧空清单如同时带有 `historicalZones: {}`，仅在逐店复核并批准迁移这个空占位后输入 EMPTY。该模式会先检验该字段严格等于空对象，再原子移除空占位并改用绑定逐店时区的摘要。保留空对象将继续阻止订单读取。非空历史约束不能移除。两种模式都要求 discovery 为 true 且 restaurants 严格为空数组。
+5. **源端策略负责人**独立检查配置版本、审批记录及变更条件，在受保护的配置管理中按原版本原子应用变更。若不支持 JSON Patch，须核对全部 test 条件，在同一受控变更中仅按对应操作更新字段。任一条件不符即停止。仅将空数组显式替换为 `{"reviewedScope":"<完整指纹>"}`，按上一步处理空时区占位。保持密钥、其他限制、属主和文件权限。审阅工具无写入能力，输出本身没有授权效力。订单权限由源端文件的管理权限控制，不能凭 OD 或 Manager 的调用凭据授予。旧非空许可与缺省 restaurants 的旧绑定不使用首次迁移补丁。
+6. **授权后**单独批准预检，源端按实时门店、时区和集合身份重算 scope，使用 SHA-256 对 UTF-8 的 `JSON.stringify(["order-review:v4",scope])` 求完整指纹。短码仅为其前 16 位。实际订单请求必须匹配完整指纹、已有本机约束和逐店策略。预检不写水位。每次源端读取交付前复核受保护策略，Worker 再核对本机绑定。复核失败整批拒收。
+7. **撤销**由负责人显式将 restaurants 设为 [] 拒绝订单，另将 discovery 设为 false 关闭发现。停止调度并取消在途任务。已有非空许可或指纹与实时范围冲突时，保留原状态，单独审定差异和水位迁移。不得自动更新摘要或删除旧限制。已经在途的快照无法追溯撤回，需核对最后成功水位。
+
+发现与采集只读取 Restaurant 的 string_id、time_zone，最多在册 512 家，元数据最多 1024 个合法编号。严格匹配 Res_<编号>_Order 和 Res_<编号>_History_Order。在册且两表齐全的编号集合必须符合已有非空许可，新增匹配未经批准、授权店缺表或离册、编号重复、异常命名、视图、UUID 缺失或批内变化均拒收。其余仅历史、仅当前、两表皆无、未在册各类只统计数量，不查索引或内容。忽略已知的 Customer_Order、Restaurant_Coupon_Order、ResServiceOrder、ResServiceOrderLog 及合法门店前缀下的 Booking_Order 及其 History、Log 表、Customer_Order、Order_Log 和 Order_Auto_Coupon_State。其余以 Res 开头含 order 或以 _Order、-Order 结尾的可疑名称按大小写不敏感方式发现，严格校验目标大小写。不能按抽样数量直接生成许可。
 
 ## 数据库准入
 
-- 使用已配置分组及 URI，校验声明的库和驱动默认库。读前读后通过 connectionStatus 的 showPrivileges 核验单一认证身份的有效授权。核验 yenneferbak 的 listCollections、Restaurant 和逐目标集合 find、逐订单集合 listIndexes。可识别库级或逐集合授权，其他权限不授予额外采集范围。核验失败、身份改变或缺少必要权限即拒绝。只用固定只读命令，不试写、不建索引、不借用高权限账号。
+- 使用已配置分组及 URI，驱动默认库仅接受 yenneferbak 或 admin。默认库句柄只检查名称，所有读命令均显式选用 yenneferbak，并再次核验实际业务库句柄。实例、分组和源端策略中的显式业务库声明仍须为 yenneferbak。读前读后通过 connectionStatus 的 showPrivileges 核验单一认证身份的有效授权。核验 yenneferbak 的 listCollections、Restaurant 和逐目标集合 find、逐订单集合 listIndexes。可识别库级或逐集合授权，其他权限不授予额外采集范围。核验失败、身份改变或缺少必要权限即拒绝。只用固定只读命令，不试写、不建索引、不借用高权限账号。
 - 仅支持具备会话的副本集主节点，要求 maxWireVersion 至少 8。用真实 Restaurant 只读聚合作为首条事务命令，核验 snapshot、会话和事务号、autocommit=false，检查后续聚合、事务内 getMore 及成功 abortTransaction。失败清理并退出，禁止降级。管理员另核实服务端版本、FCV、驱动支持范围、事务寿命和快照资源。入口不增加读取集群参数的权限。
 
 ## 命令和契约
@@ -50,6 +61,8 @@ stores 只含在册 registered、成对 paired、仅历史 historyOnly、仅当�
 |---|---|
 | EXPORT_INVALID / EXPORT_UNAVAILABLE | 核验 v4 契约、CLI、专用路由和两级服务版本 |
 | EXPORT_DENIED / EXPORT_DATABASE | 核验实例、白名单、声明库及连接默认库 |
+| EXPORT_DISCOVERY_DENIED | 请源端管理员单独审核 discovery 元数据许可，保持订单限制 |
+| EXPORT_GRANT_EMPTY | 源端 restaurants 为空数组，不允许预检或导出。管理员按首次迁移步骤审核。本机 scope 无法覆盖。发现仍报此码时检查运行版本 |
 | EXPORT_GRANT / EXPORT_PRIVILEGES | 分别核验独立门店许可及账号实际读取权限 |
 | EXPORT_KEY / EXPORT_SCOPE | 核验受保护策略和批准范围，禁止自动重置来源 |
 | EXPORT_CLOCK / EXPORT_SNAPSHOT | 分别核验历史时间解释及主节点快照事务 |

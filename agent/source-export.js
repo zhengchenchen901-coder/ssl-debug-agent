@@ -150,6 +150,7 @@ async function execute(def, request, config, operation, runSSH, resources) {
     try { data = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { fail("EXPORT_INCOMPLETE"); }
     if (data?.code) fail(safeExportCode(data.code));
     if (!batches) fail("EXPORT_BUDGET");
+    if (localGrant(config) !== mongo.grant) fail("EXPORT_SCOPE");
     try { def.validate(request, data); } catch { fail("EXPORT_INVALID"); }
     status = "completed";
     return data;

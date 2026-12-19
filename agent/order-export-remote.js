@@ -6,35 +6,55 @@ export async function remoteOrders(request, config, validate, checkpoint) {
   const requireScope = ok => { if (!ok) stop("EXPORT_SCOPE"); };
   validate(request);
   const deadline = Date.now() + 45000;
-  let policy;
-  try {
-    const fd = fs.openSync("/etc/remote-debug-agent/order-scenarios.json", fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  const discover = request.type === "order-scenarios-discover";
+  function readPolicy() {
     try {
-      const file = fs.fstatSync(fd);
-      if (!file.isFile() || file.size > 65536 || file.nlink !== 1 || file.uid !== process.getuid() ||
-          (file.mode & 0o777) !== 0o600) stop("EXPORT_KEY");
-      policy = JSON.parse(fs.readFileSync(fd, "utf8"));
-    } finally { fs.closeSync(fd); }
-  } catch (error) {
-    if (request.type === "order-scenarios-preflight" && error.code === "ENOENT") stop("EXPORT_POLICY_MISSING");
-    stop("EXPORT_KEY");
+      const fd = fs.openSync("/etc/remote-debug-agent/order-scenarios.json", fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      try {
+        const file = fs.fstatSync(fd);
+        if (!file.isFile() || file.size > 65536 || file.nlink !== 1 || file.uid !== process.getuid() ||
+            (file.mode & 0o777) !== 0o600) stop("EXPORT_KEY");
+        return fs.readFileSync(fd, "utf8");
+      } finally { fs.closeSync(fd); }
+    } catch (error) {
+      if (error.code === "ENOENT") stop("EXPORT_POLICY_MISSING");
+      stop("EXPORT_KEY");
+    }
   }
+  const original = readPolicy();
+  let policy;
+  try { policy = JSON.parse(original); } catch { stop("EXPORT_KEY"); }
+  // JSON.parse 会静默覆盖同名字段。按实际键数核对，避免空清单或显式拒绝被重复键替换。
+  const fields = original.replace(/"(?:[^"\\]|\\.)*"/g, "").split(":").length - 1;
+  let actual = 0;
+  JSON.stringify(policy, (_, value) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) actual += Object.keys(value).length;
+    return value;
+  });
+  requireScope(actual === fields);
   if (!policy || typeof policy.key !== "string" || !/^[0-9a-f]{64}$/.test(policy.key) ||
       /^(.+)\1+$/.test(policy.key)) stop("EXPORT_KEY");
   const key = Buffer.from(policy.key, "hex");
   const mac = text => crypto.createHmac("sha256", key).update(text).digest("hex");
-  const discover = request.type === "order-scenarios-discover";
   const database = "yenneferbak";
   const validIds = list => Array.isArray(list) && list.length <= 512 && new Set(list).size === list.length &&
     list.every(id => typeof id === "string" && /^(?:[A-Z0-9]{5}|[A-Z0-9]{8})$/.test(id));
   // 旧文件存在的每项约束都必须成立。未知字段和旧例外一律拒绝，客户端不能覆盖。
   requireScope(Object.keys(policy).every(k => ["key", "profile", "database", "restaurants",
-    "absent", "retired", "clock", "currency", "historicalZones"].includes(k)));
+    "absent", "retired", "clock", "currency", "historicalZones", "discovery"].includes(k)));
+  const list = policy.restaurants;
+  // 单一字段只允许一种授权方式，空数组始终拒绝订单。摘要模式须由源端管理员显式迁移。
+  const reviewed = list && typeof list === "object" && !Array.isArray(list) &&
+    Object.keys(list).length === 1 && typeof list.reviewedScope === "string" && /^[a-f0-9]{64}$/.test(list.reviewedScope);
+  const empty = Array.isArray(list) && list.length === 0;
   if (config.database !== database || (policy.database !== undefined && policy.database !== database)) stop("EXPORT_DATABASE");
   requireScope((policy.profile === undefined || policy.profile === config.configProfile) &&
     (policy.currency === undefined || policy.currency === "EUR") &&
     [policy.absent, policy.retired].every(list => list === undefined || (validIds(list) && !list.length)) &&
-    (policy.restaurants === undefined || validIds(policy.restaurants)));
+    (policy.discovery === undefined || typeof policy.discovery === "boolean") &&
+    (list === undefined || validIds(list) || reviewed));
+  if (discover && policy.discovery !== true) stop("EXPORT_DISCOVERY_DENIED");
+  if (!discover && empty) stop("EXPORT_GRANT_EMPTY");
   if (policy.clock !== undefined && policy.clock !== "wall-iso/date-utc") stop("EXPORT_CLOCK");
   const names = new Map(), targets = new Set(["Restaurant"]);
   const zones = Object.create(null);
@@ -189,8 +209,11 @@ export async function remoteOrders(request, config, validate, checkpoint) {
     await checkpoint();
     budget();
     await client.connect();
-    const db = client.db();
-    if (db.databaseName !== config.database) stop("EXPORT_DATABASE");
+    // 连接默认库可以是 admin，仅检查名称。所有读取命令都通过固定业务库句柄发出。
+    const defaultName = client.db().databaseName;
+    if (defaultName !== database && defaultName !== "admin") stop("EXPORT_DATABASE");
+    const db = client.db(database);
+    if (db.databaseName !== database) stop("EXPORT_DATABASE");
     const command = cmd => db.command({ ...cmd, maxTimeMS: budget() }, { readPreference: "primary" });
     let principal;
     async function privileges() {
@@ -267,8 +290,11 @@ export async function remoteOrders(request, config, validate, checkpoint) {
       if (field === "paired") ids.push(id);
     }
     ids.sort();
-    if (policy.restaurants !== undefined) requireScope(JSON.stringify(ids) === JSON.stringify(policy.restaurants.sort()));
-    const legacy = policy.historicalZones;
+    if (Array.isArray(list) && !empty) requireScope(JSON.stringify(ids) === JSON.stringify(list.slice().sort()));
+    // 空清单配套的空时区表没有任何历史证明，只能用于发现。
+    const history = policy.historicalZones;
+    const legacy = empty && history && typeof history === "object" && !Array.isArray(history) &&
+      !Object.keys(history).length ? undefined : history;
     if (legacy !== undefined && (!legacy || typeof legacy !== "object" || Array.isArray(legacy) ||
         Object.keys(legacy).length !== ids.length)) stop("EXPORT_CLOCK");
 
@@ -301,6 +327,8 @@ export async function remoteOrders(request, config, validate, checkpoint) {
     const scope = mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
       config.configProfile, "wall-iso/date-utc", "EUR", ids.map(id => [id, zones[id]]),
       [...targets].map(name => [name, before.found.get(name)])]));
+    if (reviewed) requireScope(list.reviewedScope === crypto.createHash("sha256")
+      .update(JSON.stringify(["order-review:v4", scope])).digest("hex"));
     if (discover) {
       targets.clear();
       targets.add("Restaurant");
@@ -309,6 +337,7 @@ export async function remoteOrders(request, config, validate, checkpoint) {
       // 密钥只用于脱敏。没有独立源端门店许可时，必须有 Worker 管理员绑定的范围。
       if (config.grant !== null && config.grant !== scope) stop("EXPORT_SCOPE");
       if (policy.restaurants === undefined && config.grant !== scope) stop("EXPORT_GRANT");
+      requireScope(readPolicy() === original);
       await privileges();
     }
     phase = "EXPORT_INDEX";
@@ -410,6 +439,7 @@ export async function remoteOrders(request, config, validate, checkpoint) {
     const result = discover ? { ...header, scope, stores, candidates } :
       { ...header, complete: true, scope, stores, count: rows.length, rows };
     validate(request, result);
+    requireScope(readPolicy() === original);
     budget();
     return result;
   } catch (error) {
