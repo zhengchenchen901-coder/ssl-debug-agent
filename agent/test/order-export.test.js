@@ -99,6 +99,8 @@ test("仅对在册成对门店读取，跳过项分组，新增匹配必须单�
   assert.equal(reply.result.rows[0].created, through);
   assert.deepEqual(s.indexReads, pairs);
   assert.equal(s.audits, 476);
+  assert.ok(!s.indexInTransaction);
+  assert.deepEqual([...s.orderTransactions], [2]);
   assert.ok(s.boundaries > 10);
   s.stores.push({ string_id: "AAAAA" });
   assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
@@ -106,6 +108,49 @@ test("仅对在册成对门店读取，跳过项分组，新增匹配必须单�
   s.stores.push(s.stores[0]);
   assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
   assert.equal(s.audits, 476);
+});
+
+test("索引检查不占用订单事务寿命，复核门店或时区失败时不读订单", async t => {
+  const s = await syntheticSource(t);
+  const { fixture, ...header } = request;
+  const body = s.approved(header);
+  const policy = odBudgetPolicy(body.type);
+  const ticket = issueOdTicket(path.dirname(s.config.runtime.statePath), body);
+  s.delay = 65000;
+  s.lifetime = 60000;
+  s.current = [order(1, new Date(through))];
+  s.history = [order(2, new Date(through))];
+  const result = await s.request(body, undefined, policy.route, { [policy.header]: ticket.nonce });
+  assert.equal(result.result?.count, 2, result.error?.code);
+  assert.ok(!s.indexInTransaction);
+  assert.deepEqual([...s.orderTransactions], [2]);
+  assert.equal(s.aborts, 2);
+  s.elapsed = s.delay = 0;
+  for (const stores of [[], [{ string_id: "OTHER", time_zone: "UTC" }],
+    [{ string_id: "EXAMPLE1", time_zone: "Europe/Rome" }]]) {
+    s.changedStores = stores;
+    assert.equal((await s.request(body)).error.code, "EXPORT_SCOPE");
+    assert.equal(s.audits, 2);
+  }
+  delete s.changedStores;
+  s.change = true;
+  const reads = s.indexReads.length;
+  assert.equal((await s.request(body)).error.code, "EXPORT_SCOPE");
+  assert.equal(s.indexReads.length, reads + 2);
+  assert.equal(s.audits, 2);
+});
+
+test("快照故障仅回传固定错误码，旧驱动吞掉中止错误也拒收", async t => {
+  const s = await syntheticSource(t);
+  for (const [field, code, expected] of [
+    ["orderCode", 290, "EXPIRED"], ["orderCode", 251, "LOST"],
+    ["orderCode", 239, "UNAVAILABLE"], ["orderCode", 246, "UNAVAILABLE"],
+    ["abortCode", 251, "LOST"],
+  ]) {
+    s[field] = code;
+    assert.deepEqual(await s.request(request), { ok: false, error: { code: "EXPORT_SNAPSHOT_" + expected } });
+    delete s[field];
+  }
 });
 
 test("时间前缀、已有四列前缀和有界主键回退使用不同排序，范围一致", async t => {
@@ -145,7 +190,7 @@ test("资源压力在批次边界暂停，恢复后同事务继续，超内存�
   assert.equal(result.result?.count, 1024, result.error?.code);
   assert.ok(paused > 0 && paused < s.pages);
   assert.equal(paused, resumed);
-  assert.equal(s.aborts, 1);
+  assert.equal(s.aborts, 2);
   assert.equal(s.resourceClient.entries.size, 0);
   s.rss = 300 * 1024 ** 2;
   assert.equal((await s.request(request)).error.code, "EXPORT_BUDGET");
@@ -270,7 +315,7 @@ test("实际库、账号有效权限、索引、会话和事务单独阻断", as
     assert.equal((await s.request(request)).error.code, "EXPORT_" + code, field);
     obj[field] = old;
   }
-  assert.equal(s.aborts, 6);
+  assert.equal(s.aborts, 7);
 });
 
 test("仓库运行包清单、两端路由和序列化执行器可用", async t => {
@@ -286,7 +331,7 @@ test("仓库运行包清单、两端路由和序列化执行器可用", async t 
   s.history = [order(11, new Date(through))];
   const reply = await s.request(request);
   assert.equal(reply.result?.count, 1, reply.error?.code);
-  assert.equal(s.aborts, 1);
+  assert.equal(s.aborts, 2);
   const { fixture, ...header } = request;
   const probe = s.approved({ ...header, type: "order-scenarios-preflight" });
   const ticket = issueOdTicket(path.dirname(s.config.runtime.statePath), probe);
@@ -316,7 +361,7 @@ test("等待批次预算时断开请求，快照中止并释放资源", async t 
   };
   await assert.rejects(s.request(request, controller.signal), { name: "AbortError" });
   for (let i = 0; i < 100 && s.resourceClient.entries.size; i++) await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(s.aborts, 1);
+  assert.equal(s.aborts, 2);
   assert.equal(s.resourceClient.entries.size, 0);
   assert.equal([...s.resourceClient.registry.tasks.values()][0].status, "cancelled");
   assert.ok(s.pages < 8);

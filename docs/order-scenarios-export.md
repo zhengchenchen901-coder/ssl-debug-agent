@@ -42,6 +42,8 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 - 使用已配置分组及 URI，驱动默认库仅接受 yenneferbak 或 admin。默认库句柄只检查名称，所有读命令均显式选用 yenneferbak，并再次核验实际业务库句柄。实例、分组和源端策略中的显式业务库声明仍须为 yenneferbak。读前读后通过 connectionStatus 的 showPrivileges 核验单一认证身份的有效授权。核验 yenneferbak 的 listCollections、Restaurant 和逐目标集合 find、逐订单集合 listIndexes。可识别库级或逐集合授权，其他权限不授予额外采集范围。核验失败、身份改变或缺少必要权限即拒绝。只用固定只读命令，不试写、不建索引、不借用高权限账号。
 - 仅支持具备会话的副本集主节点，要求 maxWireVersion 至少 8。用真实 Restaurant 只读聚合作为首条事务命令，核验 snapshot、会话和事务号、autocommit=false，检查后续聚合、事务内 getMore 及成功 abortTransaction。失败清理并退出，禁止降级。管理员另核实服务端版本、FCV、驱动支持范围、事务寿命和快照资源。入口不增加读取集群参数的权限。
 
+发现和预检只开一个门店快照。正式导出先用门店快照核准范围，确认事务中止后再逐表检查索引。另行复核集合 UUID、策略和权限，随后在同一会话开启新事务，核验事务号已变化。第二个快照必须覆盖门店复核、全部订单核对和分页取数。在册名单或成对门店时区变化时禁止读取订单。两个事务共享任务预算，任一失败均整批拒收。
+
 ## 命令和契约
 
 从 RDA 根目录运行 `node agent/order-scenarios-export.mjs`。仅通过标准输入传递单个 UTF-8 JSON 对象，输入后关闭管道。禁止在参数、环境、审计或日志放入配置。CLI 与专用 POST /mongodb/source-export 均限制为 96 KiB，Worker 生成的首个 SSH 输入帧上限为 128 KiB。CLI、Manager、Worker、远端和 OD 必须配套升级，旧协议直接拒绝。源端只运行固定程序，不接收客户端提供的查询、投影、脚本、连接或文件参数。
@@ -66,6 +68,9 @@ stores 只含在册 registered、成对 paired、仅历史 historyOnly、仅当�
 | EXPORT_GRANT / EXPORT_PRIVILEGES | 分别核验独立门店许可及账号实际读取权限 |
 | EXPORT_KEY / EXPORT_SCOPE | 核验受保护策略和批准范围，禁止自动重置来源 |
 | EXPORT_CLOCK / EXPORT_SNAPSHOT | 分别核验历史时间解释及主节点快照事务 |
+| EXPORT_SNAPSHOT_EXPIRED | 事务超过寿命限制（290），核对事务耗时及 transactionLifetimeLimitSeconds |
+| EXPORT_SNAPSHOT_LOST | 事务已不存在（251），核查中止记录和主节点切换，不能仅凭此码判断超时 |
+| EXPORT_SNAPSHOT_UNAVAILABLE | 快照过旧或不可用（239 或 246），核查历史保留时间和读取耗时 |
 | EXPORT_INDEX / EXPORT_BUDGET | 分别核验复合索引及耗时、超时预算 |
 | EXPORT_LIMIT / EXPORT_INCOMPLETE | 核验并发、数量、体积和读取完整性 |
 

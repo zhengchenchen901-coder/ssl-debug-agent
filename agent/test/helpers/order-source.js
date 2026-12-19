@@ -66,18 +66,30 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
     async close() {}
     startSession() {
       const events = this.events;
-      return {
-        startTransaction(opts) { data.snapshot = opts.readConcern.level; this.active = this.first = true; },
+      return this.session = {
+        txnNumber: 0,
+        startTransaction(opts) {
+          if (this.active) throw Error();
+          this.txnNumber++;
+          this.startedAt = data.elapsed || 0;
+          data.snapshot = opts.readConcern.level;
+          this.active = this.first = true;
+        },
         inTransaction() { return this.active; },
         abortTransaction() {
           this.active = false;
           data.aborts++;
+          if (data.abortCode && this.txnNumber === 2) {
+            events.commandFailed({ commandName: "abortTransaction", failure: { code: data.abortCode } });
+            return;
+          }
           if (!data.abortError) events.commandSucceeded({ commandName: "abortTransaction", reply: { ok: 1 } });
         },
         endSession() {},
       };
     }
     db(name) {
+      const client = this;
       if (name === undefined) return { databaseName: data.database ?? "yenneferbak" };
       (data.selectedDatabases ||= []).push(name);
       const events = this.events;
@@ -98,13 +110,15 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
         listCollections({ name: pattern }) {
           data.inventories++;
           return cursor(["Restaurant", ...names].filter(n => pattern.test(n)).map(name =>
-            ({ name, type: "collection", info: { uuid: name + (data.change ? data.inventories : 0) } })));
+            ({ name, type: "collection", info: { uuid: name + (data.change && client.indexChecked ? 1 : 0) } })));
         },
         collection(name) {
           (data.opened ||= []).push(name);
           const docs = data.byName[name] ?? (name === names[0] ? data.current : name === names[1] ? data.history : []);
           return {
             listIndexes() {
+              client.indexChecked = true;
+              if (client.session.active) data.indexInTransaction = true;
               if (data.delay) data.elapsed = data.delay;
               (data.indexReads ||= []).push(name);
               return cursor(data.indexes || [{ name: "order_range", key: { create_time: 1, _id: 1 },
@@ -113,13 +127,17 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
             aggregate(pipeline, options) {
               const session = options.session;
               if (options.allowDiskUse !== false || !options.maxTimeMS || !session.active) throw Error();
-              events.commandStarted({ commandName: "aggregate", command: { aggregate: name, lsid: {}, txnNumber: 1,
+              if ((data.elapsed || 0) - session.startedAt > data.lifetime) throw Object.assign(Error(), { code: 290 });
+              events.commandStarted({ commandName: "aggregate", command: { aggregate: name, lsid: {}, txnNumber: session.txnNumber,
                 autocommit: false, startTransaction: session.first, readConcern: { level: data.noSnapshot ? "local" : data.snapshot } } });
               session.first = false;
               if (name === "Restaurant") {
                 data.projection = pipeline;
-                return cursor(data.stores.slice(0, pipeline[0].$limit));
+                const stores = session.txnNumber === 2 && data.changedStores || data.stores;
+                return cursor(stores.slice(0, pipeline[0].$limit));
               }
+              if (data.orderCode) throw Object.assign(Error("synthetic-private"), { code: data.orderCode });
+              (data.orderTransactions ||= new Set()).add(session.txnNumber);
               if (!["order_range", "_id_"].includes(options.hint)) throw Error();
               const success = docs.filter(d => d.status === "4" && ["0", "1"].includes(d.payment_status));
               const match = (o, range) => typeof o.create_time === typeof range.$gt &&
@@ -145,6 +163,8 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
     }
   }
   class SourceDate extends Date {
+    // 模拟时间只改变当前时刻，驱动返回的原生日期仍属于 Date。
+    static [Symbol.hasInstance](value) { return value instanceof Date; }
     static now() { return Date.now() + (data.elapsed || 0); }
   }
   const proc = new EventEmitter();

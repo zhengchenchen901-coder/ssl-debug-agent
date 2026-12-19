@@ -59126,6 +59126,9 @@ var exportErrors = Object.freeze({
   EXPORT_INDEX: 503,
   EXPORT_CLOCK: 503,
   EXPORT_BUDGET: 503,
+  EXPORT_SNAPSHOT_EXPIRED: 503,
+  EXPORT_SNAPSHOT_LOST: 503,
+  EXPORT_SNAPSHOT_UNAVAILABLE: 503,
   EXPORT_LIMIT: 413,
   EXPORT_INCOMPLETE: 502,
   EXPORT_UNAVAILABLE: 503
@@ -59374,7 +59377,7 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
       });
     };
     let started = false, aborted = false, unsafe = false, aggregates = 0, expected = 0;
-    let transaction;
+    let transaction, abortCode;
     client.on("commandStarted", (event2) => {
       const c = event2.command;
       if (event2.commandName !== "aggregate" && !(started && !aborted && ["getMore", "abortTransaction"].includes(event2.commandName))) return;
@@ -59389,6 +59392,9 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
     });
     client.on("commandSucceeded", (event2) => {
       if (event2.commandName === "abortTransaction" && event2.reply && event2.reply.ok === 1) aborted = true;
+    });
+    client.on("commandFailed", (event2) => {
+      if (event2.commandName === "abortTransaction" && event2.failure) abortCode = event2.failure.code;
     });
     await checkpoint();
     budget();
@@ -59442,22 +59448,38 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
     const stores = { registered: 0, paired: 0, historyOnly: 0, currentOnly: 0, missing: 0, orphan: 0, fallback: 0 };
     phase = "EXPORT_SNAPSHOT";
     session = client.startSession({ causalConsistency: false });
-    session.startTransaction({ readConcern: { level: "snapshot" }, readPreference: "primary" });
-    const seen = /* @__PURE__ */ new Set(), current = /* @__PURE__ */ new Map();
-    await consume(aggregate("Restaurant", [
-      { $limit: 513 },
-      { $project: { _id: 0, string_id: 1, time_zone: 1 } }
-    ]), (doc) => {
-      const id = doc.string_id;
-      requireScope(validIds([id]) && seen.size < 512 && !seen.has(id));
-      current.set(id, doc.time_zone);
-      seen.add(id);
-    });
-    if (!started || unsafe || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
-    stores.registered = seen.size;
-    for (const id of before.pairs.keys()) if (!seen.has(id)) stores.orphan++;
+    async function startSnapshot() {
+      phase = "EXPORT_SNAPSHOT";
+      started = aborted = unsafe = false;
+      aggregates = expected = 0;
+      abortCode = void 0;
+      const previous = transaction;
+      session.startTransaction({ readConcern: { level: "snapshot" }, readPreference: "primary" });
+      const registry = /* @__PURE__ */ new Map();
+      await consume(aggregate("Restaurant", [
+        { $limit: 513 },
+        { $project: { _id: 0, string_id: 1, time_zone: 1 } }
+      ]), (doc) => {
+        const id = doc.string_id;
+        requireScope(validIds([id]) && registry.size < 512 && !registry.has(id));
+        registry.set(id, doc.time_zone);
+      });
+      if (!started || unsafe || previous === transaction || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
+      return registry;
+    }
+    async function finishSnapshot() {
+      phase = "EXPORT_SNAPSHOT";
+      if (unsafe || !session.inTransaction() || expected !== aggregates) stop("EXPORT_SNAPSHOT");
+      await session.abortTransaction();
+      if (!aborted && abortCode) throw Object.assign(Error(), { code: abortCode });
+      if (!aborted || unsafe || session.inTransaction()) stop("EXPORT_SNAPSHOT");
+    }
+    const current = await startSnapshot();
+    await finishSnapshot();
+    stores.registered = current.size;
+    for (const id of before.pairs.keys()) if (!current.has(id)) stores.orphan++;
     const ids = [];
-    for (const id of seen) {
+    for (const id of current.keys()) {
       const field = ["missing", "currentOnly", "historyOnly", "paired"][before.pairs.get(id) || 0];
       stores[field]++;
       if (field === "paired") ids.push(id);
@@ -59538,11 +59560,22 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
       hints.set(name2, best);
     }
     budget(Math.max(5e3, Date.now() - indexStart + 1500));
+    const exporting = request2.type === "order-scenarios-export";
+    if (exporting) {
+      requireScope(before.signature === (await inventory()).signature);
+      requireScope(readPolicy() === original);
+      await privileges();
+      const confirmed = await startSnapshot();
+      requireScope(confirmed.size === current.size);
+      for (const [id, zone] of current) {
+        requireScope(confirmed.has(id) && (before.pairs.get(id) !== 3 || confirmed.get(id) === zone));
+      }
+    }
     phase = "EXPORT_INCOMPLETE";
     const success = { status: "4", payment_status: { $in: ["0", "1"] } };
     const dateRange = { $gt: new Date(request2.after), $lte: new Date(request2.through) };
     const inside = (range) => ({ $and: [{ $gt: ["$create_time", range.$gt] }, { $lte: ["$create_time", range.$lte] }] });
-    for (const [name2, restaurant] of request2.type === "order-scenarios-preflight" ? [] : names) {
+    for (const [name2, restaurant] of exporting ? names : []) {
       const clock = clocks.get(zones[restaurant]);
       const wallRange = { $gt: clock.low, $lte: clock.high };
       const cap = Math.min(remaining, 2e5);
@@ -59608,10 +59641,7 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
       });
       if (read !== count) stop("EXPORT_INCOMPLETE");
     }
-    phase = "EXPORT_SNAPSHOT";
-    if (unsafe || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
-    await session.abortTransaction();
-    if (!aborted || unsafe || expected !== aggregates) stop("EXPORT_SNAPSHOT");
+    if (exporting) await finishSnapshot();
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
     const { policy: ignored, ...header } = request2;
@@ -59622,7 +59652,10 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
     return result;
   } catch (error2) {
     if (error2 && (error2.code === 50 || error2.code === 262 || error2.name === "MongoNetworkTimeoutError")) stop("EXPORT_BUDGET");
-    if (error2 && [20, 225, 246, 251, 263, 286, 290].includes(error2.code)) stop("EXPORT_SNAPSHOT");
+    if (error2 && error2.code === 290) stop("EXPORT_SNAPSHOT_EXPIRED");
+    if (error2 && error2.code === 251) stop("EXPORT_SNAPSHOT_LOST");
+    if (error2 && [239, 246].includes(error2.code)) stop("EXPORT_SNAPSHOT_UNAVAILABLE");
+    if (error2 && [20, 225, 263, 286].includes(error2.code)) stop("EXPORT_SNAPSHOT");
     if (error2 && error2.code === 13) stop("EXPORT_PRIVILEGES");
     if (error2 && /^EXPORT_[A-Z_]+$/.test(error2.message)) throw error2;
     stop(phase);

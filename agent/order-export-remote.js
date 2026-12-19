@@ -182,7 +182,7 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
   try {
     // 老驱动可能吞掉 abort 错误。只检查命令标志，不打印、持久化或转发命令内容。
     let started = false, aborted = false, unsafe = false, aggregates = 0, expected = 0;
-    let transaction;
+    let transaction, abortCode;
     client.on("commandStarted", event => {
       const c = event.command;
       if (event.commandName !== "aggregate" && !(started && !aborted &&
@@ -199,6 +199,9 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     });
     client.on("commandSucceeded", event => {
       if (event.commandName === "abortTransaction" && event.reply && event.reply.ok === 1) aborted = true;
+    });
+    client.on("commandFailed", event => {
+      if (event.commandName === "abortTransaction" && event.failure) abortCode = event.failure.code;
     });
     await checkpoint();
     budget();
@@ -259,26 +262,43 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     const stores = { registered: 0, paired: 0, historyOnly: 0, currentOnly: 0, missing: 0, orphan: 0, fallback: 0 };
     phase = "EXPORT_SNAPSHOT";
     session = client.startSession({ causalConsistency: false });
-    session.startTransaction({ readConcern: { level: "snapshot" }, readPreference: "primary" });
     function aggregate(name, pipeline) {
       expected++;
       return db.collection(name).aggregate(pipeline, { session, maxTimeMS: budget(1500),
         collation: { locale: "simple" }, batchSize: 128, allowDiskUse: false,
         ...(hints.has(name) ? { hint: hints.get(name).hint } : {}) });
     }
-    const seen = new Set(), current = new Map();
-    await consume(aggregate("Restaurant", [{ $limit: 513 },
-      { $project: { _id: 0, string_id: 1, time_zone: 1 } }]), doc => {
-      const id = doc.string_id;
-      requireScope(validIds([id]) && seen.size < 512 && !seen.has(id));
-      current.set(id, doc.time_zone);
-      seen.add(id);
-    });
-    if (!started || unsafe || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
-    stores.registered = seen.size;
-    for (const id of before.pairs.keys()) if (!seen.has(id)) stores.orphan++;
+    async function startSnapshot() {
+      phase = "EXPORT_SNAPSHOT";
+      started = aborted = unsafe = false;
+      aggregates = expected = 0;
+      abortCode = undefined;
+      const previous = transaction;
+      session.startTransaction({ readConcern: { level: "snapshot" }, readPreference: "primary" });
+      const registry = new Map();
+      await consume(aggregate("Restaurant", [{ $limit: 513 },
+        { $project: { _id: 0, string_id: 1, time_zone: 1 } }]), doc => {
+        const id = doc.string_id;
+        requireScope(validIds([id]) && registry.size < 512 && !registry.has(id));
+        registry.set(id, doc.time_zone);
+      });
+      if (!started || unsafe || previous === transaction || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
+      return registry;
+    }
+    async function finishSnapshot() {
+      phase = "EXPORT_SNAPSHOT";
+      if (unsafe || !session.inTransaction() || expected !== aggregates) stop("EXPORT_SNAPSHOT");
+      await session.abortTransaction();
+      if (!aborted && abortCode) throw Object.assign(Error(), { code: abortCode });
+      if (!aborted || unsafe || session.inTransaction()) stop("EXPORT_SNAPSHOT");
+    }
+    // 门店快照只用于核准索引检查范围，逐表查索引期间不持有事务。
+    const current = await startSnapshot();
+    await finishSnapshot();
+    stores.registered = current.size;
+    for (const id of before.pairs.keys()) if (!current.has(id)) stores.orphan++;
     const ids = [];
-    for (const id of seen) {
+    for (const id of current.keys()) {
       const field = ["missing", "currentOnly", "historyOnly", "paired"][before.pairs.get(id) || 0];
       stores[field]++;
       if (field === "paired") ids.push(id);
@@ -358,12 +378,25 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
       hints.set(name, best);
     }
     budget(Math.max(5000, Date.now() - indexStart + 1500));
+    const exporting = request.type === "order-scenarios-export";
+    if (exporting) {
+      // 查索引期间集合可能已重建，读取订单前再次核验集合身份。
+      requireScope(before.signature === (await inventory()).signature);
+      requireScope(readPolicy() === original);
+      await privileges();
+      // 全部订单共用一个新快照。先在此快照内复核门店，禁止跨快照拼接订单。
+      const confirmed = await startSnapshot();
+      requireScope(confirmed.size === current.size);
+      for (const [id, zone] of current) {
+        requireScope(confirmed.has(id) && (before.pairs.get(id) !== 3 || confirmed.get(id) === zone));
+      }
+    }
     phase = "EXPORT_INCOMPLETE";
     const success = { status: "4", payment_status: { $in: ["0", "1"] } };
     const dateRange = { $gt: new Date(request.after), $lte: new Date(request.through) };
     const inside = range => ({ $and: [{ $gt: ["$create_time", range.$gt] }, { $lte: ["$create_time", range.$lte] }] });
     // 预检仅核验范围、索引和门店快照，禁止执行任何订单数据聚合。
-    for (const [name, restaurant] of request.type === "order-scenarios-preflight" ? [] : names) {
+    for (const [name, restaurant] of exporting ? names : []) {
       const clock = clocks.get(zones[restaurant]);
       const wallRange = { $gt: clock.low, $lte: clock.high };
       const cap = Math.min(remaining, 200000);
@@ -423,10 +456,7 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
       });
       if (read !== count) stop("EXPORT_INCOMPLETE");
     }
-    phase = "EXPORT_SNAPSHOT";
-    if (unsafe || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
-    await session.abortTransaction();
-    if (!aborted || unsafe || expected !== aggregates) stop("EXPORT_SNAPSHOT");
+    if (exporting) await finishSnapshot();
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
     const { policy: ignored, ...header } = request;
@@ -438,7 +468,10 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     return result;
   } catch (error) {
     if (error && (error.code === 50 || error.code === 262 || error.name === "MongoNetworkTimeoutError")) stop("EXPORT_BUDGET");
-    if (error && [20, 225, 246, 251, 263, 286, 290].includes(error.code)) stop("EXPORT_SNAPSHOT");
+    if (error && error.code === 290) stop("EXPORT_SNAPSHOT_EXPIRED");
+    if (error && error.code === 251) stop("EXPORT_SNAPSHOT_LOST");
+    if (error && [239, 246].includes(error.code)) stop("EXPORT_SNAPSHOT_UNAVAILABLE");
+    if (error && [20, 225, 263, 286].includes(error.code)) stop("EXPORT_SNAPSHOT");
     if (error && error.code === 13) stop("EXPORT_PRIVILEGES");
     if (error && /^EXPORT_[A-Z_]+$/.test(error.message)) throw error;
     stop(phase);
