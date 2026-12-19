@@ -1,0 +1,92 @@
+TAP version 13
+# (node:50772) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: container assignment narrows to original changed leaves and preserves unrelated current fields
+ok 1 - container assignment narrows to original changed leaves and preserves unrelated current fields
+  ---
+  duration_ms: 1275.8125
+  type: 'test'
+  ...
+# Subtest: changed business guards and removed targets are refused
+ok 2 - changed business guards and removed targets are refused
+  ---
+  duration_ms: 2454.4341
+  type: 'test'
+  ...
+# Subtest: late original commit closes child; unknown child cannot replace again
+ok 3 - late original commit closes child; unknown child cannot replace again
+  ---
+  duration_ms: 1172.6581
+  type: 'test'
+  ...
+# Subtest: real drift: independent retirement, exact original effects, durable readback, commit and rollback
+ok 4 - real drift: independent retirement, exact original effects, durable readback, commit and rollback
+  ---
+  duration_ms: 2551.5153
+  type: 'test'
+  ...
+# Subtest: replacement rejects caller proposals, new targets, changed guards and stale current values
+ok 5 - replacement rejects caller proposals, new targets, changed guards and stale current values
+  ---
+  duration_ms: 1319.8392
+  type: 'test'
+  ...
+# Subtest: replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+ok 6 - replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+  ---
+  duration_ms: 3685.8528
+  type: 'test'
+  ...
+# Subtest: concurrent consumers have one retirement; repeated approval does not change audit
+ok 7 - concurrent consumers have one retirement; repeated approval does not change audit
+  ---
+  duration_ms: 1303.3246
+  type: 'test'
+  ...
+# Subtest: Manager refuses mismatched retirement readback and blocks child admission
+ok 8 - Manager refuses mismatched retirement readback and blocks child admission
+  ---
+  duration_ms: 1165.4815
+  type: 'test'
+  ...
+# Subtest: array retargeting cannot hide inside a whole-container original update
+ok 9 - array retargeting cannot hide inside a whole-container original update
+  ---
+  duration_ms: 1119.3425
+  type: 'test'
+  ...
+# (node:46320) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: observe is read only before and after retirement; snapshot order drift keeps exact approved child
+ok 10 - observe is read only before and after retirement; snapshot order drift keeps exact approved child
+  ---
+  duration_ms: 1279.0001
+  type: 'test'
+  ...
+# Subtest: true current values and UUID changes refuse publication and retain approval/reservation
+ok 11 - true current values and UUID changes refuse publication and retain approval/reservation
+  ---
+  duration_ms: 2463.6666
+  type: 'test'
+  ...
+# Subtest: expired local reservation can be observed but cannot publish a new remote child
+ok 12 - expired local reservation can be observed but cannot publish a new remote child
+  ---
+  duration_ms: 1142.451
+  type: 'test'
+  ...
+# Subtest: public observe cannot accept invented snapshots, confirmations or a different context
+ok 13 - public observe cannot accept invented snapshots, confirmations or a different context
+  ---
+  duration_ms: 1255.4939
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16190.284

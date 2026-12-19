@@ -11,7 +11,7 @@ const cleanups = [], t = { after: fn => cleanups.push(fn) };
 let browser, w;
 try {
   const ordinary = process.env.RDA_ORDINARY_EXECUTION_RISK === "1";
-  const x = await (ordinary ? documentExecutionRiskFixture : executionRiskFixture)(t, { liveClock: true, legacy: true, legacyNoUuid: true }), { f } = x, p = await x.prepare();
+  const x = await (ordinary ? documentExecutionRiskFixture : executionRiskFixture)(t, { liveClock: true, legacy: true, legacyNoUuid: true, field: process.env.RDA_FIELD_RISK === "1", replacement: process.env.RDA_REPLACEMENT_RISK === "1" }), { f } = x, p = await (async () => { if (process.env.RDA_REPLACEMENT_RISK === "1") f.h.state.rows.get(f.h.key("a")).value = 8; return process.env.RDA_FIELD_RISK === "1" ? (async () => { const old = await x.prepare(); await x.approve(old); f.call("execution_risk_reserve", { riskPlanId: old.riskPlanId, reviewHash: old.reviewHash }); f.h.state.rows.get(f.h.key("a")).metadata = "unrelated change before revision"; return x.pub({ mode: "prepare_field_revision", riskPlanId: old.riskPlanId }); })() : x.prepare(); })();
   let nativeChecks = 0;
   w = new ManualWorkbench({ registry: { getInternal: () => f.instance }, dataDirectory: f.root,
     ownerVerification: { status: () => ({ supported: true }), verify: async () => { nativeChecks++; } },
@@ -29,7 +29,7 @@ try {
   await page.locator("#riskPlanId").fill(p.riskPlanId); await page.locator("#riskLoad").click();
   await page.waitForFunction(() => document.getElementById("riskMessage").textContent.includes("请核对"));
   const details = await page.locator("#riskDetails").textContent();
-  for (const expected of [x.intent.id, x.batch.planHash, p.planHash, ...(ordinary ? ["精确前置条件"] : ["原集合UUID", "当前集合UUID"]), "唯一替代谱系", "精确文档含类型及顺序", "synthetic-uuid-1", "迟到提交"])
+  for (const expected of [x.intent.id, x.batch.planHash, p.planHash, ...(ordinary ? ["精确前置条件"] : ["原集合UUID", "当前集合UUID"]), "唯一替代谱系", "精确文档含类型及顺序", "synthetic-uuid-1", "迟到提交", ...(process.env.RDA_FIELD_RISK === "1" ? ["字段保护范围", "旧审核谱系", "忽略的无关差异", "旧审批不沿用"] : []), ...(process.env.RDA_REPLACEMENT_RISK === "1" ? ["终止并替代", "字段级历史与当前差异", "永久结束"] : [])])
     assert.ok(details.includes(expected), "actual rendered review must contain " + expected);
   assert.equal(await page.locator("#riskApprove").isDisabled(), true);
   await page.locator("#riskAcknowledgement").check(); await page.locator("#riskConfirmation").fill(x.lineage?.confirmation || "错误的旧阶段批准句");
@@ -37,7 +37,7 @@ try {
   await page.locator("#riskConfirmation").fill(p.confirmation); assert.equal(await page.locator("#riskApprove").isEnabled(), true);
   await page.screenshot({ path: path.join(output, "execution-review.png"), fullPage: true });
   const operations = f.store.db.prepare("SELECT count(*) n FROM records WHERE kind='operation'").get().n;
-  await page.locator("#riskApprove").click(); await page.waitForFunction(() => document.getElementById("riskMessage").textContent.includes("已独立接受本次执行未知风险"));
+  await page.locator("#riskApprove").click(); await page.waitForFunction(() => document.getElementById("riskMessage").textContent.match(/已独立接受本次执行未知风险|已独立批准终止并替代/));
   assert.equal(nativeChecks, 1); assert.equal(f.h.state.rows.size, ordinary ? 2 : 0);
   assert.equal(f.store.db.prepare("SELECT count(*) n FROM records WHERE kind='operation'").get().n, operations);
   assert.equal(await page.locator("#riskApprove").isDisabled(), true);

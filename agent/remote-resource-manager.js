@@ -143,7 +143,7 @@ export class RemoteResourceManager extends EventEmitter {
       let memory = Math.min(p.memoryBytes - p.protectedMemoryBytes, availableMemory) - orphan.reduce((n, t) => n + (t.budget?.rssLimitBytes || 0), 0)
         - live.filter((t) => t.bulk && t.status === "paused").reduce((n, t) => n + (t.usage.rssBytes || 0), 0);
       const bulk = live.filter((t) => t.bulk && !["paused", "queued"].includes(t.status)).sort((a, b) => Number(b.resourceMode === "manual_max") - Number(a.resourceMode === "manual_max") || a.createdAt - b.createdAt);
-      const pinned = bulk.filter((t) => t.type === "mongo_bulk" && t.inFlight);
+      const pinned = bulk.filter((t) => ["mongo_bulk", "mongo_export"].includes(t.type) && t.inFlight);
       for (const task of pinned) { const grant = { ...(task.budget || this.budget(task, 0)), mode: task.resourceMode, reason: "等待当前数据库批次结束后调整资源" }; desired.set(task.taskId, grant); cpu -= grant.cpuMilliCores; memory -= grant.rssLimitBytes; }
       const eligible = bulk.filter((t) => !pinned.includes(t));
       for (const task of eligible) {
@@ -201,7 +201,7 @@ export class RemoteResourceManager extends EventEmitter {
     const released = RESOURCE_TERMINAL.has(task.status) && !(task.orphanUntil > this.now());
     return { ...value, resourceState: released ? "released" : task.orphanUntil > this.now() ? "reclaiming" : task.resourceState,
       budget: released && task.budget ? { ...task.budget, cpuMilliCores: 0, readBytesPerSecond: 0, processBytesPerSecond: 0, transferBytesPerSecond: 0, parallelism: 0 } : task.budget,
-      enforcement: task.type === "log_search" ? "cooperative" : task.type === "mongo_bulk" ? "batch_dispatch" : "admission",
+      enforcement: task.type === "log_search" ? "cooperative" : ["mongo_bulk", "mongo_export"].includes(task.type) ? "batch_dispatch" : "admission",
       elapsedMs: Math.max(0, (task.finishedAt || this.now()) - task.createdAt) };
   }
   list(instanceId, { offset = 0, limit = 50 } = {}) {

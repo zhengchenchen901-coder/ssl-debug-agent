@@ -1,0 +1,812 @@
+TAP version 13
+# (node:23688) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: legacy document: key order is not value drift
+ok 1 - legacy document: key order is not value drift
+  ---
+  duration_ms: 1215.2347
+  type: 'test'
+  ...
+# Subtest: legacy transaction: key order is not value drift
+ok 2 - legacy transaction: key order is not value drift
+  ---
+  duration_ms: 1220.1307
+  type: 'test'
+  ...
+# Subtest: real value drift stays protected and never creates a review
+ok 3 - real value drift stays protected and never creates a review
+  ---
+  duration_ms: 1209.2689
+  type: 'test'
+  ...
+# Subtest: ordinary document: planned legacy history, independent approval, unique child, commit and rollback
+ok 4 - ordinary document: planned legacy history, independent approval, unique child, commit and rollback
+  ---
+  duration_ms: 2390.5564
+  type: 'test'
+  ...
+# Subtest: ordinary transaction: planned legacy history, independent approval, unique child, commit and rollback
+ok 5 - ordinary transaction: planned legacy history, independent approval, unique child, commit and rollback
+  ---
+  duration_ms: 2536.5724
+  type: 'test'
+  ...
+# Subtest: committed write with lost reply is never treated as absent or replayed
+ok 6 - committed write with lost reply is never treated as absent or replayed
+  ---
+  duration_ms: 1213.3443
+  type: 'test'
+  ...
+# Subtest: expiry, changed preimage/UUID, forged approval and wrong context fail closed
+ok 7 - expiry, changed preimage/UUID, forged approval and wrong context fail closed
+  ---
+  duration_ms: 1262.7156
+  type: 'test'
+  ...
+# Subtest: late original result closes child admission and preserves the historical unknown
+ok 8 - late original result closes child admission and preserves the historical unknown
+  ---
+  duration_ms: 1320.7188
+  type: 'test'
+  ...
+# Subtest: current preimage or UUID drift after preparation cannot execute the child
+ok 9 - current preimage or UUID drift after preparation cannot execute the child
+  ---
+  duration_ms: 1239.8939
+  type: 'test'
+  ...
+# Subtest: lost continuation reply recovers only its durable child; expired approval cannot create one
+ok 10 - lost continuation reply recovers only its durable child; expired approval cannot create one
+  ---
+  duration_ms: 3639.6778
+  type: 'test'
+  ...
+# (node:39464) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: container assignment narrows to original changed leaves and preserves unrelated current fields
+ok 11 - container assignment narrows to original changed leaves and preserves unrelated current fields
+  ---
+  duration_ms: 1213.1341
+  type: 'test'
+  ...
+# Subtest: changed business guards and removed targets are refused
+ok 12 - changed business guards and removed targets are refused
+  ---
+  duration_ms: 2425.3401
+  type: 'test'
+  ...
+# Subtest: late original commit closes child; unknown child cannot replace again
+ok 13 - late original commit closes child; unknown child cannot replace again
+  ---
+  duration_ms: 1149.5367
+  type: 'test'
+  ...
+# Subtest: real drift: independent retirement, exact original effects, durable readback, commit and rollback
+ok 14 - real drift: independent retirement, exact original effects, durable readback, commit and rollback
+  ---
+  duration_ms: 2498.7347
+  type: 'test'
+  ...
+# Subtest: replacement rejects caller proposals, new targets, changed guards and stale current values
+ok 15 - replacement rejects caller proposals, new targets, changed guards and stale current values
+  ---
+  duration_ms: 1291.2128
+  type: 'test'
+  ...
+# Subtest: replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+ok 16 - replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+  ---
+  duration_ms: 3750.9606
+  type: 'test'
+  ...
+# Subtest: concurrent consumers have one retirement; repeated approval does not change audit
+ok 17 - concurrent consumers have one retirement; repeated approval does not change audit
+  ---
+  duration_ms: 1243.6395
+  type: 'test'
+  ...
+# Subtest: Manager refuses mismatched retirement readback and blocks child admission
+ok 18 - Manager refuses mismatched retirement readback and blocks child admission
+  ---
+  duration_ms: 1253.5459
+  type: 'test'
+  ...
+# Subtest: array retargeting cannot hide inside a whole-container original update
+ok 19 - array retargeting cannot hide inside a whole-container original update
+  ---
+  duration_ms: 1168.3838
+  type: 'test'
+  ...
+# (node:38072) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: observe is read only before and after retirement; snapshot order drift keeps exact approved child
+ok 20 - observe is read only before and after retirement; snapshot order drift keeps exact approved child
+  ---
+  duration_ms: 1270.7844
+  type: 'test'
+  ...
+# Subtest: true current values and UUID changes refuse publication and retain approval/reservation
+ok 21 - true current values and UUID changes refuse publication and retain approval/reservation
+  ---
+  duration_ms: 2458.9707
+  type: 'test'
+  ...
+# Subtest: expired local reservation can be observed but cannot publish a new remote child
+ok 22 - expired local reservation can be observed but cannot publish a new remote child
+  ---
+  duration_ms: 1188.0645
+  type: 'test'
+  ...
+# Subtest: public observe cannot accept invented snapshots, confirmations or a different context
+ok 23 - public observe cannot accept invented snapshots, confirmations or a different context
+  ---
+  duration_ms: 1206.5341
+  type: 'test'
+  ...
+# Subtest: expired durable remote reservation is observed without publishing its missing child
+ok 24 - expired durable remote reservation is observed without publishing its missing child
+  ---
+  duration_ms: 1165.9974
+  type: 'test'
+  ...
+# (node:28096) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: remote SIGKILL after durable closure recovers only the same child without clearing dead locks
+ok 25 - remote SIGKILL after durable closure recovers only the same child without clearing dead locks
+  ---
+  duration_ms: 2695.637
+  type: 'test'
+  ...
+# Subtest: remote SIGKILL after durable child recovers only the same child without clearing dead locks
+ok 26 - remote SIGKILL after durable child recovers only the same child without clearing dead locks
+  ---
+  duration_ms: 2552.5489
+  type: 'test'
+  ...
+# Subtest: SIGKILL beforeCommit of human_execution_risk_approve recovers its exact durable authorization
+ok 27 - SIGKILL beforeCommit of human_execution_risk_approve recovers its exact durable authorization
+  ---
+  duration_ms: 3780.7226
+  type: 'test'
+  ...
+# Subtest: SIGKILL afterCommit of human_execution_risk_approve recovers its exact durable authorization
+ok 28 - SIGKILL afterCommit of human_execution_risk_approve recovers its exact durable authorization
+  ---
+  duration_ms: 3708.8475
+  type: 'test'
+  ...
+# Subtest: SIGKILL beforeCommit of execution_risk_reserve recovers its exact durable authorization
+ok 29 - SIGKILL beforeCommit of execution_risk_reserve recovers its exact durable authorization
+  ---
+  duration_ms: 4174.1521
+  type: 'test'
+  ...
+# Subtest: SIGKILL afterCommit of execution_risk_reserve recovers its exact durable authorization
+ok 30 - SIGKILL afterCommit of execution_risk_reserve recovers its exact durable authorization
+  ---
+  duration_ms: 3771.3032
+  type: 'test'
+  ...
+# Subtest: historical plan without collection UUID is retained; only explicitly reviewed child binds the current UUID
+ok 31 - historical plan without collection UUID is retained; only explicitly reviewed child binds the current UUID
+  ---
+  duration_ms: 1301.4903
+  type: 'test'
+  ...
+# Subtest: legacy .2 execution gets independent human review and one same-import immutable child
+ok 32 - legacy .2 execution gets independent human review and one same-import immutable child
+  ---
+  duration_ms: 2422.6184
+  type: 'test'
+  ...
+# Subtest: v2 unknown execution gets independent human review and one same-import immutable child
+ok 33 - v2 unknown execution gets independent human review and one same-import immutable child
+  ---
+  duration_ms: 2537.7006
+  type: 'test'
+  ...
+# Subtest: old prepare approval, caller proof and cross-context requests cannot authorize execution risk
+ok 34 - old prepare approval, caller proof and cross-context requests cannot authorize execution risk
+  ---
+  duration_ms: 1258.6225
+  type: 'test'
+  ...
+# Subtest: UUID change, duplicates and expiry never silently change approved plan; expired drafts retain revisions
+ok 35 - UUID change, duplicates and expiry never silently change approved plan; expired drafts retain revisions
+  ---
+  duration_ms: 2561.3657
+  type: 'test'
+  ...
+# Subtest: lost remote reply and concurrent consumption recover the one durable reservation after restart
+ok 36 - lost remote reply and concurrent consumption recover the one durable reservation after restart
+  ---
+  duration_ms: 2504.5163
+  type: 'test'
+  ...
+# Subtest: late machine evidence stays separate and closes child admission; unknown child cannot get another review
+ok 37 - late machine evidence stays separate and closes child admission; unknown child cannot get another review
+  ---
+  duration_ms: 1284.284
+  type: 'test'
+  ...
+# Subtest: execution workbench uses separate review session, rejects Manager/context tokens, and verifies native identity freshly
+ok 38 - execution workbench uses separate review session, rejects Manager/context tokens, and verifies native identity freshly
+  ---
+  duration_ms: 4277.0388
+  type: 'test'
+  ...
+# Subtest: remote original closure survives child manifest I/O failure and recovers only the identical reserved child
+ok 39 - remote original closure survives child manifest I/O failure and recovers only the identical reserved child
+  ---
+  duration_ms: 2638.04
+  type: 'test'
+  ...
+# Subtest: remote old-journal lock rejection releases the separate global lock without clearing the old lock
+ok 40 - remote old-journal lock rejection releases the separate global lock without clearing the old lock
+  ---
+  duration_ms: 1290.3681
+  type: 'test'
+  ...
+# Subtest: duplicate prerequisites, wrong execution operation and changed UUID cannot enter human approval
+ok 41 - duplicate prerequisites, wrong execution operation and changed UUID cannot enter human approval
+  ---
+  duration_ms: 1198.3852
+  type: 'test'
+  ...
+# (node:49592) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: normal field document commit and rollback preserve unrelated changes
+ok 42 - normal field document commit and rollback preserve unrelated changes
+  ---
+  duration_ms: 27.9974
+  type: 'test'
+  ...
+# Subtest: normal field transaction commit and rollback preserve unrelated changes
+ok 43 - normal field transaction commit and rollback preserve unrelated changes
+  ---
+  duration_ms: 19.3872
+  type: 'test'
+  ...
+# Subtest: normal protected group changes refuse
+ok 44 - normal protected group changes refuse
+  ---
+  duration_ms: 10.4219
+  type: 'test'
+  ...
+# Subtest: normal protected id changes refuse
+ok 45 - normal protected id changes refuse
+  ---
+  duration_ms: 9.5806
+  type: 'test'
+  ...
+# Subtest: normal protected type changes refuse
+ok 46 - normal protected type changes refuse
+  ---
+  duration_ms: 9.9874
+  type: 'test'
+  ...
+# Subtest: normal protected source changes refuse
+ok 47 - normal protected source changes refuse
+  ---
+  duration_ms: 12.7484
+  type: 'test'
+  ...
+# Subtest: normal protected url changes refuse
+ok 48 - normal protected url changes refuse
+  ---
+  duration_ms: 12.5397
+  type: 'test'
+  ...
+# Subtest: normal protected uuid changes refuse
+ok 49 - normal protected uuid changes refuse
+  ---
+  duration_ms: 18.333
+  type: 'test'
+  ...
+# Subtest: whole transaction aborts if the second field write fails
+ok 50 - whole transaction aborts if the second field write fails
+  ---
+  duration_ms: 22.837
+  type: 'test'
+  ...
+# Subtest: ObjectId targets, appended unrelated entries, and field rollback preserve BSON and unrelated data
+ok 51 - ObjectId targets, appended unrelated entries, and field rollback preserve BSON and unrelated data
+  ---
+  duration_ms: 28.4574
+  type: 'test'
+  ...
+# Subtest: array target reorder, duplicate identity and related BSON type changes refuse
+ok 52 - array target reorder, duplicate identity and related BSON type changes refuse
+  ---
+  duration_ms: 48.679
+  type: 'test'
+  ...
+# Subtest: arbitrary predicates and non-idempotent updates keep strict normal protection
+ok 53 - arbitrary predicates and non-idempotent updates keep strict normal protection
+  ---
+  duration_ms: 10.4383
+  type: 'test'
+  ...
+# Subtest: expired reserved review gets new independent field revision, closes original and old candidate
+ok 54 - expired reserved review gets new independent field revision, closes original and old candidate
+  ---
+  duration_ms: 1222.1791
+  type: 'test'
+  ...
+# Subtest: field continuation concurrent/lost replies recover one child and never change approval
+ok 55 - field continuation concurrent/lost replies recover one child and never change approval
+  ---
+  duration_ms: 2496.2939
+  type: 'test'
+  ...
+# Subtest: unknown prior field child is fenced by independent revision and its late commit blocks the new child
+ok 56 - unknown prior field child is fenced by independent revision and its late commit blocks the new child
+  ---
+  duration_ms: 1291.1821
+  type: 'test'
+  ...
+# Subtest: failed retirement readback does not admit a field child
+ok 57 - failed retirement readback does not admit a field child
+  ---
+  duration_ms: 1227.838
+  type: 'test'
+  ...
+# Subtest: a positively published legacy candidate is retired by a new independently approved field revision
+ok 58 - a positively published legacy candidate is retired by a new independently approved field revision
+  ---
+  duration_ms: 1468.0217
+  type: 'test'
+  ...
+# Subtest: partial closure I/O failure can finish only the same approved field reservation
+ok 59 - partial closure I/O failure can finish only the same approved field reservation
+  ---
+  duration_ms: 1369.382
+  type: 'test'
+  ...
+# Subtest: indexed patches support guarded EJSON ids and remain small for large arrays
+ok 60 - indexed patches support guarded EJSON ids and remain small for large arrays
+  ---
+  duration_ms: 4.1739
+  type: 'test'
+  ...
+# Subtest: indexed patches reject unguarded, positional, unsafe and unbounded paths
+ok 61 - indexed patches reject unguarded, positional, unsafe and unbounded paths
+  ---
+  duration_ms: 1.4326
+  type: 'test'
+  ...
+# Subtest: append uses a guarded immediate tail and optional bounded absence check
+ok 62 - append uses a guarded immediate tail and optional bounded absence check
+  ---
+  duration_ms: 1.0235
+  type: 'test'
+  ...
+# Subtest: nested arrays require guards at each level and validate actual array shape
+ok 63 - nested arrays require guards at each level and validate actual array shape
+  ---
+  duration_ms: 0.1741
+  type: 'test'
+  ...
+# Subtest: remote commit preserves neighbouring data, blocks reordering, and rolls back guarded patches
+ok 64 - remote commit preserves neighbouring data, blocks reordering, and rolls back guarded patches
+  ---
+  duration_ms: 19.9458
+  type: 'test'
+  ...
+# Subtest: rollback starts directly from a user-paused job without inheriting its pause control
+ok 65 - rollback starts directly from a user-paused job without inheriting its pause control
+  ---
+  duration_ms: 542.6801
+  type: 'test'
+  ...
+# Subtest: pausing a resource-waiting bulk job preserves the user pause reason
+ok 66 - pausing a resource-waiting bulk job preserves the user pause reason
+  ---
+  duration_ms: 2.4176
+  type: 'test'
+  ...
+# Subtest: a user pause racing dispatch cleanup preserves intent without hiding transaction conflicts
+ok 67 - a user pause racing dispatch cleanup preserves intent without hiding transaction conflicts
+  ---
+  duration_ms: 1.4765
+  type: 'test'
+  ...
+# Subtest: bulk policy is opt-in and keeps sandbox storage outside business allowlists
+ok 68 - bulk policy is opt-in and keeps sandbox storage outside business allowlists
+  ---
+  duration_ms: 0.6733
+  type: 'test'
+  ...
+# Subtest: disabling bulk blocks new jobs and resume but preserves inspection, pause, and rollback
+ok 69 - disabling bulk blocks new jobs and resume but preserves inspection, pause, and rollback
+  ---
+  duration_ms: 2.6944
+  type: 'test'
+  ...
+# Subtest: bulk chunk normalization preserves missing versus null preconditions and hashes stable content
+ok 70 - bulk chunk normalization preserves missing versus null preconditions and hashes stable content
+  ---
+  duration_ms: 0.9087
+  type: 'test'
+  ...
+# Subtest: bulk validator rejects unapproved targets, incomplete originals, duplicate update paths, and unsafe operators
+ok 71 - bulk validator rejects unapproved targets, incomplete originals, duplicate update paths, and unsafe operators
+  ---
+  duration_ms: 0.6131
+  type: 'test'
+  ...
+# Subtest: bulk helper is fixed Node code, bounded, and parses with legacy target syntax
+ok 72 - bulk helper is fixed Node code, bounded, and parses with legacy target syntax
+  ---
+  duration_ms: 2.2584
+  type: 'test'
+  ...
+# Subtest: generated bulk helper decodes ObjectIds and original values with legacy BSON drivers
+ok 73 - generated bulk helper decodes ObjectIds and original values with legacy BSON drivers
+  ---
+  duration_ms: 5.8761
+  type: 'test'
+  ...
+# Subtest: runMongoBulk forwards a fixed helper with the exact confirmation and uses the bulk channel
+ok 74 - runMongoBulk forwards a fixed helper with the exact confirmation and uses the bulk channel
+  ---
+  duration_ms: 0.9107
+  type: 'test'
+  ...
+# Subtest: job runner runs bounded concurrent waves and waits for every started transaction
+ok 75 - job runner runs bounded concurrent waves and waits for every started transaction
+  ---
+  duration_ms: 57.484
+  type: 'test'
+  ...
+# Subtest: job runner pauses only after the other in-flight batch settles
+ok 76 - job runner pauses only after the other in-flight batch settles
+  ---
+  duration_ms: 31.3955
+  type: 'test'
+  ...
+# Subtest: bulk arrays require canonical paths, exact originals, unchanged identities and full tail elements
+ok 77 - bulk arrays require canonical paths, exact originals, unchanged identities and full tail elements
+  ---
+  duration_ms: 1.7404
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: tail
+ok 78 - bulk array runtime checks actual preimage: tail
+  ---
+  duration_ms: 286.5811
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: sparse
+ok 79 - bulk array runtime checks actual preimage: sparse
+  ---
+  duration_ms: 141.0976
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: hole
+ok 80 - bulk array runtime checks actual preimage: hole
+  ---
+  duration_ms: 123.9968
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: object-index
+ok 81 - bulk array runtime checks actual preimage: object-index
+  ---
+  duration_ms: 141.1302
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: identity-conflict
+ok 82 - bulk array runtime checks actual preimage: identity-conflict
+  ---
+  duration_ms: 131.639
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: tail-conflict
+ok 83 - bulk array runtime checks actual preimage: tail-conflict
+  ---
+  duration_ms: 135.7976
+  type: 'test'
+  ...
+# Subtest: bulk array runtime checks actual preimage: duplicate-identity
+ok 84 - bulk array runtime checks actual preimage: duplicate-identity
+  ---
+  duration_ms: 131.0972
+  type: 'test'
+  ...
+# Subtest: bulk preflight attests no dispatch only before SSH invocation
+ok 85 - bulk preflight attests no dispatch only before SSH invocation
+  ---
+  duration_ms: 1.4798
+  type: 'test'
+  ...
+# Subtest: bulk chunk and seal retries keep hashes and plans immutable and reject changed content
+ok 86 - bulk chunk and seal retries keep hashes and plans immutable and reject changed content
+  ---
+  duration_ms: 213.2589
+  type: 'test'
+  ...
+# Subtest: legacy codec converts nested ObjectIds using BSON or MongoDB driver aliases
+ok 87 - legacy codec converts nested ObjectIds using BSON or MongoDB driver aliases
+  ---
+  duration_ms: 6.8619
+  type: 'test'
+  ...
+# Subtest: legacy codec rejects malformed ObjectIds and unsupported BSON without silently losing types
+ok 88 - legacy codec rejects malformed ObjectIds and unsupported BSON without silently losing types
+  ---
+  duration_ms: 2.0102
+  type: 'test'
+  ...
+# Subtest: legacy codec round-trips numeric widths, binary, timestamps, and BSON key sentinels
+ok 89 - legacy codec round-trips numeric widths, binary, timestamps, and BSON key sentinels
+  ---
+  duration_ms: 1.536
+  type: 'test'
+  ...
+# Subtest: legacy codec rejects malformed binary, timestamp, and out-of-range Int32 values
+ok 90 - legacy codec rejects malformed binary, timestamp, and out-of-range Int32 values
+  ---
+  duration_ms: 0.8562
+  type: 'test'
+  ...
+# Subtest: codec continues to use native EJSON when available
+ok 91 - codec continues to use native EJSON when available
+  ---
+  duration_ms: 0.8227
+  type: 'test'
+  ...
+# Subtest: native codec preserves explicit Long precision and already decoded BSON without promoting ordinary JSON numbers
+ok 92 - native codec preserves explicit Long precision and already decoded BSON without promoting ordinary JSON numbers
+  ---
+  duration_ms: 1.6056
+  type: 'test'
+  ...
+# Subtest: import splits at 2000 independently of ordinary transaction limits and applies instance policy
+ok 93 - import splits at 2000 independently of ordinary transaction limits and applies instance policy
+  ---
+  duration_ms: 29.573
+  type: 'test'
+  ...
+# Subtest: import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+ok 94 - import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+  ---
+  duration_ms: 30.273
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with void cleanup
+ok 95 - document preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 33.5913
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with void cleanup
+ok 96 - document retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 10.5559
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with void cleanup
+ok 97 - transaction preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 25.0627
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with void cleanup
+ok 98 - transaction retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 9.7782
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with void cleanup
+ok 99 - import preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 27.2679
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with void cleanup
+ok 100 - import retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 11.8537
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 101 - document preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 22.391
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 102 - document retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 9.4643
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 103 - transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 23.6012
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 104 - transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 8.6232
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 105 - import preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 20.3785
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 106 - import retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 8.9296
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with rejected promise cleanup
+ok 107 - document preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 19.4517
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 108 - document retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 8.8893
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with rejected promise cleanup
+ok 109 - transaction preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 22.9319
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 110 - transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 10.4132
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with rejected promise cleanup
+ok 111 - import preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 25.5493
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 112 - import retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 10.7004
+  type: 'test'
+  ...
+# Subtest: legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+ok 113 - legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+  ---
+  duration_ms: 34.4762
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId menu updates retain typed references and restore original snapshots
+ok 114 - legacy ObjectId menu updates retain typed references and restore original snapshots
+  ---
+  duration_ms: 55.1697
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId rollback still rejects externally changed documents
+ok 115 - legacy ObjectId rollback still rejects externally changed documents
+  ---
+  duration_ms: 19.1078
+  type: 'test'
+  ...
+# Subtest: import commit retry and rollback override secondaryPreferred without changing the plan
+ok 116 - import commit retry and rollback override secondaryPreferred without changing the plan
+  ---
+  duration_ms: 36.6999
+  type: 'test'
+  ...
+# Subtest: single and combined mutation commits and rollbacks override secondaryPreferred
+ok 117 - single and combined mutation commits and rollbacks override secondaryPreferred
+  ---
+  duration_ms: 31.8869
+  type: 'test'
+  ...
+# Subtest: import journals support remote crypto without randomUUID through prepare, commit and rollback
+ok 118 - import journals support remote crypto without randomUUID through prepare, commit and rollback
+  ---
+  duration_ms: 20.3362
+  type: 'test'
+  ...
+# Subtest: 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+ok 119 - 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+  ---
+  duration_ms: 222.3126
+  type: 'test'
+  ...
+# Subtest: failed batch aborts atomically and retries without repeating completed batches
+ok 120 - failed batch aborts atomically and retries without repeating completed batches
+  ---
+  duration_ms: 27.9248
+  type: 'test'
+  ...
+# Subtest: lost commit reply remains unknown and blocks unsafe retries or rollback
+ok 121 - lost commit reply remains unknown and blocks unsafe retries or rollback
+  ---
+  duration_ms: 19.1263
+  type: 'test'
+  ...
+# Subtest: connection failures before a transaction can retry the same import plan
+ok 122 - connection failures before a transaction can retry the same import plan
+  ---
+  duration_ms: 18.9901
+  type: 'test'
+  ...
+# Subtest: partial preparation exposes completed plans and an explicit failed batch
+ok 123 - partial preparation exposes completed plans and an explicit failed batch
+  ---
+  duration_ms: 5.2472
+  type: 'test'
+  ...
+# Subtest: rollback detects external changes and batch scope/plan confirmation is enforced
+ok 124 - rollback detects external changes and batch scope/plan confirmation is enforced
+  ---
+  duration_ms: 26.166
+  type: 'test'
+  ...
+# Subtest: ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+ok 125 - ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+  ---
+  duration_ms: 18.3979
+  type: 'test'
+  ...
+# Subtest: lost rollback reply blocks deletion retries and preserves the uncertain state
+ok 126 - lost rollback reply blocks deletion retries and preserves the uncertain state
+  ---
+  duration_ms: 20.8661
+  type: 'test'
+  ...
+# Subtest: large import script parses and fits the dedicated bounded transport
+ok 127 - large import script parses and fits the dedicated bounded transport
+  ---
+  duration_ms: 48.2794
+  type: 'test'
+  ...
+# Subtest: MongoDB mutations are disabled unless explicitly enabled and scoped
+ok 128 - MongoDB mutations are disabled unless explicitly enabled and scoped
+  ---
+  duration_ms: 2.906
+  type: 'test'
+  ...
+# Subtest: MongoDB document and index mutation normalization is bounded
+ok 129 - MongoDB document and index mutation normalization is bounded
+  ---
+  duration_ms: 3.1497
+  type: 'test'
+  ...
+# Subtest: MongoDB mutation helper has no URI and uses the protected temporary journal
+ok 130 - MongoDB mutation helper has no URI and uses the protected temporary journal
+  ---
+  duration_ms: 4.406
+  type: 'test'
+  ...
+# Subtest: remote mutation helper avoids unsupported Node 12 operators and preserves zero counts
+ok 131 - remote mutation helper avoids unsupported Node 12 operators and preserves zero counts
+  ---
+  duration_ms: 9.9103
+  type: 'test'
+  ...
+# Subtest: MongoDB mutation runner forwards fixed node helper and confirmation requirements
+ok 132 - MongoDB mutation runner forwards fixed node helper and confirmation requirements
+  ---
+  duration_ms: 1.5271
+  type: 'test'
+  ...
+1..132
+# tests 132
+# suites 0
+# pass 132
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 61664.4039

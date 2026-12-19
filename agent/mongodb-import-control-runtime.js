@@ -39,6 +39,7 @@ function __importBatchIdentity(plan) {
 }
 function __importOrderedDigest(value) { return __createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 function __assertImportLive(request, mutationId) {
+  if (mutationId && __readImportFile(mutationId, "managed-retirement.json")) __fail("MONGODB_EXECUTION_ORIGINAL_PROTECTED", "managed task retired");
   if (mutationId && __readImportFile(mutationId, "execution-continuation.json"))
     __fail("MONGODB_EXECUTION_ORIGINAL_PROTECTED", "original execution remains unknown and closed to new managed writes");
   const child = mutationId && __readImportFile(mutationId, "manifest.json");

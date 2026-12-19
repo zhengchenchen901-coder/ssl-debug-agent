@@ -224,6 +224,8 @@ async function executionRiskDispatch(dispatch, instanceId, route, body) {
     MONGODB_EXECUTION_PREIMAGE_CHANGED: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
     MONGODB_MUTATION_CONFLICT: "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED",
     MONGODB_EXECUTION_REVIEW_CONFLICT: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT",
+    MONGODB_FIELD_SCOPE_UNSUPPORTED: "BUSINESS_FIELD_SCOPE_UNSUPPORTED",
+    MONGODB_EXECUTION_SNAPSHOT_CHANGED: "BUSINESS_EXECUTION_RISK_SNAPSHOT_CHANGED",
     MONGODB_EXECUTION_REVIEW_TOO_LARGE: "BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE",
     MONGODB_EXECUTION_REVIEW_EXPIRED: "BUSINESS_EXECUTION_RISK_EXPIRED",
     MONGODB_MUTATION_TARGET_NOT_FOUND: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED",
@@ -274,8 +276,8 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       : ["inspect_orphan_risk", "consume_orphan_risk"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "consume_orphan_risk" ? ["reviewHash"] : [])]
       : input.mode === "prepare" ? ["id", "originalRequest"] : input.mode === "quarantine"
       ? ["dispositionId", "reviewHash", "confirmation"] : input.mode === "admit_replacement" ? ["dispositionId", "reviewHash"] : input.mode === "inspect" ? ["dispositionId"]
-        : input.mode === "prepare_document_execution_risk" ? ["id"] : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"]
-          : ["inspect_execution_risk", "continue_execution"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "continue_execution" ? ["reviewHash"] : [])]
+        : input.mode === "prepare_field_revision" ? ["riskPlanId"] : input.mode === "prepare_field_replacement_risk" ? ["id"] : ["prepare_document_execution_risk", "prepare_document_replacement_risk"].includes(input.mode) ? ["id"] : input.mode === "prepare_execution_risk" ? ["id", "riskPlanId"]
+          : ["observe_execution", "inspect_execution_risk", "continue_execution"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "continue_execution" ? ["reviewHash"] : [])]
         : input.mode === "prepare_risk" ? ["dispositionId", "reviewHash", "originalRequest", "replacementRequest", "reviewMemo"]
           : ["inspect_risk", "create_replacement"].includes(input.mode) ? ["riskPlanId", ...(input.mode === "create_replacement" ? ["reviewHash"] : [])] : [];
     if (!fields.length || Object.keys(input).some(key => ![...common, ...fields].includes(key))) throw privacyError("BUSINESS_DISPOSITION_DENIED");
@@ -299,8 +301,8 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
         action: "dispatch_prepare", request: reserved.request }, record, target, { instance, dispatch, preflight }, saved => saved);
       return service.call("orphan_risk_result", { ...input, result });
     }
-    if (["prepare_execution_risk", "prepare_document_execution_risk"].includes(input.mode)) {
-      const context = await service.call("execution_risk_context", input);
+    if (["prepare_field_revision", "prepare_field_replacement_risk", "prepare_execution_risk", "prepare_document_execution_risk", "prepare_document_replacement_risk"].includes(input.mode)) {
+      const context = await service.call(input.mode.startsWith("prepare_field_") ? "field_risk_context" : "execution_risk_context", input);
       if (context.existing) return context.existing;
       const b = context.binding;
       // Only Manager-fetched fixed-helper observations enter the protected store.
@@ -309,6 +311,11 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       if (observed?.ok !== true) throw privacyError("BUSINESS_EXECUTION_RISK_OBSERVATION_REQUIRED");
       return service.call("execution_risk_prepare", { ...input, context, proposal: observed.proposal, proposalDigest: observed.proposalDigest });
     }
+    if (input.mode === "observe_execution") {
+      const saved = await service.call("execution_risk_observe", input);
+      const result = await executionRiskDispatch(dispatch, saved.binding.instanceId, "/mongodb/imports/execution-observe", { ...saved, _businessExecution: saved.binding.execution });
+      return { ...result, localState: saved.state };
+    }
     if (input.mode === "inspect_execution_risk") return service.call("execution_risk_inspect", input);
     if (input.mode === "continue_execution") {
       const reserved = await service.call("execution_risk_reserve", input);
@@ -316,7 +323,11 @@ export async function privacyRequest(service, input, { instance, origin, dispatc
       const b = reserved.binding;
       const result = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-continue", { ...reserved,
         _businessExecution: b.execution, operationId: input.operationId, timeoutMs: input.timeoutMs, deadlineAt: input.deadlineAt });
-      return service.call("execution_risk_result", { ...input, result });
+      if (["retire_replace", "field_replace"].includes(b.strategy)) {
+        const verified = await executionRiskDispatch(dispatch, b.instanceId, "/mongodb/imports/execution-verify", { ...reserved, _businessExecution: b.execution });
+        if (verified?.ok !== true || ["reviewId", "proposalDigest", "approvalAuditId", "historicalOutcome", "managedOriginalClosed", "mutationId", "planHash", "database", "collection", "retirement"].some(key => JSON.stringify(verified[key]) !== JSON.stringify(result[key]))) throw privacyError("BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT");
+      }
+      return service.call("execution_risk_result", { ...input, result, remoteVerified: ["retire_replace", "field_replace"].includes(b.strategy) });
     }
     if (input.mode === "prepare_risk") {
       const target = JSON.parse(input.scope), requests = {};

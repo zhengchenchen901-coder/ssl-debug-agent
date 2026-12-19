@@ -58,7 +58,7 @@ test("expiry, changed preimage/UUID, forged approval and wrong context fail clos
   await assert.rejects(x.pub({ mode: "continue_execution", riskPlanId: p.riskPlanId, reviewHash: p.reviewHash, actor: { username: "forged" } }));
   assert.throws(() => f.call("execution_risk_inspect", { riskPlanId: p.riskPlanId, scope: f.scope + "wrong" }));
   await x.approve(p); f.h.state.collectionUuid = "changed";
-  await assert.rejects(x.next(p), { code: "BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT" });
+  await assert.rejects(x.next(p), { code: "BUSINESS_EXECUTION_RISK_TARGET_CHANGED" });
   f.advance(900001); await assert.rejects(x.approve(p));
 });
 

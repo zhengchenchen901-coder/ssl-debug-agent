@@ -201,7 +201,7 @@ export function securityCapabilities(config = {}) {
       originalState: "unresolved", originalHistory: "unknown", provesNotDispatched: false,
       singlePreparation: true, businessExecutionRequiresSeparateConfirmation: true, autoReplayUnknown: false },
     humanExecutionRisk: { policy: "human-execution-risk-v1", authority: "independent-administrator-with-native-owner-verification",
-      originalHistory: "unknown", maximumDocumentBytes: 131072, sameImportOnly: false, supportedKinds: ["document", "transaction", "import"], ordinaryPrepareMode: "prepare_document_execution_risk", singleChildPlan: true,
+      originalHistory: "unknown", maximumDocumentBytes: 131072, sameImportOnly: false, supportedKinds: ["document", "transaction", "import"], ordinaryPrepareMode: "prepare_document_execution_risk", ordinaryReplacementMode: "prepare_document_replacement_risk", replacementObservationMode: "observe_execution", fieldReplacementMode: "prepare_field_replacement_risk", fieldRevisionMode: "prepare_field_revision", fieldProtection: "derived_fields_v1", retirementScope: "permanent_managed_original_mutation", singleChildPlan: true,
       machineTerminalEvidenceRequiredForHumanReview: false, businessExecutionRequiresSeparateConfirmation: true, autoReplayUnknown: false },
     humanRiskReplacement: { policy: "human-risk-acceptance-v2", authority: "independent-administrator-with-native-owner-verification",
       externalMigrationReceiptRequired: false, originalHistory: "unknown", terminationScope: "managed-job-admissions-and-cooperative-workers",
@@ -209,7 +209,7 @@ export function securityCapabilities(config = {}) {
     services: { ...SECURITY_POLICY.services },
     resources: { sharedHostPools: true, taskRegistry: true, dashboardManualMaximum: true,
       manualMaximumTools: false, cooperativeRuntime: true, operatingSystemQuotas: false,
-      processCpuAdmissionOnlyTasks: ["diagnostic", "file_read", "mongo_read", "mongo_write", "discovery"], batchBoundaryTasks: ["mongo_bulk"],
+      processCpuAdmissionOnlyTasks: ["diagnostic", "file_read", "mongo_read", "mongo_write", "discovery"], batchBoundaryTasks: ["mongo_bulk", "mongo_export"],
       configuration: "REMOTE_DEBUG_RESOURCE_POLICY", policy: config.resources || null },
     ssh: { hostKeyVerification: "required", fingerprintAlgorithm: "SHA256", maxTrustedHostKeys: 4, configured: Boolean(config.ssh?.hostKeyFingerprints?.length) },
     commands: {

@@ -1,3 +1,5 @@
+import { FIELD_RISK_RUNTIME_SCRIPT } from "./mongodb-field-risk-runtime.js";
+import { FIELD_RUNTIME_SCRIPT } from "./mongodb-field-runtime.js";
 import { mutationDiagnostic } from "../plugins/remote-debug-agent/mutation-diagnostic.js";
 import { EXECUTION_RISK_SCRIPT } from "./mongodb-execution-risk-runtime.js";
 import { IMPORT_CONTROL_SCRIPT } from "./mongodb-import-control-runtime.js";
@@ -825,6 +827,8 @@ function __hash(value) {
 
 ${IMPORT_CONTROL_SCRIPT}
 ${EXECUTION_RISK_SCRIPT}
+${FIELD_RUNTIME_SCRIPT}
+${FIELD_RISK_RUNTIME_SCRIPT}
 
 ${MONGODB_CODEC_SCRIPT}
 
@@ -974,6 +978,9 @@ function __summary(manifest) {
     planHash: manifest.planHash,
     affectedCount: manifest.affectedCount,
     changedFields: manifest.changedFields,
+    protectionMode: manifest.fieldProtection || manifest.kind === "transaction" && manifest.beforeOperations.length && manifest.beforeOperations.every(i => i.fieldProtection) ? "derived_fields_v1" : (manifest.beforeOperations || []).some(i => i.fieldProtection) ? "mixed_fields_and_strict" : "strict_document",
+    fieldProtection: manifest.fieldProtection || (manifest.beforeOperations || []).map(i => ({ collection: i.request.collection, mode: i.fieldProtection ? "derived_fields_v1" : "strict_document", ...i.fieldProtection })),
+    protectionHash: __hash(manifest.fieldProtection || (manifest.beforeOperations || []).map(i => i.fieldProtection || null)),
     affectedIds: manifest.affectedIds,
     storageRoot: manifest.request.storageRoot,
     ...(manifest.kind === "bulk_storage" ? { receiptsDatabase: manifest.request.receiptsDatabase || manifest.request.database } : {}),
@@ -1260,6 +1267,8 @@ function __planHash(manifest) {
     before: manifest.before,
     beforeIndex: manifest.beforeIndex,
     beforeOperations: manifest.beforeOperations,
+    ...(manifest.fieldProtection ? { fieldProtection: manifest.fieldProtection } : {}),
+    ...(manifest.fieldLineage ? { fieldLineage: manifest.fieldLineage } : {}),
     ...(manifest.collectionIdentity ? { collectionIdentity: manifest.collectionIdentity } : {}),
     ...(manifest.executionContinuation ? { executionContinuation: manifest.executionContinuation } : {}),
     ...(manifest.riskLineage ? { riskLineage: manifest.riskLineage, orderedRequest: JSON.stringify(manifest.request) } : {}),
@@ -1412,6 +1421,11 @@ async function __prepare() {
       Object.assign(manifest, await __prepareDocumentRequest(request, collection));
     }
 
+    for (const item of manifest.kind === "transaction" ? manifest.beforeOperations : manifest.kind === "document" ? [manifest] : []) {
+      const policy = __deriveFieldPolicy(item.request, item.before);
+      item.collectionIdentity = await __importPreconditions(client, item.request);
+      if (policy) item.fieldProtection = { ...policy, collectionIdentity: item.collectionIdentity, source: __fieldSource() };
+    }
     manifest.planHash = __planHash(manifest);
     if (__request.prepare) {
       const control = JSON.parse(__fs.readFileSync(__path.join(__journalDir(), "prepare.json"), "utf8"));
@@ -1488,6 +1502,7 @@ function __assertNotExpired(manifest) {
 
 async function __assertOrdinaryContinuation(client) {
   const m = __loadManifest();
+  await __assertFieldLive(m, client);
   if (!m.executionContinuation || m.executionContinuation.binding.kind !== "ordinary") return;
   if (!__request.execution || __request.execution.version !== 2) __fail("MONGODB_EXECUTION_IDENTITY_INVALID", "protected child execution required");
   __assertImportLive(m.request, m.mutationId);
@@ -1496,7 +1511,7 @@ async function __assertOrdinaryContinuation(client) {
     if (__importOrderedDigest(identity) !== __importOrderedDigest(p.collectionIdentity)) __fail("MONGODB_COLLECTION_IDENTITY_CHANGED", "reviewed collection changed");
   }
 }
-async function __commitDocumentRequest(request, beforeValue, collection, session) {
+async function __commitDocumentRequest(request, beforeValue, collection, session, fieldProtection) {
   const before = __decode(beforeValue || []);
   if (request.operation === "insertOne") {
     const document = __decode(request.document);
@@ -1511,7 +1526,7 @@ async function __commitDocumentRequest(request, beforeValue, collection, session
   const current = await __findByIds(collection, before, session);
   if (current.length !== before.length || current.some((document) => {
     const expected = before.find((item) => __hash(__encode(item._id)) === __hash(__encode(document._id)));
-    return !expected || __documentHash(expected) !== __documentHash(document);
+    return !expected || (fieldProtection ? __hash(__fieldProjection(__encode(expected), fieldProtection)) !== __hash(__fieldProjection(__encode(document), fieldProtection)) : __documentHash(expected) !== __documentHash(document));
   })) {
     __fail("MONGODB_MUTATION_CONFLICT", "mutation target changed after the plan was created");
   }
@@ -1531,13 +1546,13 @@ async function __commitDocument(manifest, client, collection) {
   let after;
   try {
     await session.withTransaction(async () => {
-      after = await __commitDocumentRequest(manifest.request, manifest.before, collection, session);
+      after = await __commitDocumentRequest(manifest.request, manifest.before, collection, session, manifest.fieldProtection);
       await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
     await __cleanup(() => session.endSession());
   }
-  manifest.afterHashes = __documentHashes(after || []);
+  manifest.afterHashes = manifest.fieldProtection ? __fieldHashes(after || [], manifest.fieldProtection) : __documentHashes(after || []);
   manifest.status = "committed";
   manifest.committedAt = new Date().toISOString();
   __writeJsonAtomic("manifest.json", manifest);
@@ -1622,8 +1637,8 @@ async function __commitTransaction(manifest, client) {
       afterOperations.length = 0;
       for (const item of manifest.beforeOperations || []) {
         const collection = client.db(item.request.database).collection(item.request.collection);
-        const after = await __commitDocumentRequest(item.request, item.before, collection, session);
-        afterOperations.push({ request: item.request, before: item.before, afterHashes: __documentHashes(after) });
+        const after = await __commitDocumentRequest(item.request, item.before, collection, session, item.fieldProtection);
+        afterOperations.push({ request: item.request, before: item.before, fieldProtection: item.fieldProtection, afterHashes: item.fieldProtection ? __fieldHashes(after, item.fieldProtection) : __documentHashes(after) });
       }
       await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
@@ -1917,7 +1932,7 @@ async function __rollbackDocument(manifest, client, collection) {
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
-      await __rollbackDocumentRequest(manifest.request, manifest.before, manifest.afterHashes, collection, session);
+      await __rollbackDocumentRequest(manifest.request, manifest.before, manifest.afterHashes, collection, session, manifest.fieldProtection);
       await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
   } finally {
@@ -1925,9 +1940,10 @@ async function __rollbackDocument(manifest, client, collection) {
   }
 }
 
-async function __rollbackDocumentRequest(request, beforeValue, afterHashesValue, collection, session) {
+async function __rollbackDocumentRequest(request, beforeValue, afterHashesValue, collection, session, fieldProtection) {
   const before = __decode(beforeValue || []);
   const afterHashes = afterHashesValue || [];
+  if (fieldProtection) return __fieldRollback(request, before, afterHashes, collection, session, fieldProtection);
   const idDocuments = request.operation === "insertOne"
     ? [{ _id: __decode(request.document._id) }]
     : before;
@@ -1964,7 +1980,7 @@ async function __rollbackTransaction(manifest, client) {
       for (let index = operations.length - 1; index >= 0; index -= 1) {
         const item = operations[index];
         const collection = client.db(item.request.database).collection(item.request.collection);
-        await __rollbackDocumentRequest(item.request, item.before, item.afterHashes, collection, session);
+        await __rollbackDocumentRequest(item.request, item.before, item.afterHashes, collection, session, item.fieldProtection);
       }
       await __assertOrdinaryContinuation(client);
     }, { readPreference: "primary" });
@@ -2132,8 +2148,9 @@ async function __guardedPrepare(recover) {
   let client;
   try {
     let data;
-    if (["execution_risk_review", "execution_risk_continue"].includes(__request.mode)) {
-      data = await __executionRisk(__request.mode === "execution_risk_continue");
+    if (["execution_risk_review", "execution_risk_continue", "execution_risk_verify", "execution_risk_observe"].includes(__request.mode)) {
+      data = __request.binding.strategy === "field_replace" ? (__request.mode === "execution_risk_observe" ? await __observeFieldRisk() : await __fieldRisk(__request.mode !== "execution_risk_review", __request.mode === "execution_risk_verify")) : __request.mode === "execution_risk_observe" ? await __observeExecutionRisk() : __request.mode === "execution_risk_verify" ? __executionRiskReserved(__request.binding, true, true) : await __executionRisk(__request.mode === "execution_risk_continue");
+      if (!data) __fail("MONGODB_EXECUTION_REVIEW_CONFLICT", "durable retirement missing");
     } else if (__request.mode === "import_review") {
       data = { importId: __request.importId, database: __request.database, batches: __reviewImportBatches(__request), historicalOutcome: "unknown" };
     } else if (__request.mode === "import_retire") {
@@ -2275,22 +2292,25 @@ export async function runMongoMutation(input = {}, options = {}) {
         request.originalBatches = validateBatches(input.originalBatches);
         request.replacementBatches = validateBatches(input.replacementBatches);
       }
-    } else if (["execution_risk_review", "execution_risk_continue"].includes(mode)) {
+    } else if (["execution_risk_review", "execution_risk_continue", "execution_risk_verify", "execution_risk_observe"].includes(mode)) {
       const b = input.binding;
       const ordinary = b?.kind === "ordinary";
+      if (b?.strategy !== undefined && (!ordinary || !["retire_replace", "field_replace"].includes(b.strategy))) throw mutationError("invalid replacement strategy", "MONGODB_EXECUTION_REVIEW_CONFLICT");
+      if (b?.strategy === "field_replace" && (!Array.isArray(b.previousCandidates) || b.previousCandidates.length > 32 || b.previousCandidates.some(t => !SAFE_MUTATION_ID_PATTERN.test(t?.mutationId || "") || !/^[a-f0-9]{64}$/.test(t?.planHash || "")) || !Array.isArray(b.previousReviewIds) || b.previousReviewIds.length > 32 || b.previousReviewIds.some(id => !/^[a-f0-9]{64}$/.test(id)))) throw mutationError("bounded revision lineage required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
       const hashes = ordinary ? ["reviewId", "intentId", "planHash"] : ["reviewId", "riskPlanId", "intentId", "planHash", "batchRequestDigest", "originalPrepareIntentId", "replacementPrepareIntentId"];
       if (!b || hashes.some(f => !/^[a-f0-9]{64}$/.test(b[f] || "")) || !execution ||
           JSON.stringify(execution) !== JSON.stringify(b.execution) || !Number.isSafeInteger(b.expiresAt) ||
           (!ordinary && !/^[A-Za-z0-9._-]{1,64}$/.test(b.importId || "")) || typeof b.contextId !== "string" ||
-          Object.keys(b).some(f => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt", ...(ordinary ? ["kind"] : [])].includes(f)))
+          Object.keys(b).some(f => ![...hashes, "contextId", "instanceId", "database", "collection", "importId", "execution", "attempt", "executionProtocol", "mutationId", "expiresAt", ...(ordinary ? ["kind", "strategy", "previousCandidates", "previousReviewIds", "previousUUIDs"] : [])].includes(f)))
         throw mutationError("exact execution review binding required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
       const database = assertDatabaseAllowed(b.database, config);
       if (!ordinary) assertCollectionAllowed(b.collection, config);
       request = { mode, binding: b, execution, database, mutationId: normalizeMutationId(b.mutationId), planHash: normalizePlanHash(b.planHash) };
-      if (mode === "execution_risk_continue") {
+      if (["execution_risk_continue", "execution_risk_verify", "execution_risk_observe"].includes(mode)) {
         if (![input.proposalDigest, input.approvalAuditId].every(v => /^[a-f0-9]{64}$/.test(v || "")))
           throw mutationError("approved proposal required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
         request.proposalDigest = input.proposalDigest; request.approvalAuditId = input.approvalAuditId;
+        if (["retire_replace", "field_replace"].includes(b.strategy) && input.approvedProposal) request.approvedProposal = input.approvedProposal;
       }
     } else if (mode === "recover_prepare") {
       if (!isPrepareTicket(ticket)) throw mutationError("prepare identity required", "MONGODB_PREPARE_IDENTITY_INVALID");

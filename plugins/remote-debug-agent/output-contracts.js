@@ -18,7 +18,7 @@ const instance = {
 instance.mongodb.hasSandboxManagementPassword = "boolean";
 const common = { ...fields("ok instanceId operationId durationMs"), timing, memory };
 const entry = fields("name path size modifyTime modified mtime permissions type isDirectory compression category source readable readReason linkName");
-const mutation = {
+const mutation = { ...fields("protectionMode protectionHash"), fieldProtection: json,
   ...fields("mutationId operationId kind operation database collection name status rollbackMode riskLevel requiresConfirmation purpose createdAt committedAt rolledBackAt rollbackExpiresAt planHash affectedCount storageRoot receiptsDatabase importId batchCount batchIndex retryable journalPath intentId intentState"),
   collections: [scalar], changedFields: [scalar], affectedIds: json, storageStatus: json,
   rollbackRestoresDocuments: scalar, atomicity: scalar,
@@ -111,7 +111,7 @@ const contracts = {
   remote_debug_mongodb_query: { ...fields("operation database collection resultCount"), data: json },
   remote_debug_mongodb_resolve_import: { ...fields("intentId state route attempt protectedState reason evidenceSource"), readOnly: "boolean", archived: "boolean", result: { ...common, ...mutation, ...bulk } },
   remote_debug_mongodb_recover_operation: { ...fields("intentId state route attempt mutationId legacy reason recoveryCode protectedState evidenceSource"), readOnly: "boolean", result: { ...common, ...mutation, ...bulk }, history: bulkHistory },
-  remote_debug_mongodb_disposition: { ...fields("intentId consumptionAuditId"), provesNotDispatched: "boolean",
+  remote_debug_mongodb_disposition: { ...fields("intentId consumptionAuditId strategy reviewId comparison localState retirement child childStatus remoteCode"), readOnly: "boolean", expired: "boolean", absenceProvesNoDispatch: "boolean", provesNotDispatched: "boolean",
     followup: { ...fields("action importId requestDigest collection documentCount"), batches: [fields("mutationId batchIndex documentCount requestDigest")] },
     observation: { ...fields("source reason observedAt historicalReceipts historicalOutcome"), provesNotDispatched: "boolean" },
     ...fields("mutationId proposalDigest originalStatus reservationAuditId effectDigest"),
@@ -126,10 +126,10 @@ const contracts = {
     originalBatches: [fields("mutationId batchIndex documentCount requestDigest")], replacementBatches: [fields("mutationId batchIndex documentCount requestDigest")],
     batches: [fields("mutationId planHash batchIndex status")],
     observations: { ...fields("source observedAt status code historicalOutcome"), batches: [fields("mutationId batchIndex status code planHash rollbackExpiresAt historicalOutcome")] },
-    binding: { ...fields("kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash reviewId riskPlanId originalPrepareIntentId replacementPrepareIntentId attempt executionProtocol mutationId batchRequestDigest expiresAt"), execution: fields("intentId operationId version attempt mutationId planHash") },
+    binding: { previousReviewIds: [scalar], previousCandidates: [fields("mutationId planHash")], ...fields("strategy kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash reviewId riskPlanId originalPrepareIntentId replacementPrepareIntentId attempt executionProtocol mutationId batchRequestDigest expiresAt"), execution: fields("intentId operationId version attempt mutationId planHash") },
     fenceChallenge: { ...fields("version targetScopeDigest replacementJobId replacementRequestDigest sealRequestDigest effectDigest"),
       binding: fields("kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash") },
-    result: { ...common, ...bulk, ...mutation, error, ...fields("intentId intentState state"), result: { ...common, ...bulk, ...mutation } } },
+    result: { ...common, ...bulk, ...mutation, error, retirement: { ...fields("version reviewId originalMutationId originalPlanHash childMutationId childPlanHash approvalAuditId historicalOutcome scope proposalDigest"), closedTargets: [fields("mutationId receiptDigest")] }, ...fields("intentId intentState state"), result: { ...common, ...bulk, ...mutation } } },
   remote_debug_mongodb_prepare_write: mutation,
   remote_debug_mongodb_prepare_collection: mutation,
   remote_debug_mongodb_prepare_index: mutation,

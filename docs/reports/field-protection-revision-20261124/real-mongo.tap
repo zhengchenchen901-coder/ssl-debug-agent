@@ -1,0 +1,19 @@
+(node:31568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+{"realMongo":"4.2.24","helperNode":"12.22.12","driver":"3.7.4","atomicAbortVerified":true,"fieldRollbackVerified":true,"independentApproval":"isolated substitute","network":"dedicated internal without published ports"}
+# Subtest: real field transactions and independently approved revision preserve unrelated current values
+ok 1 - real field transactions and independently approved revision preserve unrelated current values
+  ---
+  duration_ms: 70822.6185
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 70827.6329

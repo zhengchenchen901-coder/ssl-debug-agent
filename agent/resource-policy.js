@@ -7,6 +7,7 @@ export const RESOURCE_PROFILES = Object.freeze({
   mongo_write: { bulk: false, cpuMilliCores: 150, memoryBytes: 128 * 1048576 },
   discovery: { bulk: false, cpuMilliCores: 50, memoryBytes: 64 * 1048576 },
   log_search: { bulk: true, cpuMilliCores: 200, memoryBytes: 192 * 1048576 },
+  mongo_export: { bulk: true, cpuMilliCores: 300, memoryBytes: 256 * 1048576 },
   mongo_bulk: { bulk: true, cpuMilliCores: 400, memoryBytes: 512 * 1048576 },
 });
 export const RESOURCE_DEFAULTS = Object.freeze({

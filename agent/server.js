@@ -4,6 +4,7 @@ import { installPrivacyRoutes, assertMongoDispatchAdmission, humanRiskRequest } 
 import { humanJobTerminationRequest } from "./mongodb-job-termination.js";
 import { runService, validateServiceRequest } from "./services.js";
 import { assertServiceId, serviceProfileHash, selectServiceProfile, serviceError, serviceAuditFields, serviceTargetHash } from "./service-profiles.js";
+import { installSourceExports, installExportParser } from "./source-export.js";
 import { installHttpAuth, publicHealth } from "./http-auth.js";
 import { ManualWorkbench, installManualManagerRoutes } from "./manual-workbench.js";
 import { inspectLocalSandbox } from "./local-sandbox.js";
@@ -517,6 +518,7 @@ export function createApp(options = {}) {
 
   app.use("/mongodb/imports/prepare", express.json({ limit: "5mb" }));
   app.use("/mongodb/bulk/prepare", express.json({ limit: "5mb" }));
+  installExportParser(app);
   app.use(express.json({ limit: "512kb" }));
   app.post("/tasks/control", async (request, response) => {
     try {
@@ -1397,6 +1399,7 @@ export function createApp(options = {}) {
     }
   });
 
+  installSourceExports(app, { config, resourceClient: options.resourceClient, runSSH, createRequestOperation });
   app.post("/mongodb/query", async (request, response) => {
     const startedAt = performance.now();
     const rawQuery = request.body || {};
@@ -1658,7 +1661,7 @@ export function createApp(options = {}) {
   app.post("/mongodb/imports/prepare", (request, response) =>
     handleMongoMutation(request, response, "prepare", "/mongodb/imports/prepare"));
   // Worker-only fixed import controls. The Manager exposes no proxy for these.
-  for (const [suffix, mode] of [["review", "import_review"], ["retire", "import_retire"], ["recover-prepare", "import_recover"], ["execution-review", "execution_risk_review"], ["execution-continue", "execution_risk_continue"]]) {
+  for (const [suffix, mode] of [["review", "import_review"], ["retire", "import_retire"], ["recover-prepare", "import_recover"], ["execution-review", "execution_risk_review"], ["execution-continue", "execution_risk_continue"], ["execution-verify", "execution_risk_verify"], ["execution-observe", "execution_risk_observe"]]) {
     app.post(`/mongodb/imports/${suffix}`, (request, response) => handleMongoMutation(request, response, mode, `/mongodb/imports/${suffix}`));
   }
   app.post("/mongodb/mutations/prepare", (request, response) =>
@@ -2007,6 +2010,7 @@ export function createManagerApp(options = {}) {
   app.use("/api/private/business-storage", (_error, _request, response, _next) => {
     response.status(400).json({ ok: false, error: { code: "BUSINESS_STORAGE_INVALID", message: "Invalid protected storage request", retriable: false } });
   });
+  installExportParser(app);
   app.use(express.json({ limit: "512kb" }));
   let restoreCheckScheduled = false;
 
@@ -2016,7 +2020,7 @@ export function createManagerApp(options = {}) {
     dispatch: async (id, route, payload) => {
       // Internal to the already-approved handoff. Ordinary admissions for this
       // old job are now closed; no Manager proxy or MCP tool exposes retire.
-      if (!["/mongodb/bulk/retire", "/mongodb/imports/retire", "/mongodb/imports/execution-review", "/mongodb/imports/execution-continue"].includes(route)) await assertMongoDispatchAdmission(app.locals.privacyService, id, route, payload, registry.getInternal(id)?.mongodb?.database, true);
+      if (!["/mongodb/bulk/retire", "/mongodb/imports/retire", "/mongodb/imports/execution-review", "/mongodb/imports/execution-continue", "/mongodb/imports/execution-verify", "/mongodb/imports/execution-observe"].includes(route)) await assertMongoDispatchAdmission(app.locals.privacyService, id, route, payload, registry.getInternal(id)?.mongodb?.database, true);
       return workerManager.callInstance(id, route, payload, { "X-Remote-Debug-Source": "codex-plugin" });
     },
     directory: path.join(path.dirname(path.dirname(config.runtime?.statePath || path.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))), ".private", "business") });
@@ -2785,6 +2789,7 @@ export function createManagerApp(options = {}) {
   for (const action of ["start", "get", "control"]) {
     app.post(`/logs/jobs/${action}`, (request, response) => proxyToInstance(`/logs/jobs/${action}`, request, response));
   }
+  installSourceExports(app, { config, registry, workerManager, createRequestOperation });
   app.post("/mongodb/query", (request, response) => proxyToInstance("/mongodb/query", request, response));
   app.post("/mongodb/imports/prepare", (request, response) =>
     proxyToInstance("/mongodb/imports/prepare", request, response));

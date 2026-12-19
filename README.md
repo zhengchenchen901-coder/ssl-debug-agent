@@ -1,5 +1,7 @@
 # Remote Debug Agent
 
+[订单场景源端只读导出](docs/order-scenarios-export.md)提供独立 CLI 和 v3 契约。需源端单独授权，默认缺少策略或密钥时拒绝导出。
+
 客户端采用轻量工作空间布局：全局管理、实例工作区和分组设置各有固定入口，管理员终端与数据库使用同一套外观。页面导航、配置保存和诊断模式见 [客户端工作空间](docs/client-workspace.md)。
 
 实例配置支持口令加密导出与面板导入，包含 SSH 私钥、实例密码及记忆；可在 Windows 10/11 与 macOS 之间迁移，继续连接同一服务器。见 [实例迁移说明](docs/instance-transfer.md)。
@@ -1413,3 +1415,7 @@ Remote Debug Agent 支持为每个实例独立保存后端启动配置，通过�
 ## 普通执行未知的人工核实重试（2026-11-24）
 
 普通文档和事务支持独立管理员批准唯一关联接续计划；风险批准与实际业务执行分开。见 [操作与保护说明](docs/ordinary-execution-risk.md)。
+
+普通前像真实变化可使用独立的[人工终止并替代流程](docs/ordinary-retirement-replacement.md)，严格接续规则保持独立。
+
+字段级set/unset及过期reserved独立重审已接入正常准备、提交、观察和回滚，见[操作顺序与保护范围](docs/field-protection-revision.md)。最终分发版本2.4.0+codex.20261124.6。

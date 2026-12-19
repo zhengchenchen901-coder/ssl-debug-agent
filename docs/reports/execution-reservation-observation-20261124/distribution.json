@@ -1,0 +1,14 @@
+{
+  "version": "2.4.0+codex.20261124.4",
+  "runtimeId": "2.4.0:896b69432299233e606cc36ab3e1813e33873c641f7821cfa89e5822fe91b8e7",
+  "installed": true,
+  "enabled": true,
+  "reloadedByThisTask": false,
+  "productionActions": 0,
+  "filesMatched": 104,
+  "runtimeArtifactsVerified": 26,
+  "environmentChecksPassed": 7,
+  "sourceTestsPassed": 91,
+  "installedIsolatedTestsPassed": 1,
+  "zipSHA256": "16811153ca9acabc6b16e255af4a6c0879158a7dfebc51d48a6a319a13330dfc"
+}

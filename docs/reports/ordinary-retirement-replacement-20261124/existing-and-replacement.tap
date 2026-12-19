@@ -1,0 +1,214 @@
+TAP version 13
+# (node:48536) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: legacy document: key order is not value drift
+ok 1 - legacy document: key order is not value drift
+  ---
+  duration_ms: 1216.4998
+  type: 'test'
+  ...
+# Subtest: legacy transaction: key order is not value drift
+ok 2 - legacy transaction: key order is not value drift
+  ---
+  duration_ms: 1220.7124
+  type: 'test'
+  ...
+# Subtest: real value drift stays protected and never creates a review
+ok 3 - real value drift stays protected and never creates a review
+  ---
+  duration_ms: 1210.2568
+  type: 'test'
+  ...
+# Subtest: ordinary document: planned legacy history, independent approval, unique child, commit and rollback
+ok 4 - ordinary document: planned legacy history, independent approval, unique child, commit and rollback
+  ---
+  duration_ms: 2378.1527
+  type: 'test'
+  ...
+# Subtest: ordinary transaction: planned legacy history, independent approval, unique child, commit and rollback
+ok 5 - ordinary transaction: planned legacy history, independent approval, unique child, commit and rollback
+  ---
+  duration_ms: 2503.3926
+  type: 'test'
+  ...
+# Subtest: committed write with lost reply is never treated as absent or replayed
+ok 6 - committed write with lost reply is never treated as absent or replayed
+  ---
+  duration_ms: 1207.3235
+  type: 'test'
+  ...
+# Subtest: expiry, changed preimage/UUID, forged approval and wrong context fail closed
+ok 7 - expiry, changed preimage/UUID, forged approval and wrong context fail closed
+  ---
+  duration_ms: 1198.1193
+  type: 'test'
+  ...
+# Subtest: late original result closes child admission and preserves the historical unknown
+ok 8 - late original result closes child admission and preserves the historical unknown
+  ---
+  duration_ms: 1151.827
+  type: 'test'
+  ...
+# Subtest: current preimage or UUID drift after preparation cannot execute the child
+ok 9 - current preimage or UUID drift after preparation cannot execute the child
+  ---
+  duration_ms: 1228.1249
+  type: 'test'
+  ...
+# Subtest: lost continuation reply recovers only its durable child; expired approval cannot create one
+ok 10 - lost continuation reply recovers only its durable child; expired approval cannot create one
+  ---
+  duration_ms: 3583.4385
+  type: 'test'
+  ...
+# (node:29452) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: container assignment narrows to original changed leaves and preserves unrelated current fields
+ok 11 - container assignment narrows to original changed leaves and preserves unrelated current fields
+  ---
+  duration_ms: 1208.4459
+  type: 'test'
+  ...
+# Subtest: changed business guards and removed targets are refused
+ok 12 - changed business guards and removed targets are refused
+  ---
+  duration_ms: 2428.8998
+  type: 'test'
+  ...
+# Subtest: late original commit closes child; unknown child cannot replace again
+ok 13 - late original commit closes child; unknown child cannot replace again
+  ---
+  duration_ms: 1146.2806
+  type: 'test'
+  ...
+# Subtest: real drift: independent retirement, exact original effects, durable readback, commit and rollback
+ok 14 - real drift: independent retirement, exact original effects, durable readback, commit and rollback
+  ---
+  duration_ms: 2432.9037
+  type: 'test'
+  ...
+# Subtest: replacement rejects caller proposals, new targets, changed guards and stale current values
+ok 15 - replacement rejects caller proposals, new targets, changed guards and stale current values
+  ---
+  duration_ms: 1309.0959
+  type: 'test'
+  ...
+# Subtest: replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+ok 16 - replacement lost reply recovers one retirement; expiry cannot reserve a fresh child
+  ---
+  duration_ms: 3507.5545
+  type: 'test'
+  ...
+# (node:21512) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: remote SIGKILL after durable closure recovers only the same child without clearing dead locks
+ok 17 - remote SIGKILL after durable closure recovers only the same child without clearing dead locks
+  ---
+  duration_ms: 2644.3444
+  type: 'test'
+  ...
+# Subtest: remote SIGKILL after durable child recovers only the same child without clearing dead locks
+ok 18 - remote SIGKILL after durable child recovers only the same child without clearing dead locks
+  ---
+  duration_ms: 2745.9635
+  type: 'test'
+  ...
+# Subtest: SIGKILL beforeCommit of human_execution_risk_approve recovers its exact durable authorization
+ok 19 - SIGKILL beforeCommit of human_execution_risk_approve recovers its exact durable authorization
+  ---
+  duration_ms: 3660.3292
+  type: 'test'
+  ...
+# Subtest: SIGKILL afterCommit of human_execution_risk_approve recovers its exact durable authorization
+ok 20 - SIGKILL afterCommit of human_execution_risk_approve recovers its exact durable authorization
+  ---
+  duration_ms: 3666.7979
+  type: 'test'
+  ...
+# Subtest: SIGKILL beforeCommit of execution_risk_reserve recovers its exact durable authorization
+ok 21 - SIGKILL beforeCommit of execution_risk_reserve recovers its exact durable authorization
+  ---
+  duration_ms: 3746.7788
+  type: 'test'
+  ...
+# Subtest: SIGKILL afterCommit of execution_risk_reserve recovers its exact durable authorization
+ok 22 - SIGKILL afterCommit of execution_risk_reserve recovers its exact durable authorization
+  ---
+  duration_ms: 3671.6002
+  type: 'test'
+  ...
+# Subtest: historical plan without collection UUID is retained; only explicitly reviewed child binds the current UUID
+ok 23 - historical plan without collection UUID is retained; only explicitly reviewed child binds the current UUID
+  ---
+  duration_ms: 1211.6205
+  type: 'test'
+  ...
+# Subtest: legacy .2 execution gets independent human review and one same-import immutable child
+ok 24 - legacy .2 execution gets independent human review and one same-import immutable child
+  ---
+  duration_ms: 2498.4566
+  type: 'test'
+  ...
+# Subtest: v2 unknown execution gets independent human review and one same-import immutable child
+ok 25 - v2 unknown execution gets independent human review and one same-import immutable child
+  ---
+  duration_ms: 2562.2629
+  type: 'test'
+  ...
+# Subtest: old prepare approval, caller proof and cross-context requests cannot authorize execution risk
+ok 26 - old prepare approval, caller proof and cross-context requests cannot authorize execution risk
+  ---
+  duration_ms: 1277.1787
+  type: 'test'
+  ...
+# Subtest: UUID change, duplicates and expiry never silently change approved plan; expired drafts retain revisions
+ok 27 - UUID change, duplicates and expiry never silently change approved plan; expired drafts retain revisions
+  ---
+  duration_ms: 2546.6974
+  type: 'test'
+  ...
+# Subtest: lost remote reply and concurrent consumption recover the one durable reservation after restart
+ok 28 - lost remote reply and concurrent consumption recover the one durable reservation after restart
+  ---
+  duration_ms: 2545.8496
+  type: 'test'
+  ...
+# Subtest: late machine evidence stays separate and closes child admission; unknown child cannot get another review
+ok 29 - late machine evidence stays separate and closes child admission; unknown child cannot get another review
+  ---
+  duration_ms: 1280.8138
+  type: 'test'
+  ...
+# Subtest: execution workbench uses separate review session, rejects Manager/context tokens, and verifies native identity freshly
+ok 30 - execution workbench uses separate review session, rejects Manager/context tokens, and verifies native identity freshly
+  ---
+  duration_ms: 4356.9351
+  type: 'test'
+  ...
+# Subtest: remote original closure survives child manifest I/O failure and recovers only the identical reserved child
+ok 31 - remote original closure survives child manifest I/O failure and recovers only the identical reserved child
+  ---
+  duration_ms: 2723.2471
+  type: 'test'
+  ...
+# Subtest: remote old-journal lock rejection releases the separate global lock without clearing the old lock
+ok 32 - remote old-journal lock rejection releases the separate global lock without clearing the old lock
+  ---
+  duration_ms: 1316.3835
+  type: 'test'
+  ...
+# Subtest: duplicate prerequisites, wrong execution operation and changed UUID cannot enter human approval
+ok 33 - duplicate prerequisites, wrong execution operation and changed UUID cannot enter human approval
+  ---
+  duration_ms: 1298.636
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 44117.2998

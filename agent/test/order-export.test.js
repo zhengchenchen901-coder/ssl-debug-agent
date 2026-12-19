@@ -1,0 +1,309 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { order, syntheticSource } from "./helpers/order-source.js";
+import { normalizeMongoQuery } from "../mongodb.js";
+
+const through = Date.UTC(2026, 0, 3);
+const request = { schema: 3, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
+
+test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边界", async t => {
+  const s = await syntheticSource(t);
+  const at = new Date(through);
+  s.current = Array.from({ length: 257 }, (_, i) => order(i, at));
+  s.current.push(order(310, new Date(request.after)), { ...order(311, at), status: "1" },
+    { ...order(312, at), payment_status: "3" }, order(313, new Date(through + 1)));
+  s.history = [{ ...order(320, at.toISOString()), type: "2" }, { ...order(321, at.toISOString()), channels: 2 },
+    { ...order(322, at.toISOString()), coupons: [{ discount_type: "0" }] },
+    { ...order(323, at.toISOString()), bags: [{ set_meals: [{}] }] }];
+  const response = await s.request(request);
+  assert.equal(response.ok, true, response.error?.code);
+  assert.equal(s.pages, 4);
+  assert.equal(s.snapshot, "snapshot");
+  const { rows, count } = response.result;
+  assert.equal(count, 261);
+  assert.equal(rows[0].input.guest, null);
+  assert.equal(rows[0].input.unitCents, 617);
+  assert.equal(rows[0].token, crypto.createHmac("sha256", Buffer.from(s.policy.key, "hex"))
+    .update("order:v2:yenneferbak:" + s.current[0]._id.toHexString()).digest("hex"));
+  assert.deepEqual(rows.slice(-4).map(r => r.unavailable), ["fulfillment", "payment", "adjustments", "items"]);
+  assert.equal(JSON.stringify(s.pipeline[1].$sort), '{"create_time":1,"_id":1}');
+  assert.doesNotMatch(JSON.stringify(s.pipeline), /address|belonged_customer|payment_details\.id/);
+  const audit = fs.readFileSync(s.config.audit.logPath, "utf8");
+  assert.doesNotMatch(audit, /token|rows|batch|scope|synthetic-private/);
+  for (const privateValue of [s.policy.key, "synthetic-private", s.current[0]._id.toHexString()]) {
+    assert.ok(!s.wire.includes(privateValue) && !audit.includes(privateValue));
+  }
+});
+
+test("请求不得指定目标、查询、脚本或私密字段，通用查询限制不变", async t => {
+  const s = await syntheticSource(t);
+  for (const extra of [{ instanceId: "default" }, { type: "raw" }, { schema: 1 }, { filter: {} }, { script: "x" },
+    { collection: "x" }, { database: "x" }, { key: "x" }, { after: 1 }, { through: request.after }]) {
+    assert.equal((await s.request({ ...request, ...extra })).error.code, "EXPORT_INVALID");
+  }
+  s.disabled = true;
+  assert.equal((await s.request(request)).error.code, "EXPORT_DENIED");
+  s.disabled = false;
+  s.config.mongodb.allowedDatabases = ["other"];
+  assert.equal((await s.request(request)).error.code, "EXPORT_DENIED");
+  assert.equal(s.executions, 0);
+  assert.throws(() => normalizeMongoQuery({ operation: request.type }, s.config.mongodb));
+});
+
+test("密钥、范围、异常分页、超时、超限或受污染输出一律失败", async t => {
+  const s = await syntheticSource(t);
+  s.current = [order(1, new Date(through))];
+  for (const [object, field, value, code] of [
+    [s.policy, "key", undefined, "EXPORT_KEY"], [s.policy, "clock", "local", "EXPORT_CLOCK"],
+    [s, "invalidTime", true, "EXPORT_CLOCK"],
+    [s, "limit", true, "EXPORT_LIMIT"], [s, "cut", true], [s, "error", true], [s, "truncated", true], [s, "timedOut", true, "EXPORT_BUDGET"],
+    [s, "tamper", text => text.replace('"success":true', '"success":true,"phone":"synthetic-private"'), "EXPORT_INVALID"],
+    [s, "tamper", text => text.slice(0, -1)],
+  ]) {
+    const old = object[field];
+    object[field] = value;
+    assert.deepEqual(await s.request(request), { ok: false, error: { code: code || "EXPORT_INCOMPLETE" } }, field);
+    object[field] = old;
+  }
+  s.names.push("Res_EXAMPLE2_Order");
+  assert.equal((await s.request(request)).result.stores.orphan, 1);
+  s.stores.push({ string_id: "EXAMPLE2" });
+  s.names.push("Res_EXAMPLE2_History_Order");
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  s.names.splice(1);
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+});
+
+test("仅对在册成对门店读取，跳过项分组，新增匹配必须单独批准", async t => {
+  const s = await syntheticSource(t);
+  const ids = Array.from({ length: 438 }, (_, i) => String(i).padStart(5, "0"));
+  s.policy.restaurants = ids.slice(0, 238);
+  s.policy.historicalZones = Object.fromEntries(s.policy.restaurants.map(id => [id, "Asia/Shanghai"]));
+  s.stores = ids.map(string_id => ({ string_id, time_zone: "Asia/Shanghai" }));
+  const pairs = s.policy.restaurants.flatMap(id => ["Res_" + id + "_Order", "Res_" + id + "_History_Order"]);
+  s.names.splice(0, 2, ...pairs, ...ids.slice(238, 371).map(id => "Res_" + id + "_History_Order"),
+    ...ids.slice(371, 376).map(id => "Res_" + id + "_Order"),
+    "Res_AAAAA_Order", "Res_AAAAA_History_Order", "Customer_Order", "Restaurant_Coupon_Order",
+    "ResServiceOrder", "ResServiceOrderLog");
+  s.byName[pairs.at(-1)] = [order(9, "2026-01-03T08:00:00.000Z")];
+  const reply = await s.request(request);
+  assert.equal(reply.ok, true, reply.error?.code);
+  assert.deepEqual(reply.result.stores, { registered: 438, paired: 238, historyOnly: 133,
+    currentOnly: 5, missing: 62, orphan: 1, fallback: 0 });
+  assert.equal(reply.result.count, 1);
+  assert.equal(reply.result.rows[0].created, through);
+  assert.deepEqual(s.indexReads, pairs);
+  assert.equal(s.audits, 476);
+  assert.ok(s.boundaries > 10);
+  s.stores.push({ string_id: "AAAAA" });
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  s.stores.pop();
+  s.stores.push(s.stores[0]);
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  assert.equal(s.audits, 476);
+});
+
+test("时间前缀、已有四列前缀和有界主键回退使用不同排序，范围一致", async t => {
+  const s = await syntheticSource(t);
+  s.current = [order(1, new Date(through))];
+  const first = (await s.request(request)).result;
+  for (const key of [{ create_time: 1, _id: 1, extra: 1 }, { status: 1, payment_status: 1, create_time: 1, _id: 1 }]) {
+    s.index = { key };
+    assert.deepEqual((await s.request(request)).result, first);
+  }
+  s.indexes = [{ name: "_id_", key: { _id: 1 } }, { name: "hidden", hidden: true, key: { create_time: 1, _id: 1 } }];
+  const fallback = (await s.request(request)).result;
+  assert.equal(fallback.stores.fallback, 2);
+  assert.equal(fallback.scope, first.scope);
+  assert.deepEqual(fallback.rows, first.rows);
+  assert.equal(s.pipeline[0].$sort._id, 1);
+  assert.equal(s.pipeline[1].$limit, 200001);
+  assert.ok(s.pipeline[2].$match);
+  s.scanned = 200001;
+  assert.equal((await s.request(request)).error.code, "EXPORT_LIMIT");
+});
+
+test("资源压力在批次边界暂停，恢复后同事务继续，超内存则拒收", async t => {
+  const s = await syntheticSource(t);
+  s.current = Array.from({ length: 1024 }, (_, i) => order(i, new Date(through)));
+  let paused, resumed;
+  s.onBoundary = () => {
+    if (s.boundaries !== 2) return;
+    paused = s.pages;
+    s.sample(0);
+    setTimeout(() => {
+      resumed = s.pages;
+      s.sample(4 * 1024 ** 3);
+    }, 140);
+  };
+  const result = await s.request(request);
+  assert.equal(result.result?.count, 1024, result.error?.code);
+  assert.ok(paused > 0 && paused < s.pages);
+  assert.equal(paused, resumed);
+  assert.equal(s.aborts, 1);
+  assert.equal(s.resourceClient.entries.size, 0);
+  s.rss = 300 * 1024 ** 2;
+  assert.equal((await s.request(request)).error.code, "EXPORT_BUDGET");
+});
+
+test("固定读策略不依赖写开关及集合写白名单，已有权限不扩大目标", async t => {
+  const s = await syntheticSource(t);
+  Object.assign(s.config.mongodb, { writeEnabled: true, mutationsEnabled: true, bulkEnabled: true });
+  const original = structuredClone(s.config.mongodb);
+  s.privileges = [{ resource: { db: "yenneferbak", collection: "" },
+    actions: ["find", "listIndexes", "listCollections", "insert"] }];
+  assert.ok((await s.request(request)).ok);
+  assert.deepEqual(s.config.mongodb, original);
+  assert.deepEqual(s.indexReads, s.names);
+  for (const action of ["find", "listIndexes", "listCollections"]) {
+    s.privileges[0].actions = ["find", "listIndexes", "listCollections", "insert"].filter(a => a !== action);
+    assert.equal((await s.request(request)).error.code, "EXPORT_PRIVILEGES");
+  }
+});
+
+test("非标准命名、重复令牌和集合重建均拒收", async t => {
+  const s = await syntheticSource(t);
+  s.names.push("Res_EXAMPLE1_Order_Log");
+  assert.ok((await s.request(request)).ok);
+  for (const name of ["Res_A123_History_Order", "res_abcde_order", "Res_ABCDE_Order_copy"]) {
+    s.names.push(name);
+    assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+    s.names.pop();
+  }
+  s.change = true;
+  assert.equal((await s.request(request)).error.code, "EXPORT_SCOPE");
+  s.change = false;
+  s.history = s.current = [order(1, new Date(through))];
+  assert.equal((await s.request(request)).error.code, "EXPORT_INCOMPLETE");
+  s.current = [];
+  s.history = [order(2, new Date(through)), order(1, new Date(through))];
+  assert.equal((await s.request(request)).error.code, "EXPORT_INCOMPLETE");
+});
+
+test("罗马冬夏、春季跳时和秋季重叠按真实瞬时归窗，不依赖标识生成日期", async t => {
+  const s = await syntheticSource(t);
+  s.stores[0].time_zone = s.policy.historicalZones.EXAMPLE1 = "Europe/Rome";
+  for (const [at, text] of [
+    ["2026-01-03T00:00:00.000Z", "2026-01-03T01:00:00.000Z"],
+    ["2026-07-02T22:00:00.045Z", "2026-07-03T00:00:00.045Z"],
+    ["2026-03-29T00:59:59.999Z", "2026-03-29T01:59:59.999Z"],
+    ["2026-03-29T01:00:00.000Z", "2026-03-29T03:00:00.000Z"],
+    ["2026-10-25T02:00:00.000Z", "2026-10-25T03:00:00.000Z"],
+  ]) {
+    const end = Date.parse(at);
+    s.current = [order(1, text), order(2, new Date(end))];
+    const reply = await s.request({ ...request, after: end - 1, through: end });
+    assert.deepEqual(reply.result?.rows.map(r => r.created), [end, end], reply.error?.code);
+  }
+  for (const day of ["2026-03-29", "2026-10-25"]) {
+    s.current = [order(3, day + "T02:30:00.000Z")];
+    const after = Date.parse(day);
+    assert.equal((await s.request({ ...request, after, through: after + 3600000 })).error.code, "EXPORT_CLOCK");
+  }
+  for (const zone of ["Invalid/Zone", undefined, "UTC"]) {
+    s.policy.historicalZones.EXAMPLE1 = zone;
+    assert.equal((await s.request(request)).error.code, "EXPORT_CLOCK");
+  }
+});
+
+test("default 只接受生产库 yenneferbak，配置、策略、连接和授权均不得回退到本地库名", async t => {
+  const s = await syntheticSource(t);
+  for (const [obj, field, value, code] of [
+    [s.config.mongodb, "database", "yennefer", "EXPORT_DATABASE"],
+    [s.config.mongodb, "allowedDatabases", ["yennefer"], "EXPORT_DENIED"],
+    [s.policy, "database", "yennefer", "EXPORT_DATABASE"],
+    [s, "profile", { database: "yennefer" }, "EXPORT_DATABASE"],
+    [s, "profile", { databaseName: "yennefer" }, "EXPORT_DATABASE"],
+    [s, "database", "yennefer", "EXPORT_DATABASE"],
+    [s, "grantDatabase", "yennefer", "EXPORT_PRIVILEGES"],
+  ]) {
+    const previous = obj[field];
+    obj[field] = value;
+    assert.equal((await s.request(request)).error.code, code, field);
+    obj[field] = previous;
+  }
+  assert.equal(s.inventories, 0);
+  s.profile = { database: "yenneferbak", databaseName: "yenneferbak" };
+  assert.equal((await s.request(request)).ok, true);
+});
+
+test("实际库、账号有效权限、索引、会话和事务单独阻断", async t => {
+  const s = await syntheticSource(t);
+  for (const [obj, field, value, code] of [
+    [s.config.mongodb, "database", "other", "DATABASE"],
+    [s, "database", "other", "DATABASE"],
+    [s, "privileges", [], "PRIVILEGES"],
+    [s, "hello", { setName: null }, "SNAPSHOT"],
+    [s, "hello", { maxWireVersion: 7 }, "SNAPSHOT"],
+    [s, "hello", { logicalSessionTimeoutMinutes: null }, "SNAPSHOT"],
+    [s, "index", { partialFilterExpression: {} }, "INDEX"],
+    [s, "index", { key: { create_time: 1 } }, "INDEX"],
+    [s, "delay", 23000, "BUDGET"],
+    [s, "noSnapshot", true, "SNAPSHOT"],
+    [s, "noStats", true, "INCOMPLETE"],
+    [s, "abortError", true, "SNAPSHOT"],
+  ]) {
+    const old = obj[field];
+    obj[field] = value;
+    assert.equal((await s.request(request)).error.code, "EXPORT_" + code, field);
+    obj[field] = old;
+  }
+  assert.equal(s.aborts, 6);
+});
+
+test("仓库运行包清单、两端路由和序列化执行器可用", async t => {
+  const root = new URL("../../plugins/remote-debug-agent/runtime/agent/", import.meta.url);
+  const manifest = JSON.parse(fs.readFileSync(new URL("runtime-manifest.json", root)));
+  for (const file of [manifest.server, manifest.worker]) {
+    const data = fs.readFileSync(new URL(file, root));
+    assert.equal(crypto.createHash("sha256").update(data).digest("hex"), manifest.hashes[file]);
+    assert.ok(data.includes("/mongodb/source-export") && data.includes("mongo_export"));
+  }
+  const apps = (await import(new URL(manifest.server, root))).default;
+  const s = await syntheticSource(t, apps);
+  s.history = [order(11, new Date(through))];
+  const reply = await s.request(request);
+  assert.equal(reply.result?.count, 1, reply.error?.code);
+  assert.equal(s.aborts, 1);
+});
+
+test("等待批次预算时断开请求，快照中止并释放资源", async t => {
+  const s = await syntheticSource(t);
+  const controller = new AbortController();
+  s.current = Array.from({ length: 1024 }, (_, i) => order(i, new Date(through)));
+  s.onBoundary = () => {
+    if (!s.pages) return;
+    s.sample(0);
+    controller.abort();
+  };
+  await assert.rejects(s.request(request, controller.signal), { name: "AbortError" });
+  for (let i = 0; i < 100 && s.resourceClient.entries.size; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(s.aborts, 1);
+  assert.equal(s.resourceClient.entries.size, 0);
+  assert.equal([...s.resourceClient.registry.tasks.values()][0].status, "cancelled");
+  assert.ok(s.pages < 8);
+});
+
+test("独立预检不读订单内容，缺策略、权限或快照时关闭", async t => {
+  const s = await syntheticSource(t);
+  const probe = { ...request, type: "order-scenarios-preflight" };
+  s.current = [order(18, new Date(through))];
+  s.missingPolicy = true;
+  assert.equal((await s.request(probe)).error.code, "EXPORT_POLICY_MISSING");
+  s.missingPolicy = false;
+  s.privileges = [];
+  assert.equal((await s.request(probe)).error.code, "EXPORT_PRIVILEGES");
+  delete s.privileges;
+  s.noSnapshot = true;
+  assert.equal((await s.request(probe)).error.code, "EXPORT_SNAPSHOT");
+  s.noSnapshot = false;
+  const reply = await s.request(probe);
+  assert.deepEqual(reply.result.rows, []);
+  assert.equal(reply.result.stores.paired, 1);
+  assert.equal(s.indexReads.length, 2);
+  assert.equal(s.aborts, 2);
+  assert.equal(s.audits, 0);
+  assert.equal(s.pages, 0);
+});

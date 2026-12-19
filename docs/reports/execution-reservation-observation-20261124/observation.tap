@@ -1,0 +1,42 @@
+TAP version 13
+# (node:2968) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: observe is read only before and after retirement; snapshot order drift keeps exact approved child
+ok 1 - observe is read only before and after retirement; snapshot order drift keeps exact approved child
+  ---
+  duration_ms: 1341.0276
+  type: 'test'
+  ...
+# Subtest: true current values and UUID changes refuse publication and retain approval/reservation
+ok 2 - true current values and UUID changes refuse publication and retain approval/reservation
+  ---
+  duration_ms: 2490.7129
+  type: 'test'
+  ...
+# Subtest: expired local reservation can be observed but cannot publish a new remote child
+ok 3 - expired local reservation can be observed but cannot publish a new remote child
+  ---
+  duration_ms: 1205.3234
+  type: 'test'
+  ...
+# Subtest: public observe cannot accept invented snapshots, confirmations or a different context
+ok 4 - public observe cannot accept invented snapshots, confirmations or a different context
+  ---
+  duration_ms: 1235.536
+  type: 'test'
+  ...
+# Subtest: expired durable remote reservation is observed without publishing its missing child
+ok 5 - expired durable remote reservation is observed without publishing its missing child
+  ---
+  duration_ms: 1279.7624
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7711.4847

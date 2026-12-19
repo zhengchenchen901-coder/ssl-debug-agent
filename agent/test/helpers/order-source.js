@@ -1,0 +1,229 @@
+import vm from "node:vm";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import readline from "node:readline";
+import { PassThrough } from "node:stream";
+import { RemoteResourceManager } from "../../remote-resource-manager.js";
+import { WorkerResourceClient } from "../../worker-resource-client.js";
+import { once, EventEmitter } from "node:events";
+import { createApp, createManagerApp } from "../../server.js";
+import { loadConfig } from "../../config.js";
+
+export function order(n, time) {
+  return {
+    _id: { toHexString: () => n.toString(16).padStart(24, "0") }, create_time: time,
+    status: "4", payment_status: "0", payment_type: "1", channels: 1, channel: "COD", type: "1",
+    order_creation_origin: "OD_WEB", order_origin_program: "Ordelivery", total_price_with_tax: 12.34,
+    bags: [{ dishs: [{ dish_type: "0", num: 2, origin_price: 6.17 }] }],
+    address: "synthetic-private", payment_details: [{ id: "synthetic-private" }],
+  };
+}
+
+export async function syntheticSource(t, apps = { createApp, createManagerApp }) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "rda-order-"));
+  const dir = path.join(base, "RemoteDebugAgent");
+  fs.mkdirSync(dir);
+  const statePath = path.join(dir, ".runtime", "agent-state.json");
+  const config = loadConfig({ REMOTE_DEBUG_RUNTIME_STATE_PATH: statePath, REMOTE_DEBUG_INSTANCE_ID: "default" }, dir);
+  config.mongodb = { enabled: true, configPath: "/home/app/synthetic.json", driverPath: "/home/app/synthetic",
+    configProfile: "example", database: "yenneferbak", uriKey: "url" };
+  const names = ["Res_EXAMPLE1_Order", "Res_EXAMPLE1_History_Order"];
+  config.mongodb.allowedDatabases = ["yenneferbak"];
+  config.mongodb.allowedCollections = ["Restaurant"];
+  const data = {
+    stores: [{ string_id: "EXAMPLE1", time_zone: "UTC" }], byName: {}, inventories: 0, audits: 0, aborts: 0,
+    base, config, names, current: [], history: [], pages: 0, executions: 0,
+    policy: { database: "yenneferbak", profile: "example", restaurants: ["EXAMPLE1"], absent: [], retired: [], historicalZones: { EXAMPLE1: "UTC" }, clock: "wall-iso/date-utc", currency: "EUR",
+      key: crypto.randomBytes(32).toString("hex") },
+  };
+  const files = {
+    constants: {}, openSync: () => {
+      if (data.missingPolicy) throw Object.assign(Error(), { code: "ENOENT" });
+      return 1;
+    }, closeSync() {},
+    fstatSync: () => ({ isFile: () => true, nlink: 1, mode: 0o600, uid: 123, size: 400 }),
+    readFileSync: file => JSON.stringify(file === 1 ? data.policy : { example: { url: "synthetic-private", ...data.profile } }),
+  };
+  function cursor(values, pageSize) {
+    let i = 0;
+    return {
+      hasNext: () => i < values.length,
+      next() {
+        if (pageSize && data.error) throw Error("synthetic-private");
+        if (pageSize && i % pageSize === 0) data.pages++;
+        return values[i++];
+      },
+      close() {},
+    };
+  }
+  class MongoClient {
+    events = {};
+    on(name, fn) { this.events[name] = fn; }
+    async connect() {}
+    async close() {}
+    startSession() {
+      const events = this.events;
+      return {
+        startTransaction(opts) { data.snapshot = opts.readConcern.level; this.active = this.first = true; },
+        inTransaction() { return this.active; },
+        abortTransaction() {
+          this.active = false;
+          data.aborts++;
+          if (!data.abortError) events.commandSucceeded({ commandName: "abortTransaction", reply: { ok: 1 } });
+        },
+        endSession() {},
+      };
+    }
+    db() {
+      const events = this.events;
+      return {
+        databaseName: data.database ?? "yenneferbak",
+        command(cmd) {
+          if (cmd.connectionStatus && cmd.showPrivileges) {
+            const grant = (collection, ...actions) => ({ resource: { db: data.grantDatabase ?? "yenneferbak", collection }, actions });
+            return { authInfo: { authenticatedUsers: [{ user: "synthetic" }], authenticatedUserPrivileges: data.privileges ||
+              [grant("", "listCollections"), grant("Restaurant", "find"),
+                ...data.policy.restaurants.flatMap(id => ["_Order", "_History_Order"].map(suffix => grant("Res_" + id + suffix, "find", "listIndexes"))),
+                ...(data.extra || [])] } };
+          }
+          if (cmd.isMaster) return { setName: "synthetic", ismaster: true, logicalSessionTimeoutMinutes: 30,
+            maxWireVersion: 8, ...data.hello };
+          throw Error();
+        },
+        listCollections({ name: pattern }) {
+          data.inventories++;
+          return cursor(["Restaurant", ...names].filter(n => pattern.test(n)).map(name =>
+            ({ name, type: "collection", info: { uuid: name + (data.change && data.inventories) } })));
+        },
+        collection(name) {
+          const docs = data.byName[name] ?? (name === names[0] ? data.current : name === names[1] ? data.history : []);
+          return {
+            listIndexes() {
+              if (data.delay) data.elapsed = data.delay;
+              (data.indexReads ||= []).push(name);
+              return cursor(data.indexes || [{ name: "order_range", key: { create_time: 1, _id: 1 },
+                ...data.index }]);
+            },
+            aggregate(pipeline, options) {
+              const session = options.session;
+              if (options.allowDiskUse !== false || !options.maxTimeMS || !session.active) throw Error();
+              events.commandStarted({ commandName: "aggregate", command: { aggregate: name, lsid: {}, txnNumber: 1,
+                autocommit: false, startTransaction: session.first, readConcern: { level: data.noSnapshot ? "local" : data.snapshot } } });
+              session.first = false;
+              if (name === "Restaurant") return cursor(data.stores.slice(0, pipeline[0].$limit));
+              if (!["order_range", "_id_"].includes(options.hint)) throw Error();
+              const success = docs.filter(d => d.status === "4" && ["0", "1"].includes(d.payment_status));
+              const match = (o, range) => typeof o.create_time === typeof range.$gt &&
+                o.create_time > range.$gt && o.create_time <= range.$lte;
+              if (pipeline.at(-1).$facet) {
+                data.audits++;
+                data.auditPipeline = pipeline;
+                const ranges = pipeline.at(-1).$facet.stats[1].$group.count.$sum.$cond[0].$or.map(expr =>
+                  ({ $gt: expr.$and[0].$gt[1], $lte: expr.$and[1].$lte[1] }));
+                const total = data.limit ? 50001 : success.length;
+                const count = data.limit ? total : success.filter(o => ranges.some(range => match(o, range))).length;
+                return cursor(data.noStats ? [] : [{ scanned: [{ n: data.scanned ?? Math.max(docs.length, total) }], stats: total || data.invalidTime ?
+                  [{ total, count, invalid: data.invalidTime ? 1 : 0 }] : [] }]);
+              }
+              data.pipeline = pipeline;
+              const selected = success.filter(o => pipeline.find(stage => stage.$match?.$or).$match.$or.some(f => match(o, f.create_time)));
+              if (data.cut) selected.pop();
+              return cursor(selected, options.batchSize);
+            },
+          };
+        },
+      };
+    }
+  }
+  class SourceDate extends Date {
+    static now() { return Date.now() + (data.elapsed || 0); }
+  }
+  const proc = new EventEmitter();
+  const resources = new RemoteResourceManager();
+  const resourceClient = new WorkerResourceClient({ instanceId: "default", processObject: proc, send(frame) {
+    const reply = f => setImmediate(() => proc.emit("message", f));
+    if (frame.type === "resource_hello") resources.attach("default", frame.epoch, reply);
+    if (frame.type === "resource_task") resources.report("default", frame.epoch, frame.task);
+    if (frame.type === "resource_sync") {
+      resources.rebalance();
+      reply({ ...frame, type: "resource_sync_ack" });
+    }
+  } });
+  data.resourceClient = resourceClient;
+  data.sample = memoryAvailableBytes => resources.sample("default", resourceClient.epoch, {
+    cpuCores: 4, cpuBusyRatio: 0.1, memoryAvailableBytes, totalMemoryBytes: 8 * 1024 ** 3, load1: 0.1, ioWaitRatio: 0 });
+  data.sample(4 * 1024 ** 3);
+  const sampling = setInterval(() => data.sample(4 * 1024 ** 3), 5000);
+  t.after(() => clearInterval(sampling));
+  t.after(() => { resourceClient.close(); resources.close(); });
+  async function runSSH(command, opts) {
+    if (!command.startsWith("node --max-old-space-size=160 -e '") || opts.taskType !== "mongo_export" ||
+        !opts.resourceTaskId || !opts.keepStdinOpen) throw Error();
+    data.executions++;
+    const stdin = new PassThrough();
+    stdin.write(opts.stdin);
+    opts.onChannel(stdin);
+    opts.operation.signal.addEventListener("abort", () => stdin.end(), { once: true });
+    const output = [];
+    const source = command.slice(command.indexOf("'") + 1, -1).replaceAll("'\"'\"'", "'");
+    await vm.runInNewContext(source, {
+      setTimeout, clearTimeout, setImmediate, Date: data.delay ? SourceDate : Date, Buffer,
+      require: name => {
+        if (name === "fs") return files;
+        if (name === "crypto") return crypto;
+        if (name === "readline") return readline;
+        if (name === config.mongodb.driverPath) return { MongoClient };
+        throw Error();
+      },
+      process: { stdin, cpuUsage: () => ({ user: 0, system: 0 }), memoryUsage: () => ({ rss: data.rss || 1000 }),
+        getuid: () => 123, stdout: { write(v) {
+          if (v !== "?") return output.push(v);
+          data.boundaries = (data.boundaries || 0) + 1;
+          data.onBoundary?.();
+          opts.onStdoutChunk(Buffer.from(v));
+        } }, stderr: {} },
+    });
+    data.wire = output.join("");
+    opts.onStdoutChunk(Buffer.from(data.tamper ? data.tamper(data.wire) : data.wire));
+    return { exitCode: 0, stdoutTruncated: data.truncated, timedOut: data.timedOut };
+  }
+
+  const servers = [];
+  t.after(() => {
+    for (const server of servers) { server.closeAllConnections(); server.close(); }
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+  async function listen(app) {
+    const server = app.listen(0, "127.0.0.1");
+    servers.push(server);
+    await once(server, "listening");
+    return server.address().port;
+  }
+  const authToken = crypto.randomBytes(32).toString("hex");
+  const worker = await listen(apps.createApp({ config, runSSH, resourceClient, authToken }));
+  const registry = { getInternal: id => ({ id, enabled: !data.disabled, mongodb: config.mongodb }) };
+  const workerManager = {
+    async callInstance(id, route, body, _headers, { signal }) {
+      const response = await fetch("http://127.0.0.1:" + worker + route, {
+        method: "POST", signal, headers: { Authorization: "Bearer " + authToken, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const value = await response.json();
+      if (!response.ok) throw value.error;
+      return { ...value, instanceId: id };
+    },
+  };
+  const app = apps.createManagerApp({ config, cwd: dir, registry, workerManager, privacyService: {}, resourceManager: {} });
+  const port = await listen(app);
+  fs.writeFileSync(statePath, JSON.stringify({ host: "127.0.0.1", port }));
+  data.request = async (body, signal) => {
+    const response = await fetch("http://127.0.0.1:" + port + "/mongodb/source-export", {
+      method: "POST", signal, headers: { Authorization: "Bearer " + app.locals.authToken, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.json();
+  };
+  return data;
+}

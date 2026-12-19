@@ -1,0 +1,19 @@
+{
+  "version": "2.4.0+codex.20261124.6",
+  "runtimeId": "2.4.0:84f62ef757f0cffa0fc6df5aa99501f8bea9aa75d2fc6b6d966489f59ca0453a",
+  "installed": true,
+  "enabled": true,
+  "reloadedByThisTask": false,
+  "productionActions": 0,
+  "filesMatched": 104,
+  "runtimeArtifactsVerified": 26,
+  "environmentChecksPassed": 7,
+  "sourceTests": 133,
+  "publicMcpTests": 7,
+  "runtimeTests": 4,
+  "realMongoTests": 1,
+  "installedTests": 1,
+  "browserTests": 1,
+  "unresolvedFailures": 0,
+  "zipSHA256": "c4daefd36a9ef9b81c8c643333e3a5b1f504c33bbb051cf66fa8ac1f1d74aa13"
+}

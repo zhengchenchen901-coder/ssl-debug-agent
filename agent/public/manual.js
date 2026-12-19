@@ -207,11 +207,13 @@ function renderRiskReview(plan) {
     }
     if (["import_execution", "document_execution"].includes(plan.kind)) {
       element("riskDetails").textContent = JSON.stringify({
-        审核阶段: "执行结果未知：独立人工风险接受", 绑定身份: plan.binding, 原执行已知事实: plan.knownExecution,
+        审核阶段: plan.strategy === "field_replace" ? "字段级终止并替代：新独立审核，旧审批不沿用" : ["retire_replace", "field_replace"].includes(plan.strategy) ? "终止并替代：真实当前差异独立人工审核" : "执行结果未知：独立人工风险接受",
+        终止边界: plan.strategy === "retire_replace" ? "永久结束旧任务后续受管理调度；历史仍未知，不证明旧在途进程全局终止；批准不执行业务" : undefined,
+        忽略的无关差异_不覆盖: plan.strategy === "field_replace" ? plan.fieldDifferences : undefined, 字段级历史与当前差异: plan.fieldDifferences, 字段保护范围: plan.fieldProtection, 旧候选观察: plan.previousObservations, 旧审核谱系: plan.lineage, 原不可变业务请求: plan.originalRequest, 绑定身份: plan.binding, 原执行已知事实: plan.knownExecution,
         原状态: plan.originalStatus, 历史结果: plan.historicalOutcome, 缺失证据: plan.missingEvidence, 唯一替代谱系: plan.lineage,
         原集合UUID: plan.originalCollectionIdentity, 当前集合UUID: plan.collectionIdentity, 前置条件读取来源: plan.prerequisiteSource,
         新批次: plan.mutationId, 新不可变计划: plan.planHash, 文档数: plan.documentCount,
-        精确文档含类型及顺序: plan.orderedDocuments, 精确批次请求: plan.orderedRequest, 精确前置条件: plan.exactPreconditions,
+        精确文档含类型及顺序: plan.orderedDocuments, 精确关联新计划请求: plan.orderedRequest, 精确前置条件: plan.exactPreconditions,
         剩余风险: plan.warning, 审核哈希: plan.reviewHash, 批准审计: plan.approvalAuditId,
         迟到机器观测: plan.lateObservation, 已观察到原执行精确提交回执: plan.lateOriginalCommitObserved,
         状态: plan.state, 到期时间: new Date(plan.expiresAt).toLocaleString()
@@ -273,7 +275,7 @@ element("riskApprove").addEventListener("click", async () => {
       confirmation: element("riskConfirmation").value });
     currentRiskReview = approved;
     renderRiskReview(approved);
-    element("riskMessage").textContent = ["import_execution", "document_execution"].includes(plan.kind) ? "已独立接受本次执行未知风险。尚未执行业务写入；请通过结构化接续入口建立原业务效果的唯一关联计划，再单独确认新 mutationId/planHash。原执行仍未知。" : "此计划已获人工批准。原任务已关闭本机后续调度；下一步将记录远端终止并建立关联替代任务，尚未执行补分。";
+    element("riskMessage").textContent = plan.strategy === "retire_replace" ? "已独立批准终止并替代。旧任务后续本机调度已结束，历史仍未知；结构化接续将核实远端永久退休记录并建立唯一关联新计划，尚未执行业务写入。" : ["import_execution", "document_execution"].includes(plan.kind) ? "已独立接受本次执行未知风险。尚未执行业务写入；请通过结构化接续入口建立原业务效果的唯一关联计划，再单独确认新 mutationId/planHash。原执行仍未知。" : "此计划已获人工批准。原任务已关闭本机后续调度；下一步将记录远端终止并建立关联替代任务，尚未执行补分。";
     lastInputAt = Date.now();
   } catch (error) { currentRiskReview = null; element("riskMessage").textContent = error.message + " 请重新读取计划。"; }
   riskButtonState();

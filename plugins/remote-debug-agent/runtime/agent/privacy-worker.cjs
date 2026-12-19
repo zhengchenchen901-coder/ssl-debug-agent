@@ -124,6 +124,8 @@ instance.mongodb.hasSandboxManagementPassword = "boolean";
 var common = { ...fields("ok instanceId operationId durationMs"), timing, memory };
 var entry = fields("name path size modifyTime modified mtime permissions type isDirectory compression category source readable readReason linkName");
 var mutation = {
+  ...fields("protectionMode protectionHash"),
+  fieldProtection: json,
   ...fields("mutationId operationId kind operation database collection name status rollbackMode riskLevel requiresConfirmation purpose createdAt committedAt rolledBackAt rollbackExpiresAt planHash affectedCount storageRoot receiptsDatabase importId batchCount batchIndex retryable journalPath intentId intentState"),
   collections: [scalar],
   changedFields: [scalar],
@@ -262,7 +264,10 @@ var contracts = {
   remote_debug_mongodb_resolve_import: { ...fields("intentId state route attempt protectedState reason evidenceSource"), readOnly: "boolean", archived: "boolean", result: { ...common, ...mutation, ...bulk } },
   remote_debug_mongodb_recover_operation: { ...fields("intentId state route attempt mutationId legacy reason recoveryCode protectedState evidenceSource"), readOnly: "boolean", result: { ...common, ...mutation, ...bulk }, history: bulkHistory },
   remote_debug_mongodb_disposition: {
-    ...fields("intentId consumptionAuditId"),
+    ...fields("intentId consumptionAuditId strategy reviewId comparison localState retirement child childStatus remoteCode"),
+    readOnly: "boolean",
+    expired: "boolean",
+    absenceProvesNoDispatch: "boolean",
     provesNotDispatched: "boolean",
     followup: { ...fields("action importId requestDigest collection documentCount"), batches: [fields("mutationId batchIndex documentCount requestDigest")] },
     observation: { ...fields("source reason observedAt historicalReceipts historicalOutcome"), provesNotDispatched: "boolean" },
@@ -291,12 +296,12 @@ var contracts = {
     replacementBatches: [fields("mutationId batchIndex documentCount requestDigest")],
     batches: [fields("mutationId planHash batchIndex status")],
     observations: { ...fields("source observedAt status code historicalOutcome"), batches: [fields("mutationId batchIndex status code planHash rollbackExpiresAt historicalOutcome")] },
-    binding: { ...fields("kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash reviewId riskPlanId originalPrepareIntentId replacementPrepareIntentId attempt executionProtocol mutationId batchRequestDigest expiresAt"), execution: fields("intentId operationId version attempt mutationId planHash") },
+    binding: { previousReviewIds: [scalar], previousCandidates: [fields("mutationId planHash")], ...fields("strategy kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash reviewId riskPlanId originalPrepareIntentId replacementPrepareIntentId attempt executionProtocol mutationId batchRequestDigest expiresAt"), execution: fields("intentId operationId version attempt mutationId planHash") },
     fenceChallenge: {
       ...fields("version targetScopeDigest replacementJobId replacementRequestDigest sealRequestDigest effectDigest"),
       binding: fields("kind route importId collection contextId instanceId database intentId requestDigest originalOperationId jobId chunkIndex chunkHash planHash")
     },
-    result: { ...common, ...bulk, ...mutation, error, ...fields("intentId intentState state"), result: { ...common, ...bulk, ...mutation } }
+    result: { ...common, ...bulk, ...mutation, error, retirement: { ...fields("version reviewId originalMutationId originalPlanHash childMutationId childPlanHash approvalAuditId historicalOutcome scope proposalDigest"), closedTargets: [fields("mutationId receiptDigest")] }, ...fields("intentId intentState state"), result: { ...common, ...bulk, ...mutation } }
   },
   remote_debug_mongodb_prepare_write: mutation,
   remote_debug_mongodb_prepare_collection: mutation,
@@ -681,6 +686,8 @@ var import_node_crypto2 = require("node:crypto");
 var import_windows_privacy = __toESM(require_windows_privacy(), 1);
 function privacyError(code = "BUSINESS_STORAGE_UNAVAILABLE") {
   const messages = {
+    BUSINESS_FIELD_SCOPE_UNSUPPORTED: "Original predicates, effects or BSON identities cannot be safely field-scoped. Strict protection remains; no new plan was created.",
+    BUSINESS_EXECUTION_RISK_SNAPSHOT_CHANGED: "Current execution facts differ from the approved snapshot. Observe the same reservation; no identity or expiry was changed.",
     BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED: "Current documents differ from the original immutable preimages. No risk plan or business retry was authorized; original outcome remains unknown.",
     BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT: "Original remote execution facts or reviewed prerequisites changed. No business retry was authorized.",
     BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE: "The exact execution review exceeds the bounded review size. No business retry was authorized.",
@@ -974,7 +981,10 @@ var import_node_crypto3 = require("node:crypto");
 var digest = (value) => (0, import_node_crypto3.createHash)("sha256").update(JSON.stringify(value)).digest("hex");
 var EXECUTION_RISK_POLICY = "human-execution-risk-v1";
 var EXECUTION_RISK_CONFIRMATION = "我接受此执行结果未知及迟到提交、重复和部分成功风险，并批准唯一接续计划";
+var REPLACEMENT_CONFIRMATION = "我接受历史未知及当前字段差异、迟到与重复风险，永久结束旧任务受管理调度并批准唯一关联替代计划";
 var MAX2 = Number.MAX_SAFE_INTEGER;
+var FIELD_CONFIRMATION = "我接受旧原任务及旧候选历史未知和迟到风险，关闭其受管理调度，并独立批准本次字段级替代计划";
+var phrase = (p) => p.binding.strategy === "field_replace" ? FIELD_CONFIRMATION : p.binding.strategy === "retire_replace" ? REPLACEMENT_CONFIRMATION : EXECUTION_RISK_CONFIRMATION;
 var denied = (code = "BUSINESS_EXECUTION_RISK_DENIED") => {
   throw privacyError(code);
 };
@@ -997,7 +1007,9 @@ function audit2(s, type, p, ctx, scope, details = {}) {
   );
   return id;
 }
-function current2(s, p, ctx, scope) {
+function current2(s, p, ctx, scope, supersede = false) {
+  const gate = s.get("execution_risk_gate", gateId(s, p.binding.instanceId, p.binding.mutationId), "", "");
+  if (gate && gate.reviewId !== p.id && (!supersede || load2(s, gate.reviewId).p.approval && !(p.binding.previousReviewIds || []).includes(gate.reviewId))) denied("BUSINESS_EXECUTION_RISK_STALE");
   const old = s.get("operation", p.binding.intentId, ctx, scope);
   if (old?.state !== "uncertain" || s.hash("execution-risk-original", old) !== p.recordFingerprint) denied("BUSINESS_EXECUTION_RISK_STALE");
 }
@@ -1009,9 +1021,10 @@ function view2(s, p, human = false) {
     riskPlanId: p.id,
     reviewHash: p.reviewHash,
     state: p.state,
-    approvalPolicy: EXECUTION_RISK_POLICY,
+    approvalPolicy: p.binding.strategy === "field_replace" ? "human-field-revision-v1" : p.binding.strategy === "retire_replace" ? "human-ordinary-retire-replace-v1" : EXECUTION_RISK_POLICY,
     approvalAuthority: "independent-human-administrator",
     binding: p.binding,
+    strategy: p.binding.strategy || "strict_continuation",
     historicalOutcome: "unknown",
     legacyInFlightOutcome: "unknown",
     humanApproved: !!p.approval,
@@ -1019,7 +1032,7 @@ function view2(s, p, human = false) {
     lateOriginalCommitObserved: !!p.lateCommitted,
     lateObservation: p.latestMachineObservation,
     expiresAt: p.binding.expiresAt,
-    confirmation: EXECUTION_RISK_CONFIRMATION,
+    confirmation: phrase(p),
     proposalDigest: p.proposalDigest,
     originalStatus: p.proposal.originalStatus,
     originalCollectionIdentity: p.proposal.originalCollectionIdentity,
@@ -1035,6 +1048,10 @@ function view2(s, p, human = false) {
     ...human ? {
       orderedDocuments: JSON.stringify(c.request.documents || (c.kind === "transaction" ? c.beforeOperations : c.before)),
       exactPreconditions: p.proposal.exactPreconditions,
+      fieldDifferences: p.proposal.differences,
+      fieldProtection: (p.proposal.candidate.kind === "transaction" ? p.proposal.candidate.beforeOperations : [p.proposal.candidate]).map((i) => i.fieldProtection).filter(Boolean),
+      previousObservations: p.proposal.previousObservations,
+      originalRequest: p.proposal.originalRequest,
       orderedRequest: JSON.stringify(c.request),
       knownExecution: p.original,
       lineage: p.lineage,
@@ -1058,28 +1075,74 @@ function executionRiskHumanAction(s, action, input) {
     const { p: p2 } = load2(s, input.riskPlanId);
     current2(s, p2, ctx, scope);
     if (p2.lateCommitted) denied("BUSINESS_EXECUTION_RISK_STALE");
-    if (input.reviewHash !== p2.reviewHash || input.confirmation !== EXECUTION_RISK_CONFIRMATION || !input.actor?.username || !input.actor.sessionId || !Number.isSafeInteger(input.actor.verifiedAt) || input.actor.verifiedAt > s.now() || s.now() - input.actor.verifiedAt > 6e4 || s.now() >= p2.binding.expiresAt) denied();
+    if (input.reviewHash !== p2.reviewHash || input.confirmation !== phrase(p2) || !input.actor?.username || !input.actor.sessionId || !Number.isSafeInteger(input.actor.verifiedAt) || input.actor.verifiedAt > s.now() || s.now() - input.actor.verifiedAt > 6e4 || s.now() >= p2.binding.expiresAt) denied();
     if (p2.state !== "awaiting_human") return view2(s, p2, true);
     const approval = { ...input.actor, reviewHash: p2.reviewHash, validUntil: p2.binding.expiresAt };
     approval.auditId = audit2(s, "execution_risk_human_approved", p2, ctx, scope, approval);
     const saved = { ...p2, state: "human_approved", approval };
     s.put("execution_risk", p2.id, ctx, scope, saved, MAX2, true);
+    if (["retire_replace", "field_replace"].includes(p2.binding.strategy)) {
+      const id = s.hash("task", ctx, p2.targetScope, "operation:" + p2.binding.intentId), task = s.get("task", id, ctx, scope);
+      if (task) s.put("task", id, ctx, scope, { ...task, active: false, status: "retired_unknown", retirementReviewId: p2.id, historicalOutcome: "unknown" }, MAX2, true);
+    }
     return view2(s, saved, true);
   });
 }
 function executionRiskStoreAction(s, action, input, ctx, scope) {
+  if (action === "field_risk_context") {
+    const target = JSON.parse(input.scope), previous = input.mode === "prepare_field_revision" ? load2(s, input.riskPlanId, ctx, scope).p : null;
+    if (previous && (previous.binding.instanceId !== target.id || previous.binding.database !== target.database || previous.lateCommitted)) denied();
+    const intentId = previous ? previous.binding.intentId : input.id, old = s.get("operation", intentId, ctx, scope);
+    if (old?.state !== "uncertain" || old.route !== "/mongodb/mutations/execute" || !old.execution || old.identity?.instanceId !== target.id) denied();
+    const gate = s.get("execution_risk_gate", gateId(s, target.id, old.identity.mutationId), "", "");
+    if (gate?.role === "child") denied();
+    const id = s.hash("field-risk", ctx, input.scope, intentId, previous ? [previous.id, previous.reviewHash] : []);
+    const existing = s.get("execution_risk", id, ctx, scope);
+    if (existing && (existing.state !== "awaiting_human" || s.now() < existing.binding.expiresAt)) return { existing: view2(s, existing) };
+    if (!previous && gate && gate.reviewId !== id && load2(s, gate.reviewId).p.approval) denied();
+    const previousReviewIds = previous ? [...new Set((previous.binding.previousReviewIds || []).concat(previous.id))] : [];
+    const previousCandidates = previous ? (previous.binding.previousCandidates || []).concat({ mutationId: previous.proposal.candidate.mutationId, planHash: previous.proposal.candidate.planHash }) : [];
+    if (previousReviewIds.length > 32) denied();
+    return {
+      binding: {
+        kind: "ordinary",
+        strategy: "field_replace",
+        reviewId: id,
+        contextId: ctx,
+        instanceId: target.id,
+        database: target.database,
+        intentId,
+        execution: old.execution,
+        attempt: old.executionAttempt || null,
+        executionProtocol: old.executionProtocol || null,
+        mutationId: old.identity.mutationId,
+        planHash: old.identity.planHash,
+        previousReviewIds,
+        previousCandidates,
+        previousUUIDs: previous ? (previous.proposal.exactPreconditions || []).map((p) => ({ database: p.database || previous.binding.database, collection: p.collection, identity: p.fieldProtection?.collectionIdentity || p.collectionIdentity })) : [],
+        expiresAt: s.now() + 9e5
+      },
+      recordFingerprint: s.hash("execution-risk-original", old),
+      original: old,
+      lineage: previous ? { previousRiskPlanId: previous.id, previousReviewHash: previous.reviewHash, previousState: previous.state, previousExpiresAt: previous.binding.expiresAt, previousApprovalAuditId: previous.approval?.auditId, historicalOutcome: "unknown" } : null
+    };
+  }
   if (action === "execution_risk_context") {
     const target = JSON.parse(input.scope), old = s.get("operation", input.id, ctx, scope);
-    if (input.mode === "prepare_document_execution_risk") {
+    if (["prepare_document_execution_risk", "prepare_document_replacement_risk"].includes(input.mode)) {
       const execution3 = old?.execution;
       if (old?.state !== "uncertain" || old.route !== "/mongodb/mutations/execute" || !execution3 || execution3.intentId !== input.id || !execution3.operationId || old.identity?.instanceId !== target.id || !old.identity?.mutationId || !old.identity?.planHash || input.riskPlanId) denied();
       if (s.get("execution_risk_gate", gateId(s, target.id, old.identity.mutationId), "", "")?.role === "child") denied();
-      const id2 = s.hash("execution-risk", ctx, input.scope, input.id);
+      const replacing = input.mode === "prepare_document_replacement_risk";
+      const id2 = s.hash("execution-risk", ctx, input.scope, input.id, ...replacing ? ["retire_replace"] : []);
+      const gate = s.get("execution_risk_gate", gateId(s, target.id, old.identity.mutationId), "", "");
+      if (gate && gate.reviewId !== id2 && load2(s, gate.reviewId).p.approval) denied();
       const previous2 = s.get("execution_risk", id2, ctx, scope);
       if (previous2 && (!["awaiting_human", "human_approved"].includes(previous2.state) || s.now() < previous2.binding.expiresAt)) return { existing: view2(s, previous2) };
       return {
         binding: {
           kind: "ordinary",
+          ...replacing ? { strategy: "retire_replace" } : {},
           reviewId: id2,
           contextId: ctx,
           instanceId: target.id,
@@ -1140,7 +1203,7 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
   }
   if (action === "execution_risk_prepare") return s.transaction(() => {
     const proposal = input.proposal, b = input.context.binding;
-    if (!proposal || digest(proposal) !== input.proposalDigest || digest(proposal.binding) !== digest(b) || proposal.candidate.executionContinuation?.binding?.reviewId !== b.reviewId || proposal.candidate.request.database !== b.database || b.kind !== "ordinary" && (proposal.candidate.request.collection !== b.collection || proposal.candidate.request.importId !== b.importId)) denied();
+    if (!proposal || digest(proposal) !== input.proposalDigest || digest(proposal.binding) !== digest(b) || (proposal.candidate.executionContinuation?.binding?.reviewId || proposal.candidate.fieldLineage?.binding?.reviewId) !== b.reviewId || proposal.candidate.request.database !== b.database || b.kind !== "ordinary" && (proposal.candidate.request.collection !== b.collection || proposal.candidate.request.importId !== b.importId)) denied();
     const p = {
       id: b.reviewId,
       binding: b,
@@ -1152,7 +1215,7 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
       original: input.context.original,
       lineage: input.context.lineage
     };
-    current2(s, p, ctx, scope);
+    current2(s, p, ctx, scope, true);
     const prior = s.get("execution_risk", p.id, ctx, scope);
     if (prior && !["awaiting_human", "human_approved"].includes(prior.state)) return view2(s, prior);
     if (prior && s.now() < prior.binding.expiresAt) return view2(s, prior);
@@ -1161,14 +1224,20 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
     p.auditId = audit2(s, "execution_risk_prepared", p, ctx, scope);
     s.put("execution_risk", p.id, ctx, scope, p, MAX2, true);
     s.put("execution_risk_gate", gateId(s, b.instanceId, b.mutationId), "", "", { reviewId: p.id, ctx, scope, role: "original" }, MAX2, true);
+    s.put("execution_risk_gate", gateId(s, b.instanceId, p.proposal.candidate.mutationId), "", "", { reviewId: p.id, ctx, scope, role: "child" }, MAX2, true);
     return view2(s, p);
   });
-  if (!["execution_risk_inspect", "execution_risk_reserve", "execution_risk_result"].includes(action)) return;
+  if (!["execution_risk_inspect", "execution_risk_observe", "execution_risk_reserve", "execution_risk_result"].includes(action)) return;
   return s.transaction(() => {
     const { p } = load2(s, input.riskPlanId, ctx, scope);
     if (action === "execution_risk_inspect") return view2(s, p);
+    if (action === "execution_risk_observe") {
+      if (!["retire_replace", "field_replace"].includes(p.binding.strategy) || !p.approval) denied();
+      return { binding: p.binding, proposalDigest: p.proposalDigest, approvalAuditId: p.approval.auditId, approvedProposal: p.proposal, state: p.state };
+    }
     if (input.reviewHash !== p.reviewHash || !p.approval) denied("BUSINESS_EXECUTION_RISK_HUMAN_REQUIRED");
     if (action === "execution_risk_reserve") {
+      current2(s, p, ctx, scope);
       if (p.lateCommitted) denied("BUSINESS_EXECUTION_RISK_STALE");
       if (p.state === "prepared") return { ...view2(s, p), done: true };
       if (p.state !== "reserved") {
@@ -1178,11 +1247,14 @@ function executionRiskStoreAction(s, action, input, ctx, scope) {
         p.reservationAuditId = audit2(s, "execution_risk_reserved", p, ctx, scope, { approvalAuditId: p.approval.auditId });
         s.put("execution_risk", p.id, ctx, scope, p, MAX2, true);
       }
-      return { binding: p.binding, proposalDigest: p.proposalDigest, approvalAuditId: p.approval.auditId };
+      return { binding: p.binding, proposalDigest: p.proposalDigest, approvalAuditId: p.approval.auditId, ...["retire_replace", "field_replace"].includes(p.binding.strategy) ? { approvedProposal: p.proposal } : {} };
     }
+    current2(s, p, ctx, scope);
     if (p.state === "prepared") return view2(s, p);
     const r = input.result, c = p.proposal.candidate;
     if (p.state !== "reserved" || r?.ok !== true || r.reviewId !== p.id || r.proposalDigest !== p.proposalDigest || r.approvalAuditId !== p.approval.auditId || r.managedOriginalClosed !== true || r.historicalOutcome !== "unknown" || r.mutationId !== c.mutationId || r.planHash !== c.planHash || r.database !== p.binding.database || r.collection !== c.request.collection) denied();
+    if (p.binding.strategy === "retire_replace" && (!r.retirement || r.retirement.version !== 1 || r.retirement.reviewId !== p.id || r.retirement.scope !== "permanent_managed_original_mutation" || input.remoteVerified !== true || r.retirement.originalMutationId !== p.binding.mutationId || r.retirement.originalPlanHash !== p.binding.planHash || r.retirement.childPlanHash !== c.planHash || r.retirement.approvalAuditId !== p.approval.auditId || r.retirement.proposalDigest !== p.proposalDigest)) denied();
+    if (p.binding.strategy === "field_replace" && (input.remoteVerified !== true || r.retirement?.reviewId !== p.id || r.retirement?.scope !== "permanent_managed_original_and_candidates" || !Array.isArray(r.retirement.closedTargets) || r.retirement.closedTargets.length !== 1 + p.binding.previousCandidates.length || r.retirement.closedTargets.some((t, i) => t.mutationId !== [p.binding.mutationId].concat(p.binding.previousCandidates.map((c2) => c2.mutationId))[i] || !/^[a-f0-9]{64}$/.test(t.receiptDigest || "")))) denied();
     p.state = "prepared";
     p.result = JSON.parse(JSON.stringify(r));
     p.completionAuditId = audit2(s, "execution_risk_child_prepared", p, ctx, scope, { mutationId: r.mutationId, planHash: r.planHash });
@@ -1197,6 +1269,8 @@ function executionRiskAdmission(s, instanceId, admission) {
   if (!gate) return false;
   if (gate.role === "original") denied("BUSINESS_EXECUTION_ORIGINAL_PROTECTED");
   const { p } = load2(s, gate.reviewId), c = p.proposal.candidate;
+  const originalGate = s.get("execution_risk_gate", gateId(s, instanceId, p.binding.mutationId), "", "");
+  if (originalGate?.reviewId !== p.id) denied();
   if (p.state !== "prepared" || p.lateCommitted || admission.ctx && admission.ctx !== gate.ctx || admission.scope && admission.scope !== p.targetScope || r.planHash !== c.planHash || !["/mongodb/mutations/execute", "/mongodb/mutations/rollback"].includes(admission.route)) denied();
   return true;
 }

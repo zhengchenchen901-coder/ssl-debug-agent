@@ -19,7 +19,7 @@ import localAuth from "../local-auth.cjs";
 import windowsPrivacy from "../windows-privacy.cjs";
 
 import { WorkerManager, workerConfigFingerprint } from "../../../agent/worker-manager.js";
-for (const ordinary of [false, true, "success", "transaction", "transaction-drift"]) test(`${ordinary ? "ordinary-" + ordinary : "import"}: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay`, async t => {
+for (const ordinary of [false, true, "success", "transaction", "transaction-drift", "transaction-replacement", "field-revision"]) test(`${ordinary ? "ordinary-" + ordinary : "import"}: public MCP to Manager to authenticated Worker HTTP and fixed helper: independent execution-risk review and no replay`, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "rda-execution-risk-mcp-")); fs.chmodSync(root, 0o700);
   const directory = path.join(root, "storage"), key = randomBytes(32), h = importHarness();
   const registry = new InstanceRegistry({ cwd: root, env: {}, registryPath: path.join(root, "instances.json") });
@@ -67,15 +67,15 @@ for (const ordinary of [false, true, "success", "transaction", "transaction-drif
   const created = await call({ mode: "create_replacement", riskPlanId: lineage.riskPlanId, reviewHash: lineage.reviewHash }); let batch = created.result.batches[0];
   if (ordinary) batch = await h.run({ mode: "prepare", kind: "document", database: "test", collection: "members", operation: "insertOne", document: { _id: "ordinary-fixture", value: 1 }, purpose: "isolated ordinary risk" });
   const execute = (b, confirmation = "确认执行") => peer.call("remote_debug_mongodb_execute_mutation", { ...target, mutationId: b.mutationId, planHash: b.planHash, confirmation });
-  const transaction = typeof ordinary === "string" && ordinary.startsWith("transaction");
+  const transaction = typeof ordinary === "string" && (ordinary.startsWith("transaction") || ordinary === "field-revision");
   if (transaction) {
-    for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { _id: id, value: 1 });
+    for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { _id: id, value: ordinary === "field-revision" ? "one" : 1 });
     batch = await h.run({ mode: "prepare", kind: "transaction", database: "test", purpose: "isolated legacy transaction",
-      operations: ["tx-a", "tx-b"].map(id => ({ collection: "members", operation: "updateOne", filter: { _id: id }, update: { $set: { value: 2 } } })) });
+      operations: ["tx-a", "tx-b"].map(id => ({ collection: "members", operation: "updateOne", filter: { _id: id }, update: { $set: { value: ordinary === "field-revision" ? "two" : 2 } } })) });
     runtime.status = "stopped";
   } else { h.state.failInsert = true; h.state.failAbort = true; }
   const failed = await execute(batch); assert.equal(failed.isError, true); const intentId = failed.payload.error.intentId; assert.ok(intentId); h.state.failAbort = false; runtime.status = "running";
-  if (transaction) for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { value: ordinary === "transaction-drift" ? 9 : 1, _id: id });
+  if (transaction) for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { value: ["transaction-drift", "transaction-replacement"].includes(ordinary) ? 9 : ordinary === "field-revision" ? "one" : 1, _id: id });
   if (ordinary === "transaction-drift") {
     const failedReview = await peer.call("remote_debug_mongodb_disposition", { ...target, mode: "prepare_document_execution_risk", intentId });
     assert.equal(failedReview.payload.error.code, "BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED");
@@ -83,7 +83,7 @@ for (const ordinary of [false, true, "success", "transaction", "transaction-drif
     assert.equal(failedReview.payload.riskPlanId, undefined);
     return;
   }
-  const plan = await call(ordinary ? { mode: "prepare_document_execution_risk", intentId } : { mode: "prepare_execution_risk", intentId, riskPlanId: lineage.riskPlanId });
+  let plan = await call(ordinary ? { mode: ordinary === "field-revision" ? "prepare_document_replacement_risk" : ordinary === "transaction-replacement" ? "prepare_document_replacement_risk" : "prepare_document_execution_risk", intentId } : { mode: "prepare_execution_risk", intentId, riskPlanId: lineage.riskPlanId });
   assert.equal(plan.kind, ordinary ? "document_execution" : "import_execution"); assert.equal(plan.humanApproved, false); assert.equal(plan.binding.mutationId, batch.mutationId);
   if (!ordinary) assert.equal(plan.binding.importId, "unique-replacement"); assert.notEqual(plan.planHash, batch.planHash);
   assert.equal((await peer.call("remote_debug_mongodb_disposition", { ...target, mode: "continue_execution", riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash })).isError, true);
@@ -93,16 +93,51 @@ for (const ordinary of [false, true, "success", "transaction", "transaction-drif
   }
   rejectNative = true; assert.notEqual((await approve("execution-risk", plan.riskPlanId)).status, 200);
   rejectNative = false; assert.equal((await approve("execution-risk", plan.riskPlanId)).status, 200); assert.equal(nativeChecks, 3);
+  if (ordinary === "transaction-replacement") {
+    const observed = await call({ mode: "observe_execution", riskPlanId: plan.riskPlanId });
+    assert.equal(observed.comparison, "exact_bytes", JSON.stringify(observed)); assert.equal(observed.retirement, "not_observed");
+    for (const id of ["tx-a", "tx-b"]) h.state.rows.set(h.key(id), { _id: id, value: 9 });
+    assert.equal((await call({ mode: "observe_execution", riskPlanId: plan.riskPlanId })).comparison, "serialization_only");
+  }
+  if (ordinary === "field-revision") {
+    const expiredPlan = plan;
+    await service.call("execution_risk_reserve", { auth, scope, riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash });
+    h.state.rows.get(h.key("tx-a")).metadata = "changed after old approval";
+    plan = await call({ mode: "prepare_field_revision", riskPlanId: plan.riskPlanId });
+    assert.notEqual(plan.riskPlanId, expiredPlan.riskPlanId); assert.equal(plan.humanApproved, false);
+    assert.equal((await approve("execution-risk", plan.riskPlanId)).status, 200);
+    assert.equal(nativeChecks, 4, "revision needs a fresh independent native verification");
+    h.state.rows.get(h.key("tx-a")).metadata = "changed after new approval";
+  }
   const child = await call({ mode: "continue_execution", riskPlanId: plan.riskPlanId, reviewHash: plan.reviewHash });
+  if (ordinary === "transaction-replacement") {
+    const observed = await call({ mode: "observe_execution", riskPlanId: plan.riskPlanId });
+    assert.equal(observed.retirement, "exact_record_observed"); assert.equal(observed.child, "exact_plan_observed");
+    assert.equal(child.mutationId, plan.mutationId); assert.equal(child.planHash, plan.planHash);
+  }
   assert.equal(child.state, "prepared"); if (!ordinary) assert.equal(child.result.importId, "unique-replacement"); assert.equal(h.state.rows.size, transaction ? 2 : 0);
   assert.equal((await execute(child, "wrong")).isError, true);
   if (ordinary === "success" || transaction) {
+    if (ordinary === "field-revision") h.state.rows.get(h.key("tx-a")).metadata = "changed before execute";
     const committed = await execute(child); assert.notEqual(committed.isError, true, JSON.stringify(committed));
     assert.equal(committed.payload.status, "committed");
     const repeated = await execute(child); assert.notEqual(repeated.isError, true, JSON.stringify(repeated));
     assert.equal(h.state.rows.size, transaction ? 2 : 1);
+    if (ordinary === "field-revision") h.state.rows.get(h.key("tx-a")).metadata = "changed before rollback";
     const rolledBack = await peer.call("remote_debug_mongodb_rollback_mutation", { ...target, mutationId: child.mutationId, planHash: child.planHash, confirmation: "确认回滚" });
     assert.notEqual(rolledBack.isError, true, JSON.stringify(rolledBack)); assert.equal(rolledBack.payload.status, "rolled_back"); assert.equal(h.state.rows.size, transaction ? 2 : 0);
+    if (ordinary === "field-revision") {
+      assert.equal(h.state.rows.get(h.key("tx-a")).metadata, "changed before rollback");
+      h.state.rows.set(h.key("normal-only"), { _id: "normal-only", value: "one", metadata: "initial" });
+      const normal = await peer.call("remote_debug_mongodb_prepare_transaction", { ...target, purpose: "normal field validation", operations: [{ collection: "members", operation: "updateOne", filter: { _id: "normal-only" }, update: { $set: { value: "two" } } }] });
+      assert.notEqual(normal.isError, true, JSON.stringify(normal)); assert.equal(normal.payload.protectionMode, "derived_fields_v1");
+      h.state.rows.get(h.key("normal-only")).metadata = "before commit";
+      assert.notEqual((await execute(normal.payload)).isError, true);
+      h.state.rows.get(h.key("normal-only")).metadata = "before rollback";
+      const reverted = await peer.call("remote_debug_mongodb_rollback_mutation", { ...target, mutationId: normal.payload.mutationId, planHash: normal.payload.planHash, confirmation: "确认回滚" });
+      assert.notEqual(reverted.isError, true, JSON.stringify(reverted));
+      assert.equal(h.state.rows.get(h.key("normal-only")).metadata, "before rollback"); assert.equal(h.state.rows.get(h.key("normal-only")).value, "one");
+    }
     return;
   }
   h.state.failInsert = true; h.state.failAbort = true;

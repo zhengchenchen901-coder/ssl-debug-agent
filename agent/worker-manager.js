@@ -1195,7 +1195,7 @@ export class WorkerManager {
       operationId: payload?.operationId || `manager-${Date.now()}`,
       deadlineAt: Number.isInteger(payload?.deadlineAt)
         ? payload.deadlineAt
-        : Date.now() + (payload?.timeoutMs || 30_000),
+        : options.deadlineAt ?? Date.now() + (payload?.timeoutMs || 30_000),
     };
     const controller = new AbortController();
     let deadlineExpired = false;

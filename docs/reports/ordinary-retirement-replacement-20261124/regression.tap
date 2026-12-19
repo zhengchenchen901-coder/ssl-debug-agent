@@ -1,0 +1,304 @@
+TAP version 13
+# Subtest: indexed patches support guarded EJSON ids and remain small for large arrays
+ok 1 - indexed patches support guarded EJSON ids and remain small for large arrays
+  ---
+  duration_ms: 3.7904
+  type: 'test'
+  ...
+# Subtest: indexed patches reject unguarded, positional, unsafe and unbounded paths
+ok 2 - indexed patches reject unguarded, positional, unsafe and unbounded paths
+  ---
+  duration_ms: 1.9989
+  type: 'test'
+  ...
+# Subtest: append uses a guarded immediate tail and optional bounded absence check
+ok 3 - append uses a guarded immediate tail and optional bounded absence check
+  ---
+  duration_ms: 0.6492
+  type: 'test'
+  ...
+# Subtest: nested arrays require guards at each level and validate actual array shape
+ok 4 - nested arrays require guards at each level and validate actual array shape
+  ---
+  duration_ms: 0.3604
+  type: 'test'
+  ...
+# Subtest: remote commit preserves neighbouring data, blocks reordering, and rolls back guarded patches
+ok 5 - remote commit preserves neighbouring data, blocks reordering, and rolls back guarded patches
+  ---
+  duration_ms: 20.646
+  type: 'test'
+  ...
+# Subtest: import splits at 2000 independently of ordinary transaction limits and applies instance policy
+ok 6 - import splits at 2000 independently of ordinary transaction limits and applies instance policy
+  ---
+  duration_ms: 27.4263
+  type: 'test'
+  ...
+# Subtest: import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+ok 7 - import enforces allowlists, explicit unique ids, count/byte limits, and UTF-8 byte splitting
+  ---
+  duration_ms: 25.0395
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with void cleanup
+ok 8 - document preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 23.7319
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with void cleanup
+ok 9 - document retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 6.8973
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with void cleanup
+ok 10 - transaction preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 15.9171
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with void cleanup
+ok 11 - transaction retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 6.5356
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with void cleanup
+ok 12 - import preserves commit, rollback and idempotency with void cleanup
+  ---
+  duration_ms: 20.2935
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with void cleanup
+ok 13 - import retains a safe transaction failure diagnostic with void cleanup
+  ---
+  duration_ms: 8.2341
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 14 - document preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 15.2782
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 15 - document retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 15.4354
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 16 - transaction preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 16.6671
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 17 - transaction retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 9.8562
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with synchronous throw cleanup
+ok 18 - import preserves commit, rollback and idempotency with synchronous throw cleanup
+  ---
+  duration_ms: 19.5139
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with synchronous throw cleanup
+ok 19 - import retains a safe transaction failure diagnostic with synchronous throw cleanup
+  ---
+  duration_ms: 7.4188
+  type: 'test'
+  ...
+# Subtest: document preserves commit, rollback and idempotency with rejected promise cleanup
+ok 20 - document preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 16.1869
+  type: 'test'
+  ...
+# Subtest: document retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 21 - document retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 8.1023
+  type: 'test'
+  ...
+# Subtest: transaction preserves commit, rollback and idempotency with rejected promise cleanup
+ok 22 - transaction preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 19.5264
+  type: 'test'
+  ...
+# Subtest: transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 23 - transaction retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 7.5224
+  type: 'test'
+  ...
+# Subtest: import preserves commit, rollback and idempotency with rejected promise cleanup
+ok 24 - import preserves commit, rollback and idempotency with rejected promise cleanup
+  ---
+  duration_ms: 19.9817
+  type: 'test'
+  ...
+# Subtest: import retains a safe transaction failure diagnostic with rejected promise cleanup
+ok 25 - import retains a safe transaction failure diagnostic with rejected promise cleanup
+  ---
+  duration_ms: 8.7914
+  type: 'test'
+  ...
+# Subtest: legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+ok 26 - legacy BSON without EJSON preserves ObjectId through transaction preview, commit and rollback
+  ---
+  duration_ms: 29.7929
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId menu updates retain typed references and restore original snapshots
+ok 27 - legacy ObjectId menu updates retain typed references and restore original snapshots
+  ---
+  duration_ms: 52.9323
+  type: 'test'
+  ...
+# Subtest: legacy ObjectId rollback still rejects externally changed documents
+ok 28 - legacy ObjectId rollback still rejects externally changed documents
+  ---
+  duration_ms: 13.3534
+  type: 'test'
+  ...
+# Subtest: import commit retry and rollback override secondaryPreferred without changing the plan
+ok 29 - import commit retry and rollback override secondaryPreferred without changing the plan
+  ---
+  duration_ms: 26.9348
+  type: 'test'
+  ...
+# Subtest: single and combined mutation commits and rollbacks override secondaryPreferred
+ok 30 - single and combined mutation commits and rollbacks override secondaryPreferred
+  ---
+  duration_ms: 20.809
+  type: 'test'
+  ...
+# Subtest: import journals support remote crypto without randomUUID through prepare, commit and rollback
+ok 31 - import journals support remote crypto without randomUUID through prepare, commit and rollback
+  ---
+  duration_ms: 17.8695
+  type: 'test'
+  ...
+# Subtest: 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+ok 32 - 2000-document import uses bulk operations, stable journals, idempotent commit and atomic rollback
+  ---
+  duration_ms: 212.0227
+  type: 'test'
+  ...
+# Subtest: failed batch aborts atomically and retries without repeating completed batches
+ok 33 - failed batch aborts atomically and retries without repeating completed batches
+  ---
+  duration_ms: 24.7657
+  type: 'test'
+  ...
+# Subtest: lost commit reply remains unknown and blocks unsafe retries or rollback
+ok 34 - lost commit reply remains unknown and blocks unsafe retries or rollback
+  ---
+  duration_ms: 16.1653
+  type: 'test'
+  ...
+# Subtest: connection failures before a transaction can retry the same import plan
+ok 35 - connection failures before a transaction can retry the same import plan
+  ---
+  duration_ms: 14.6658
+  type: 'test'
+  ...
+# Subtest: partial preparation exposes completed plans and an explicit failed batch
+ok 36 - partial preparation exposes completed plans and an explicit failed batch
+  ---
+  duration_ms: 4.2005
+  type: 'test'
+  ...
+# Subtest: rollback detects external changes and batch scope/plan confirmation is enforced
+ok 37 - rollback detects external changes and batch scope/plan confirmation is enforced
+  ---
+  duration_ms: 21.2355
+  type: 'test'
+  ...
+# Subtest: ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+ok 38 - ObjectId import stays BSON typed through prepare, commit, duplicate checks and rollback
+  ---
+  duration_ms: 15.4147
+  type: 'test'
+  ...
+# Subtest: lost rollback reply blocks deletion retries and preserves the uncertain state
+ok 39 - lost rollback reply blocks deletion retries and preserves the uncertain state
+  ---
+  duration_ms: 17.995
+  type: 'test'
+  ...
+# Subtest: large import script parses and fits the dedicated bounded transport
+ok 40 - large import script parses and fits the dedicated bounded transport
+  ---
+  duration_ms: 47.7533
+  type: 'test'
+  ...
+# Subtest: MongoDB mutations are disabled unless explicitly enabled and scoped
+ok 41 - MongoDB mutations are disabled unless explicitly enabled and scoped
+  ---
+  duration_ms: 2.5252
+  type: 'test'
+  ...
+# Subtest: MongoDB document and index mutation normalization is bounded
+ok 42 - MongoDB document and index mutation normalization is bounded
+  ---
+  duration_ms: 1.7127
+  type: 'test'
+  ...
+# Subtest: MongoDB mutation helper has no URI and uses the protected temporary journal
+ok 43 - MongoDB mutation helper has no URI and uses the protected temporary journal
+  ---
+  duration_ms: 3.3026
+  type: 'test'
+  ...
+# Subtest: remote mutation helper avoids unsupported Node 12 operators and preserves zero counts
+ok 44 - remote mutation helper avoids unsupported Node 12 operators and preserves zero counts
+  ---
+  duration_ms: 8.2671
+  type: 'test'
+  ...
+# Subtest: MongoDB mutation runner forwards fixed node helper and confirmation requirements
+ok 45 - MongoDB mutation runner forwards fixed node helper and confirmation requirements
+  ---
+  duration_ms: 2.3566
+  type: 'test'
+  ...
+# Subtest: data and config paths follow compatibility precedence
+ok 46 - data and config paths follow compatibility precedence
+  ---
+  duration_ms: 3.9676
+  type: 'test'
+  ...
+# Subtest: legacy migration copies only persistent data and never overwrites targets
+ok 47 - legacy migration copies only persistent data and never overwrites targets
+  ---
+  duration_ms: 58.4264
+  type: 'test'
+  ...
+# Subtest: legacy project-root mode migrates .env to config.env in place
+ok 48 - legacy project-root mode migrates .env to config.env in place
+  ---
+  duration_ms: 10.5966
+  type: 'test'
+  ...
+# Subtest: bundled runtime manifest is readable from the plugin root
+ok 49 - bundled runtime manifest is readable from the plugin root
+  ---
+  duration_ms: 2.5356
+  type: 'test'
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 973.5339

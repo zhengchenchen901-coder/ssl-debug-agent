@@ -117,6 +117,7 @@ function __fallbackDecode(value) {
 }
 
 function __fallbackEncode(value) {
+  if (typeof value === "number" && !Number.isFinite(value)) return { $numberDouble: String(value) };
   if (Array.isArray(value)) return value.map(__fallbackEncode);
   if (!value || typeof value !== "object") return value;
   if ((value._bsontype === "ObjectID" || value._bsontype === "ObjectId") && typeof value.toHexString === "function") {

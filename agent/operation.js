@@ -84,6 +84,7 @@ export function operationPolicy(pathName, config = {}) {
       maxMs: config.security?.maxFileTimeoutMs || OPERATION_TIMEOUTS.file.maxMs,
     };
   }
+  if (pathName === "/mongodb/source-export") return { defaultMs: 90000, maxMs: 90000 };
   if (pathName === "/mongodb/query" || pathName.startsWith("/sandbox/")) {
     return {
       defaultMs: OPERATION_TIMEOUTS.mongodb.defaultMs,

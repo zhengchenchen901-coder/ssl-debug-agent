@@ -91,7 +91,14 @@ export function importHarness({ cryptoModule = crypto, readPreference = "primary
       if (legacyBson && typeof filter._id === "object") assert.ok(filter._id instanceof Oid);
       const row = session.rows.get(key(filter._id));
       if (!row) return { n: 0 };
-      Object.assign(row, clone(update.$set));
+      state.updates = (state.updates || 0) + 1;
+      if (state.failUpdateAt === state.updates) throw Error("isolated transaction write failure");
+      for (const op of Object.keys(update)) for (const path of Object.keys(update[op])) {
+        const parts = path.split("."); let parent = row;
+        for (const k of parts.slice(0, -1)) { if (parent[k] === undefined) parent[k] = {}; parent = parent[k]; }
+        if (op === "$set") parent[parts.at(-1)] = clone(update[op][path]);
+        else if (op === "$unset") delete parent[parts.at(-1)];
+      }
       return { n: 1 };
     },
     async replaceOne(filter, document, { session }) {
@@ -190,8 +197,8 @@ export function importHarness({ cryptoModule = crypto, readPreference = "primary
   async function execute(script) {
     let stdout = "";
     const process = { pid: 42, exitCode: 0, stdout: { write: (s) => { stdout += s; } } };
-    await new vm.Script(script).runInNewContext({ require, process, Buffer });
+    await new vm.Script(script).runInNewContext({ require, process, Buffer, Date: class extends Date { static now() { return state.clock ?? Date.now(); } } });
     return { stdout, stderr: "", exitCode: process.exitCode, timedOut: false };
   }
-  return { state, files, key, run: (request, policy = importConfig) => runMongoMutation(request, { config: policy, runSSH: async (_command, { stdin }) => execute(stdin) }) };
+  return { state, files, key, execute, run: (request, policy = importConfig) => runMongoMutation(request, { config: policy, runSSH: async (_command, { stdin }) => execute(stdin) }) };
 }

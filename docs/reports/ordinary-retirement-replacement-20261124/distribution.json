@@ -1,0 +1,14 @@
+{
+  "version": "2.4.0+codex.20261124.3",
+  "runtimeId": "2.4.0:8be27c72ee1c3bf196a2fac0da0c7d8fe020bdad959c6e270cb8327c767f9ed9",
+  "installed": true,
+  "enabled": true,
+  "reloaded": false,
+  "productionActions": 0,
+  "filesMatched": 104,
+  "runtimeArtifactsVerified": 26,
+  "environmentChecksPassed": 7,
+  "sourceTestsPassed": 91,
+  "installedIsolatedTestsPassed": 1,
+  "zipSHA256": "2d6b8e4d3a07ecc013e9523934e2ebdb03ff111f36faf72c3cf2398e3c4ea496"
+}

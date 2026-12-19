@@ -4,6 +4,8 @@ import windowsPrivacy from "../plugins/remote-debug-agent/windows-privacy.cjs";
 
 export function privacyError(code = "BUSINESS_STORAGE_UNAVAILABLE") {
   const messages = {
+    BUSINESS_FIELD_SCOPE_UNSUPPORTED: "Original predicates, effects or BSON identities cannot be safely field-scoped. Strict protection remains; no new plan was created.",
+    BUSINESS_EXECUTION_RISK_SNAPSHOT_CHANGED: "Current execution facts differ from the approved snapshot. Observe the same reservation; no identity or expiry was changed.",
     BUSINESS_EXECUTION_RISK_PREIMAGE_CHANGED: "Current documents differ from the original immutable preimages. No risk plan or business retry was authorized; original outcome remains unknown.",
     BUSINESS_EXECUTION_RISK_REMOTE_CONFLICT: "Original remote execution facts or reviewed prerequisites changed. No business retry was authorized.",
     BUSINESS_EXECUTION_RISK_REVIEW_TOO_LARGE: "The exact execution review exceeds the bounded review size. No business retry was authorized.",
