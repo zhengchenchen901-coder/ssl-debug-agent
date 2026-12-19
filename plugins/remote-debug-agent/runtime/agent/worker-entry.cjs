@@ -15225,11 +15225,11 @@ var require_mime_types = __commonJS({
       }
       return exts[0];
     }
-    function lookup(path23) {
-      if (!path23 || typeof path23 !== "string") {
+    function lookup(path24) {
+      if (!path24 || typeof path24 !== "string") {
         return false;
       }
-      var extension3 = extname("x." + path23).toLowerCase().slice(1);
+      var extension3 = extname("x." + path24).toLowerCase().slice(1);
       if (!extension3) {
         return false;
       }
@@ -19093,13 +19093,13 @@ var require_view = __commonJS({
   "node_modules/express/lib/view.js"(exports2, module2) {
     "use strict";
     var debug = require_src()("express:view");
-    var path23 = require("node:path");
-    var fs16 = require("node:fs");
-    var dirname = path23.dirname;
-    var basename = path23.basename;
-    var extname = path23.extname;
-    var join = path23.join;
-    var resolve = path23.resolve;
+    var path24 = require("node:path");
+    var fs17 = require("node:fs");
+    var dirname = path24.dirname;
+    var basename = path24.basename;
+    var extname = path24.extname;
+    var join = path24.join;
+    var resolve = path24.resolve;
     module2.exports = View;
     function View(name2, options) {
       var opts = options || {};
@@ -19128,17 +19128,17 @@ var require_view = __commonJS({
       this.path = this.lookup(fileName);
     }
     View.prototype.lookup = function lookup(name2) {
-      var path24;
+      var path25;
       var roots = [].concat(this.root);
       debug('lookup "%s"', name2);
-      for (var i = 0; i < roots.length && !path24; i++) {
+      for (var i = 0; i < roots.length && !path25; i++) {
         var root = roots[i];
         var loc = resolve(root, name2);
         var dir = dirname(loc);
         var file = basename(loc);
-        path24 = this.resolve(dir, file);
+        path25 = this.resolve(dir, file);
       }
-      return path24;
+      return path25;
     };
     View.prototype.render = function render(options, callback) {
       var sync = true;
@@ -19160,21 +19160,21 @@ var require_view = __commonJS({
     };
     View.prototype.resolve = function resolve2(dir, file) {
       var ext = this.ext;
-      var path24 = join(dir, file);
-      var stat = tryStat(path24);
+      var path25 = join(dir, file);
+      var stat = tryStat(path25);
       if (stat && stat.isFile()) {
-        return path24;
+        return path25;
       }
-      path24 = join(dir, basename(file, ext), "index" + ext);
-      stat = tryStat(path24);
+      path25 = join(dir, basename(file, ext), "index" + ext);
+      stat = tryStat(path25);
       if (stat && stat.isFile()) {
-        return path24;
+        return path25;
       }
     };
-    function tryStat(path24) {
-      debug('stat "%s"', path24);
+    function tryStat(path25) {
+      debug('stat "%s"', path25);
       try {
-        return fs16.statSync(path24);
+        return fs17.statSync(path25);
       } catch (e) {
         return void 0;
       }
@@ -20430,15 +20430,15 @@ var require_dist3 = __commonJS({
       let index = 0;
       function consumeUntil(end) {
         const output = [];
-        let path23 = "";
+        let path24 = "";
         function writePath() {
-          if (!path23)
+          if (!path24)
             return;
           output.push({
             type: "text",
-            value: encodePath(path23)
+            value: encodePath(path24)
           });
-          path23 = "";
+          path24 = "";
         }
         while (index < chars.length) {
           const value = chars[index++];
@@ -20450,7 +20450,7 @@ var require_dist3 = __commonJS({
             if (index === chars.length) {
               throw new PathError(`Unexpected end after \\ at index ${index}`, str);
             }
-            path23 += chars[index++];
+            path24 += chars[index++];
             continue;
           }
           if (value === ":" || value === "*") {
@@ -20494,7 +20494,7 @@ var require_dist3 = __commonJS({
           if (value === "}" || value === "(" || value === ")" || value === "[" || value === "]" || value === "+" || value === "?" || value === "!") {
             throw new PathError(`Unexpected ${value} at index ${index - 1}`, str);
           }
-          path23 += value;
+          path24 += value;
         }
         if (end) {
           throw new PathError(`Unexpected end at index ${index}, expected ${end}`, str);
@@ -20504,17 +20504,17 @@ var require_dist3 = __commonJS({
       }
       return new TokenData(consumeUntil(""), str);
     }
-    function compile(path23, options = {}) {
+    function compile(path24, options = {}) {
       const { encode = encodeURIComponent, delimiter = DEFAULT_DELIMITER } = options;
-      const data = typeof path23 === "object" ? path23 : parse(path23, options);
+      const data = typeof path24 === "object" ? path24 : parse(path24, options);
       const fn = tokensToFunction(data.tokens, delimiter, encode);
-      return function path24(params = {}) {
+      return function path25(params = {}) {
         const missing = [];
-        const path25 = fn(params, missing);
+        const path26 = fn(params, missing);
         if (missing.length) {
           throw new TypeError(`Missing parameters: ${missing.join(", ")}`);
         }
-        return path25;
+        return path26;
       };
     }
     function tokensToFunction(tokens, delimiter, encode) {
@@ -20576,9 +20576,9 @@ var require_dist3 = __commonJS({
         return encodeValue(value);
       };
     }
-    function match(path23, options = {}) {
+    function match(path24, options = {}) {
       const { decode = decodeURIComponent, delimiter = DEFAULT_DELIMITER } = options;
-      const { regexp, keys } = pathToRegexp(path23, options);
+      const { regexp, keys } = pathToRegexp(path24, options);
       const decoders = keys.map((key) => {
         if (decode === false)
           return NOOP_VALUE;
@@ -20590,7 +20590,7 @@ var require_dist3 = __commonJS({
         const m = regexp.exec(input);
         if (!m)
           return false;
-        const path24 = m[0];
+        const path25 = m[0];
         const params = /* @__PURE__ */ Object.create(null);
         for (let i = 1; i < m.length; i++) {
           if (m[i] === void 0)
@@ -20599,21 +20599,21 @@ var require_dist3 = __commonJS({
           const decoder = decoders[i - 1];
           params[key.name] = decoder(m[i]);
         }
-        return { path: path24, params };
+        return { path: path25, params };
       };
     }
-    function pathToRegexp(path23, options = {}) {
+    function pathToRegexp(path24, options = {}) {
       const { delimiter = DEFAULT_DELIMITER, end = true, sensitive = false, trailing = true } = options;
       const keys = [];
       let source = "";
       let combinations = 0;
-      function process2(path24) {
-        if (Array.isArray(path24)) {
-          for (const p of path24)
+      function process2(path25) {
+        if (Array.isArray(path25)) {
+          for (const p of path25)
             process2(p);
           return;
         }
-        const data = typeof path24 === "object" ? path24 : parse(path24, options);
+        const data = typeof path25 === "object" ? path25 : parse(path25, options);
         flatten(data.tokens, 0, [], (tokens) => {
           if (combinations >= 256) {
             throw new PathError("Too many path combinations", data.originalPath);
@@ -20624,7 +20624,7 @@ var require_dist3 = __commonJS({
           combinations++;
         });
       }
-      process2(path23);
+      process2(path24);
       let pattern = `^(?:${source})`;
       if (trailing)
         pattern += "(?:" + escape2(delimiter) + "$)?";
@@ -20764,18 +20764,18 @@ var require_layer = __commonJS({
     var TRAILING_SLASH_REGEXP = /\/+$/;
     var MATCHING_GROUP_REGEXP = /\((?:\?<(.*?)>)?(?!\?)/g;
     module2.exports = Layer;
-    function Layer(path23, options, fn) {
+    function Layer(path24, options, fn) {
       if (!(this instanceof Layer)) {
-        return new Layer(path23, options, fn);
+        return new Layer(path24, options, fn);
       }
-      debug("new %o", path23);
+      debug("new %o", path24);
       const opts = options || {};
       this.handle = fn;
       this.keys = [];
       this.name = fn.name || "<anonymous>";
       this.params = void 0;
       this.path = void 0;
-      this.slash = path23 === "/" && opts.end === false;
+      this.slash = path24 === "/" && opts.end === false;
       function matcher(_path) {
         if (_path instanceof RegExp) {
           const keys = [];
@@ -20814,7 +20814,7 @@ var require_layer = __commonJS({
           decode: decodeParam
         });
       }
-      this.matchers = Array.isArray(path23) ? path23.map(matcher) : [matcher(path23)];
+      this.matchers = Array.isArray(path24) ? path24.map(matcher) : [matcher(path24)];
     }
     Layer.prototype.handleError = function handleError(error2, req, res, next) {
       const fn = this.handle;
@@ -20854,9 +20854,9 @@ var require_layer = __commonJS({
         next(err);
       }
     };
-    Layer.prototype.match = function match(path23) {
+    Layer.prototype.match = function match(path24) {
       let match2;
-      if (path23 != null) {
+      if (path24 != null) {
         if (this.slash) {
           this.params = {};
           this.path = "";
@@ -20864,7 +20864,7 @@ var require_layer = __commonJS({
         }
         let i = 0;
         while (!match2 && i < this.matchers.length) {
-          match2 = this.matchers[i](path23);
+          match2 = this.matchers[i](path24);
           i++;
         }
       }
@@ -20892,13 +20892,13 @@ var require_layer = __commonJS({
         throw err;
       }
     }
-    function loosen(path23) {
-      if (path23 instanceof RegExp || path23 === "/") {
-        return path23;
+    function loosen(path24) {
+      if (path24 instanceof RegExp || path24 === "/") {
+        return path24;
       }
-      return Array.isArray(path23) ? path23.map(function(p) {
+      return Array.isArray(path24) ? path24.map(function(p) {
         return loosen(p);
-      }) : String(path23).replace(TRAILING_SLASH_REGEXP, "");
+      }) : String(path24).replace(TRAILING_SLASH_REGEXP, "");
     }
   }
 });
@@ -20914,9 +20914,9 @@ var require_route = __commonJS({
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
     module2.exports = Route;
-    function Route(path23) {
-      debug("new %o", path23);
-      this.path = path23;
+    function Route(path24) {
+      debug("new %o", path24);
+      this.path = path24;
       this.stack = [];
       this.methods = /* @__PURE__ */ Object.create(null);
     }
@@ -21124,8 +21124,8 @@ var require_router = __commonJS({
         if (++sync > 100) {
           return setImmediate(next, err);
         }
-        const path23 = getPathname(req);
-        if (path23 == null) {
+        const path24 = getPathname(req);
+        if (path24 == null) {
           return done(layerError);
         }
         let layer;
@@ -21133,7 +21133,7 @@ var require_router = __commonJS({
         let route3;
         while (match !== true && idx < stack.length) {
           layer = stack[idx++];
-          match = matchLayer(layer, path23);
+          match = matchLayer(layer, path24);
           route3 = layer.route;
           if (typeof match !== "boolean") {
             layerError = layerError || match;
@@ -21171,18 +21171,18 @@ var require_router = __commonJS({
           } else if (route3) {
             layer.handleRequest(req, res, next);
           } else {
-            trimPrefix(layer, layerError, layerPath, path23);
+            trimPrefix(layer, layerError, layerPath, path24);
           }
           sync = 0;
         });
       }
-      function trimPrefix(layer, layerError, layerPath, path23) {
+      function trimPrefix(layer, layerError, layerPath, path24) {
         if (layerPath.length !== 0) {
-          if (layerPath !== path23.substring(0, layerPath.length)) {
+          if (layerPath !== path24.substring(0, layerPath.length)) {
             next(layerError);
             return;
           }
-          const c = path23[layerPath.length];
+          const c = path24[layerPath.length];
           if (c && c !== "/") {
             next(layerError);
             return;
@@ -21206,7 +21206,7 @@ var require_router = __commonJS({
     };
     Router.prototype.use = function use(handler) {
       let offset = 0;
-      let path23 = "/";
+      let path24 = "/";
       if (typeof handler !== "function") {
         let arg = handler;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -21214,7 +21214,7 @@ var require_router = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path23 = handler;
+          path24 = handler;
         }
       }
       const callbacks = flatten.call(slice.call(arguments, offset), Infinity);
@@ -21226,8 +21226,8 @@ var require_router = __commonJS({
         if (typeof fn !== "function") {
           throw new TypeError("argument handler must be a function");
         }
-        debug("use %o %s", path23, fn.name || "<anonymous>");
-        const layer = new Layer(path23, {
+        debug("use %o %s", path24, fn.name || "<anonymous>");
+        const layer = new Layer(path24, {
           sensitive: this.caseSensitive,
           strict: false,
           end: false
@@ -21237,9 +21237,9 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router.prototype.route = function route3(path23) {
-      const route4 = new Route(path23);
-      const layer = new Layer(path23, {
+    Router.prototype.route = function route3(path24) {
+      const route4 = new Route(path24);
+      const layer = new Layer(path24, {
         sensitive: this.caseSensitive,
         strict: this.strict,
         end: true
@@ -21252,8 +21252,8 @@ var require_router = __commonJS({
       return route4;
     };
     methods.concat("all").forEach(function(method) {
-      Router.prototype[method] = function(path23) {
-        const route3 = this.route(path23);
+      Router.prototype[method] = function(path24) {
+        const route3 = this.route(path24);
         route3[method].apply(route3, slice.call(arguments, 1));
         return this;
       };
@@ -21282,9 +21282,9 @@ var require_router = __commonJS({
       const fqdnIndex = url.substring(0, pathLength).indexOf("://");
       return fqdnIndex !== -1 ? url.substring(0, url.indexOf("/", 3 + fqdnIndex)) : void 0;
     }
-    function matchLayer(layer, path23) {
+    function matchLayer(layer, path24) {
       try {
-        return layer.match(path23);
+        return layer.match(path24);
       } catch (err) {
         return err;
       }
@@ -21512,7 +21512,7 @@ var require_application = __commonJS({
     };
     app.use = function use(fn) {
       var offset = 0;
-      var path23 = "/";
+      var path24 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -21520,7 +21520,7 @@ var require_application = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path23 = fn;
+          path24 = fn;
         }
       }
       var fns = flatten.call(slice.call(arguments, offset), Infinity);
@@ -21530,12 +21530,12 @@ var require_application = __commonJS({
       var router = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router.use(path23, fn2);
+          return router.use(path24, fn2);
         }
-        debug(".use app under %s", path23);
-        fn2.mountpath = path23;
+        debug(".use app under %s", path24);
+        fn2.mountpath = path24;
         fn2.parent = this;
-        router.use(path23, function mounted_app(req, res, next) {
+        router.use(path24, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -21547,8 +21547,8 @@ var require_application = __commonJS({
       }, this);
       return this;
     };
-    app.route = function route3(path23) {
-      return this.router.route(path23);
+    app.route = function route3(path24) {
+      return this.router.route(path24);
     };
     app.engine = function engine(ext, fn) {
       if (typeof fn !== "function") {
@@ -21591,7 +21591,7 @@ var require_application = __commonJS({
       }
       return this;
     };
-    app.path = function path23() {
+    app.path = function path24() {
       return this.parent ? this.parent.path() + this.mountpath : "";
     };
     app.enabled = function enabled(setting) {
@@ -21607,17 +21607,17 @@ var require_application = __commonJS({
       return this.set(setting, false);
     };
     methods.forEach(function(method) {
-      app[method] = function(path23) {
+      app[method] = function(path24) {
         if (method === "get" && arguments.length === 1) {
-          return this.set(path23);
+          return this.set(path24);
         }
-        var route3 = this.route(path23);
+        var route3 = this.route(path24);
         route3[method].apply(route3, slice.call(arguments, 1));
         return this;
       };
     });
-    app.all = function all(path23) {
-      var route3 = this.route(path23);
+    app.all = function all(path24) {
+      var route3 = this.route(path24);
       var args = slice.call(arguments, 1);
       for (var i = 0; i < methods.length; i++) {
         route3[methods[i]].apply(route3, args);
@@ -22527,7 +22527,7 @@ var require_request = __commonJS({
       var subdomains2 = !isIP(hostname) ? hostname.split(".").reverse() : [hostname];
       return subdomains2.slice(offset);
     });
-    defineGetter(req, "path", function path23() {
+    defineGetter(req, "path", function path24() {
       return parse(this).pathname;
     });
     defineGetter(req, "host", function host() {
@@ -22738,8 +22738,8 @@ var require_content_disposition = __commonJS({
       this.type = type;
       this.parameters = parameters;
     }
-    function basename(path23) {
-      const normalized = path23.replaceAll("\\", "/");
+    function basename(path24) {
+      const normalized = path24.replaceAll("\\", "/");
       let end = normalized.length;
       while (end > 0 && normalized[end - 1] === "/") {
         end--;
@@ -22980,32 +22980,32 @@ var require_send = __commonJS({
     var escapeHtml = require_escape_html();
     var etag = require_etag();
     var fresh = require_fresh();
-    var fs16 = require("fs");
+    var fs17 = require("fs");
     var mime = require_mime_types();
     var ms = require_ms();
     var onFinished = require_on_finished();
     var parseRange = require_range_parser();
-    var path23 = require("path");
+    var path24 = require("path");
     var statuses = require_statuses();
     var Stream = require("stream");
     var util = require("util");
-    var extname = path23.extname;
-    var join = path23.join;
-    var normalize = path23.normalize;
-    var resolve = path23.resolve;
-    var sep = path23.sep;
+    var extname = path24.extname;
+    var join = path24.join;
+    var normalize = path24.normalize;
+    var resolve = path24.resolve;
+    var sep = path24.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
     var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
     module2.exports = send2;
-    function send2(req, path24, options) {
-      return new SendStream(req, path24, options);
+    function send2(req, path25, options) {
+      return new SendStream(req, path25, options);
     }
-    function SendStream(req, path24, options) {
+    function SendStream(req, path25, options) {
       Stream.call(this);
       var opts = options || {};
       this.options = opts;
-      this.path = path24;
+      this.path = path25;
       this.req = req;
       this._acceptRanges = opts.acceptRanges !== void 0 ? Boolean(opts.acceptRanges) : true;
       this._cacheControl = opts.cacheControl !== void 0 ? Boolean(opts.cacheControl) : true;
@@ -23119,10 +23119,10 @@ var require_send = __commonJS({
       var lastModified = this.res.getHeader("Last-Modified");
       return parseHttpDate(lastModified) <= parseHttpDate(ifRange);
     };
-    SendStream.prototype.redirect = function redirect(path24) {
+    SendStream.prototype.redirect = function redirect(path25) {
       var res = this.res;
       if (hasListeners(this, "directory")) {
-        this.emit("directory", res, path24);
+        this.emit("directory", res, path25);
         return;
       }
       if (this.hasTrailingSlash()) {
@@ -23142,38 +23142,38 @@ var require_send = __commonJS({
     SendStream.prototype.pipe = function pipe(res) {
       var root = this._root;
       this.res = res;
-      var path24 = decode(this.path);
-      if (path24 === -1) {
+      var path25 = decode(this.path);
+      if (path25 === -1) {
         this.error(400);
         return res;
       }
-      if (~path24.indexOf("\0")) {
+      if (~path25.indexOf("\0")) {
         this.error(400);
         return res;
       }
       var parts;
       if (root !== null) {
-        if (path24) {
-          path24 = normalize("." + sep + path24);
+        if (path25) {
+          path25 = normalize("." + sep + path25);
         }
-        if (UP_PATH_REGEXP.test(path24)) {
-          debug('malicious path "%s"', path24);
+        if (UP_PATH_REGEXP.test(path25)) {
+          debug('malicious path "%s"', path25);
           this.error(403);
           return res;
         }
-        parts = path24.split(sep);
-        path24 = normalize(join(root, path24));
+        parts = path25.split(sep);
+        path25 = normalize(join(root, path25));
       } else {
-        if (UP_PATH_REGEXP.test(path24)) {
-          debug('malicious path "%s"', path24);
+        if (UP_PATH_REGEXP.test(path25)) {
+          debug('malicious path "%s"', path25);
           this.error(403);
           return res;
         }
-        parts = normalize(path24).split(sep);
-        path24 = resolve(path24);
+        parts = normalize(path25).split(sep);
+        path25 = resolve(path25);
       }
       if (containsDotFile(parts)) {
-        debug('%s dotfile "%s"', this._dotfiles, path24);
+        debug('%s dotfile "%s"', this._dotfiles, path25);
         switch (this._dotfiles) {
           case "allow":
             break;
@@ -23187,13 +23187,13 @@ var require_send = __commonJS({
         }
       }
       if (this._index.length && this.hasTrailingSlash()) {
-        this.sendIndex(path24);
+        this.sendIndex(path25);
         return res;
       }
-      this.sendFile(path24);
+      this.sendFile(path25);
       return res;
     };
-    SendStream.prototype.send = function send3(path24, stat) {
+    SendStream.prototype.send = function send3(path25, stat) {
       var len = stat.size;
       var options = this.options;
       var opts = {};
@@ -23205,9 +23205,9 @@ var require_send = __commonJS({
         this.headersAlreadySent();
         return;
       }
-      debug('pipe "%s"', path24);
-      this.setHeader(path24, stat);
-      this.type(path24);
+      debug('pipe "%s"', path25);
+      this.setHeader(path25, stat);
+      this.type(path25);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
           this.error(412);
@@ -23256,30 +23256,30 @@ var require_send = __commonJS({
         res.end();
         return;
       }
-      this.stream(path24, opts);
+      this.stream(path25, opts);
     };
-    SendStream.prototype.sendFile = function sendFile(path24) {
+    SendStream.prototype.sendFile = function sendFile(path25) {
       var i = 0;
       var self2 = this;
-      debug('stat "%s"', path24);
-      fs16.stat(path24, function onstat(err, stat) {
-        var pathEndsWithSep = path24[path24.length - 1] === sep;
-        if (err && err.code === "ENOENT" && !extname(path24) && !pathEndsWithSep) {
+      debug('stat "%s"', path25);
+      fs17.stat(path25, function onstat(err, stat) {
+        var pathEndsWithSep = path25[path25.length - 1] === sep;
+        if (err && err.code === "ENOENT" && !extname(path25) && !pathEndsWithSep) {
           return next(err);
         }
         if (err) return self2.onStatError(err);
-        if (stat.isDirectory()) return self2.redirect(path24);
+        if (stat.isDirectory()) return self2.redirect(path25);
         if (pathEndsWithSep) return self2.error(404);
-        self2.emit("file", path24, stat);
-        self2.send(path24, stat);
+        self2.emit("file", path25, stat);
+        self2.send(path25, stat);
       });
       function next(err) {
         if (self2._extensions.length <= i) {
           return err ? self2.onStatError(err) : self2.error(404);
         }
-        var p = path24 + "." + self2._extensions[i++];
+        var p = path25 + "." + self2._extensions[i++];
         debug('stat "%s"', p);
-        fs16.stat(p, function(err2, stat) {
+        fs17.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self2.emit("file", p, stat);
@@ -23287,7 +23287,7 @@ var require_send = __commonJS({
         });
       }
     };
-    SendStream.prototype.sendIndex = function sendIndex(path24) {
+    SendStream.prototype.sendIndex = function sendIndex(path25) {
       var i = -1;
       var self2 = this;
       function next(err) {
@@ -23295,9 +23295,9 @@ var require_send = __commonJS({
           if (err) return self2.onStatError(err);
           return self2.error(404);
         }
-        var p = join(path24, self2._index[i]);
+        var p = join(path25, self2._index[i]);
         debug('stat "%s"', p);
-        fs16.stat(p, function(err2, stat) {
+        fs17.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self2.emit("file", p, stat);
@@ -23306,10 +23306,10 @@ var require_send = __commonJS({
       }
       next();
     };
-    SendStream.prototype.stream = function stream(path24, options) {
+    SendStream.prototype.stream = function stream(path25, options) {
       var self2 = this;
       var res = this.res;
-      var stream2 = fs16.createReadStream(path24, options);
+      var stream2 = fs17.createReadStream(path25, options);
       this.emit("stream", stream2);
       stream2.pipe(res);
       function cleanup() {
@@ -23324,17 +23324,17 @@ var require_send = __commonJS({
         self2.emit("end");
       });
     };
-    SendStream.prototype.type = function type(path24) {
+    SendStream.prototype.type = function type(path25) {
       var res = this.res;
       if (res.getHeader("Content-Type")) return;
-      var ext = extname(path24);
+      var ext = extname(path25);
       var type2 = mime.contentType(ext) || "application/octet-stream";
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2);
     };
-    SendStream.prototype.setHeader = function setHeader(path24, stat) {
+    SendStream.prototype.setHeader = function setHeader(path25, stat) {
       var res = this.res;
-      this.emit("headers", res, path24, stat);
+      this.emit("headers", res, path25, stat);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -23392,9 +23392,9 @@ var require_send = __commonJS({
       }
       return err instanceof Error ? createError(status, err, { expose: false }) : createError(status, err);
     }
-    function decode(path24) {
+    function decode(path25) {
       try {
-        return decodeURIComponent(path24);
+        return decodeURIComponent(path25);
       } catch (err) {
         return -1;
       }
@@ -23538,7 +23538,7 @@ var require_response = __commonJS({
     var http2 = require("node:http");
     var onFinished = require_on_finished();
     var mime = require_mime_types();
-    var path23 = require("node:path");
+    var path24 = require("node:path");
     var pathIsAbsolute = require("node:path").isAbsolute;
     var statuses = require_statuses();
     var sign = require_cookie_signature().sign;
@@ -23547,8 +23547,8 @@ var require_response = __commonJS({
     var setCharset = require_utils3().setCharset;
     var cookie = require_cookie();
     var send2 = require_send();
-    var extname = path23.extname;
-    var resolve = path23.resolve;
+    var extname = path24.extname;
+    var resolve = path24.resolve;
     var vary = require_vary();
     var { Buffer: Buffer2 } = require("node:buffer");
     var res = Object.create(http2.ServerResponse.prototype);
@@ -23694,26 +23694,26 @@ var require_response = __commonJS({
       this.type("txt");
       return this.send(body);
     };
-    res.sendFile = function sendFile(path24, options, callback) {
+    res.sendFile = function sendFile(path25, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
       var next = req.next;
       var opts = options || {};
-      if (!path24) {
+      if (!path25) {
         throw new TypeError("path argument is required to res.sendFile");
       }
-      if (typeof path24 !== "string") {
+      if (typeof path25 !== "string") {
         throw new TypeError("path must be a string to res.sendFile");
       }
       if (typeof options === "function") {
         done = options;
         opts = {};
       }
-      if (!opts.root && !pathIsAbsolute(path24)) {
+      if (!opts.root && !pathIsAbsolute(path25)) {
         throw new TypeError("path must be absolute or specify root to res.sendFile");
       }
-      var pathname = encodeURI(path24);
+      var pathname = encodeURI(path25);
       opts.etag = this.app.enabled("etag");
       var file = send2(req, pathname, opts);
       sendfile(res2, file, opts, function(err) {
@@ -23724,7 +23724,7 @@ var require_response = __commonJS({
         }
       });
     };
-    res.download = function download(path24, filename, options, callback) {
+    res.download = function download(path25, filename, options, callback) {
       var done = callback;
       var name2 = filename;
       var opts = options || null;
@@ -23741,7 +23741,7 @@ var require_response = __commonJS({
         opts = filename;
       }
       var headers = {
-        "Content-Disposition": contentDisposition(name2 || path24)
+        "Content-Disposition": contentDisposition(name2 || path25)
       };
       if (opts && opts.headers) {
         var keys = Object.keys(opts.headers);
@@ -23754,7 +23754,7 @@ var require_response = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve(path24) : path24;
+      var fullPath = !opts.root ? resolve(path25) : path25;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType(type) {
@@ -24037,11 +24037,11 @@ var require_serve_static = __commonJS({
         }
         var forwardError = !fallthrough;
         var originalUrl = parseUrl.original(req);
-        var path23 = parseUrl(req).pathname;
-        if (path23 === "/" && originalUrl.pathname.substr(-1) !== "/") {
-          path23 = "";
+        var path24 = parseUrl(req).pathname;
+        if (path24 === "/" && originalUrl.pathname.substr(-1) !== "/") {
+          path24 = "";
         }
-        var stream = send2(req, path23, opts);
+        var stream = send2(req, path24, opts);
         stream.on("directory", onDirectory);
         if (setHeaders) {
           stream.on("headers", setHeaders);
@@ -24152,9 +24152,9 @@ var require_express2 = __commonJS({
 var require_windows_privacy = __commonJS({
   "../plugins/remote-debug-agent/windows-privacy.cjs"(exports2, module2) {
     "use strict";
-    var fs16 = require("fs");
-    var path23 = require("path");
-    var { createHash: createHash16 } = require("crypto");
+    var fs17 = require("fs");
+    var path24 = require("path");
+    var { createHash: createHash17 } = require("crypto");
     var { execFileSync } = require("child_process");
     function fail5(code = "BUSINESS_STORAGE_UNAVAILABLE") {
       return Object.assign(new Error("Windows protected local storage is unavailable; no business operation was replayed."), { code, statusCode: 409, retriable: false });
@@ -24162,14 +24162,14 @@ var require_windows_privacy = __commonJS({
     function native(action, input = {}, run = execFileSync) {
       if (process.platform !== "win32") throw fail5("BUSINESS_KEYSTORE_UNSUPPORTED");
       const systemRoot = process.env.SystemRoot || process.env.WINDIR;
-      if (!systemRoot || !path23.isAbsolute(systemRoot)) throw fail5("BUSINESS_KEYSTORE_UNAVAILABLE");
+      if (!systemRoot || !path24.isAbsolute(systemRoot)) throw fail5("BUSINESS_KEYSTORE_UNAVAILABLE");
       try {
-        const helper = path23.join(__dirname, "native/windows-privacy.ps1");
-        const manifestPath = fs16.existsSync(path23.join(__dirname, "runtime-manifest.json")) ? path23.join(__dirname, "runtime-manifest.json") : path23.join(__dirname, "runtime/agent/runtime-manifest.json");
-        const expected = JSON.parse(fs16.readFileSync(manifestPath, "utf8")).hashes?.["native/windows-privacy.ps1"];
-        if (!/^[a-f0-9]{64}$/.test(expected || "") || createHash16("sha256").update(fs16.readFileSync(helper)).digest("hex") !== expected) throw fail5("BUSINESS_STORAGE_INTEGRITY_INVALID");
+        const helper = path24.join(__dirname, "native/windows-privacy.ps1");
+        const manifestPath = fs17.existsSync(path24.join(__dirname, "runtime-manifest.json")) ? path24.join(__dirname, "runtime-manifest.json") : path24.join(__dirname, "runtime/agent/runtime-manifest.json");
+        const expected = JSON.parse(fs17.readFileSync(manifestPath, "utf8")).hashes?.["native/windows-privacy.ps1"];
+        if (!/^[a-f0-9]{64}$/.test(expected || "") || createHash17("sha256").update(fs17.readFileSync(helper)).digest("hex") !== expected) throw fail5("BUSINESS_STORAGE_INTEGRITY_INVALID");
         const raw = run(
-          path23.join(systemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
+          path24.join(systemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
           ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", helper],
           {
             input: JSON.stringify({ action, ...input }),
@@ -24189,7 +24189,7 @@ var require_windows_privacy = __commonJS({
       }
     }
     function targetFor(directory) {
-      return "RemoteDebugAgent/business-privacy/v1/" + createHash16("sha256").update(fs16.realpathSync.native(directory)).digest("hex");
+      return "RemoteDebugAgent/business-privacy/v1/" + createHash17("sha256").update(fs17.realpathSync.native(directory)).digest("hex");
     }
     function prepareStore(directory) {
       return native("prepare-store", { directory });
@@ -24220,7 +24220,7 @@ var require_windows_privacy = __commonJS({
 var require_windows_storage = __commonJS({
   "../plugins/remote-debug-agent/windows-storage.cjs"(exports2, module2) {
     "use strict";
-    var path23 = require("path");
+    var path24 = require("path");
     var { execFileSync } = require("child_process");
     var aclScript = `
 $ErrorActionPreference = 'Stop'
@@ -24261,8 +24261,8 @@ if (-not $full) { throw 'Owner lacks access' }
 `;
     function protectOrCheckWindows(target2, protect) {
       const root = process.env.SystemRoot || process.env.WINDIR;
-      if (!root || !path23.isAbsolute(root)) throw new Error("Windows system directory is unavailable");
-      const executable = path23.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+      if (!root || !path24.isAbsolute(root)) throw new Error("Windows system directory is unavailable");
+      const executable = path24.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
       execFileSync(executable, ["-NoProfile", "-NonInteractive", "-Command", aclScript], {
         env: { ...process.env, RDA_AUTH_ACL_TARGET: target2, RDA_AUTH_ACL_ACTION: protect ? "protect" : "check" },
         stdio: "pipe",
@@ -24278,8 +24278,8 @@ if (-not $full) { throw 'Owner lacks access' }
 var require_local_auth = __commonJS({
   "../plugins/remote-debug-agent/local-auth.cjs"(exports2, module2) {
     "use strict";
-    var fs16 = require("fs");
-    var path23 = require("path");
+    var fs17 = require("fs");
+    var path24 = require("path");
     var crypto2 = require("crypto");
     function authError(message, code = "LOCAL_AUTH_STORAGE_UNSAFE", statusCode = 503) {
       const error2 = new Error(message);
@@ -24287,10 +24287,10 @@ var require_local_auth = __commonJS({
       return error2;
     }
     function resolveAuthFile(dataDir, env = process.env) {
-      return path23.resolve(dataDir, env.REMOTE_DEBUG_AUTH_FILE || path23.join(".runtime", "http-auth.json"));
+      return path24.resolve(dataDir, env.REMOTE_DEBUG_AUTH_FILE || path24.join(".runtime", "http-auth.json"));
     }
     function protectOrCheck(target2, directory, protect) {
-      const stat = fs16.lstatSync(target2);
+      const stat = fs17.lstatSync(target2);
       if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile())) {
         throw authError("authentication storage must be a regular file in a protected directory");
       }
@@ -24302,19 +24302,19 @@ var require_local_auth = __commonJS({
         }
       } else {
         if (stat.uid !== process.getuid()) throw authError("authentication storage is owned by another user");
-        if (protect) fs16.chmodSync(target2, directory ? 448 : 384);
-        if ((fs16.statSync(target2).mode & 511) !== (directory ? 448 : 384)) {
+        if (protect) fs17.chmodSync(target2, directory ? 448 : 384);
+        if ((fs17.statSync(target2).mode & 511) !== (directory ? 448 : 384)) {
           throw authError("authentication storage requires owner-only permissions");
         }
       }
     }
     function readAuthToken(filePath) {
       try {
-        protectOrCheck(path23.dirname(filePath), true, false);
+        protectOrCheck(path24.dirname(filePath), true, false);
         protectOrCheck(filePath, false, false);
-        const stat = fs16.statSync(filePath);
+        const stat = fs17.statSync(filePath);
         if (stat.size > 1024) throw authError("authentication credential file is invalid");
-        const value = JSON.parse(fs16.readFileSync(filePath, "utf8"));
+        const value = JSON.parse(fs17.readFileSync(filePath, "utf8"));
         if (value.version !== 1 || !/^[a-f0-9]{64}$/.test(value.token)) throw authError("authentication credential file is invalid");
         return value.token;
       } catch (error2) {
@@ -24323,30 +24323,30 @@ var require_local_auth = __commonJS({
       }
     }
     function ensureAuthToken(filePath) {
-      const directory = path23.dirname(filePath);
+      const directory = path24.dirname(filePath);
       try {
-        fs16.mkdirSync(directory, { recursive: true, mode: 448 });
+        fs17.mkdirSync(directory, { recursive: true, mode: 448 });
         protectOrCheck(directory, true, true);
-        if (fs16.existsSync(filePath)) return readAuthToken(filePath);
+        if (fs17.existsSync(filePath)) return readAuthToken(filePath);
         const token = crypto2.randomBytes(32).toString("hex");
-        const temporaryPath = path23.join(directory, `.http-auth-${process.pid}-${crypto2.randomBytes(16).toString("hex")}.tmp`);
+        const temporaryPath = path24.join(directory, `.http-auth-${process.pid}-${crypto2.randomBytes(16).toString("hex")}.tmp`);
         try {
-          const fd = fs16.openSync(temporaryPath, "wx", 384);
+          const fd = fs17.openSync(temporaryPath, "wx", 384);
           try {
-            fs16.writeFileSync(fd, JSON.stringify({ version: 1, token }) + "\n", "utf8");
-            fs16.fsyncSync(fd);
+            fs17.writeFileSync(fd, JSON.stringify({ version: 1, token }) + "\n", "utf8");
+            fs17.fsyncSync(fd);
           } finally {
-            fs16.closeSync(fd);
+            fs17.closeSync(fd);
           }
           protectOrCheck(temporaryPath, false, true);
           try {
-            fs16.linkSync(temporaryPath, filePath);
+            fs17.linkSync(temporaryPath, filePath);
           } catch (error2) {
             if (error2.code !== "EEXIST") throw error2;
           }
         } finally {
           try {
-            fs16.unlinkSync(temporaryPath);
+            fs17.unlinkSync(temporaryPath);
           } catch {
           }
         }
@@ -26626,7 +26626,7 @@ var require_websocket = __commonJS({
     var http2 = require("http");
     var net2 = require("net");
     var tls = require("tls");
-    var { randomBytes: randomBytes6, createHash: createHash16 } = require("crypto");
+    var { randomBytes: randomBytes7, createHash: createHash17 } = require("crypto");
     var { Duplex, Readable } = require("stream");
     var { URL: URL2 } = require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -27177,7 +27177,7 @@ var require_websocket = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key = randomBytes6(16).toString("base64");
+      const key = randomBytes7(16).toString("base64");
       const request = isSecure ? https.request : http2.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -27307,7 +27307,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest4 = createHash16("sha1").update(key + GUID).digest("base64");
+        const digest4 = createHash17("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest4) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -27676,7 +27676,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter5 = require("events");
     var http2 = require("http");
     var { Duplex } = require("stream");
-    var { createHash: createHash16 } = require("crypto");
+    var { createHash: createHash17 } = require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -27983,7 +27983,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest4 = createHash16("sha1").update(key + GUID).digest("base64");
+        const digest4 = createHash17("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -34509,7 +34509,7 @@ var require_keyParser = __commonJS({
     var {
       createDecipheriv: createDecipheriv2,
       createECDH,
-      createHash: createHash16,
+      createHash: createHash17,
       createHmac,
       createSign,
       createVerify,
@@ -35197,11 +35197,11 @@ ${formatted}-----END ${type} KEY-----`;
                 );
               }
               const ivSlice = bufferSlice(cipherIV, 0, 8);
-              let cipherKey = createHash16("md5").update(passphrase).update(ivSlice).digest();
+              let cipherKey = createHash17("md5").update(passphrase).update(ivSlice).digest();
               while (cipherKey.length < encInfo.keyLen) {
                 cipherKey = combineBuffers(
                   cipherKey,
-                  createHash16("md5").update(cipherKey).update(passphrase).update(ivSlice).digest()
+                  createHash17("md5").update(cipherKey).update(passphrase).update(ivSlice).digest()
                 );
               }
               if (cipherKey.length > encInfo.keyLen)
@@ -35366,8 +35366,8 @@ ${formatted}-----END ${type} KEY-----`;
         if (encrypted) {
           const encInfo = CIPHER_INFO[cipherName];
           let cipherKey = combineBuffers(
-            createHash16("sha1").update(PPK_PP1).update(passphrase).digest(),
-            createHash16("sha1").update(PPK_PP2).update(passphrase).digest()
+            createHash17("sha1").update(PPK_PP1).update(passphrase).digest(),
+            createHash17("sha1").update(PPK_PP2).update(passphrase).digest()
           );
           if (cipherKey.length > encInfo.keyLen)
             cipherKey = bufferSlice(cipherKey, 0, encInfo.keyLen);
@@ -35407,7 +35407,7 @@ ${formatted}-----END ${type} KEY-----`;
           passphrase = EMPTY_PASSPHRASE;
         const calcMAC = createHmac(
           "sha1",
-          createHash16("sha1").update("putty-private-key-file-mac-key").update(passphrase).digest()
+          createHash17("sha1").update("putty-private-key-file-mac-key").update(passphrase).digest()
         ).update(macData).digest("hex");
         if (calcMAC !== mac) {
           if (encrypted) {
@@ -36051,11 +36051,11 @@ var require_agent = __commonJS({
       };
     })();
     var WINDOWS_PIPE_REGEX = /^[/\\][/\\]\.[/\\]pipe[/\\].+/;
-    function createAgent(path23) {
-      if (process.platform === "win32" && !WINDOWS_PIPE_REGEX.test(path23)) {
-        return path23 === "pageant" ? new PageantAgent() : new CygwinAgent(path23);
+    function createAgent(path24) {
+      if (process.platform === "win32" && !WINDOWS_PIPE_REGEX.test(path24)) {
+        return path24 === "pageant" ? new PageantAgent() : new CygwinAgent(path24);
       }
-      return new OpenSSHAgent(path23);
+      return new OpenSSHAgent(path24);
     }
     var AgentProtocol = (() => {
       const SSH_AGENTC_REQUEST_IDENTITIES = 11;
@@ -37729,7 +37729,7 @@ var require_kex = __commonJS({
       createDiffieHellman,
       createDiffieHellmanGroup,
       createECDH,
-      createHash: createHash16,
+      createHash: createHash17,
       createPublicKey,
       diffieHellman,
       generateKeyPairSync,
@@ -38155,7 +38155,7 @@ var require_kex = __commonJS({
               DISCONNECT_REASON.KEY_EXCHANGE_FAILED
             );
           }
-          const hash = createHash16(this.hashName);
+          const hash = createHash17(this.hashName);
           hashString(hash, isServer ? this._remoteIdentRaw : this._identRaw);
           hashString(hash, isServer ? this._identRaw : this._remoteIdentRaw);
           hashString(hash, isServer ? this._remoteKexinit : this._kexinit);
@@ -39163,9 +39163,9 @@ var require_kex = __commonJS({
     function generateKEXVal(len, hashName, secret, exchangeHash, sessionID, char) {
       let ret;
       if (len) {
-        let digest4 = createHash16(hashName).update(secret).update(exchangeHash).update(char).update(sessionID).digest();
+        let digest4 = createHash17(hashName).update(secret).update(exchangeHash).update(char).update(sessionID).digest();
         while (digest4.length < len) {
-          const chunk = createHash16(hashName).update(secret).update(exchangeHash).update(digest4).digest();
+          const chunk = createHash17(hashName).update(secret).update(exchangeHash).update(digest4).digest();
           const extended = Buffer.allocUnsafe(digest4.length + chunk.length);
           extended.set(digest4, 0);
           extended.set(chunk, digest4.length);
@@ -41030,8 +41030,8 @@ var require_SFTP = __commonJS({
   "node_modules/ssh2/lib/protocol/SFTP.js"(exports2, module2) {
     "use strict";
     var EventEmitter5 = require("events");
-    var fs16 = require("fs");
-    var { constants: constants2 } = fs16;
+    var fs17 = require("fs");
+    var { constants: constants2 } = fs17;
     var {
       Readable: ReadableStream,
       Writable: WritableStream
@@ -41299,17 +41299,17 @@ var require_SFTP = __commonJS({
       // ===========================================================================
       // Client-specific ===========================================================
       // ===========================================================================
-      createReadStream(path23, options) {
+      createReadStream(path24, options) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        return new ReadStream(this, path23, options);
+        return new ReadStream(this, path24, options);
       }
-      createWriteStream(path23, options) {
+      createWriteStream(path24, options) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        return new WriteStream(this, path23, options);
+        return new WriteStream(this, path24, options);
       }
-      open(path23, flags_, attrs, cb) {
+      open(path24, flags_, attrs, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         if (typeof attrs === "function") {
@@ -41328,7 +41328,7 @@ var require_SFTP = __commonJS({
           attrsFlags = attrs.flags;
           attrsLen = attrs.nb;
         }
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen + 4 + 4 + attrsLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41336,7 +41336,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         writeUInt32BE(buf, flags, p += pathLen);
         writeUInt32BE(buf, attrsFlags, p += 4);
         if (attrsLen) {
@@ -41460,14 +41460,14 @@ var require_SFTP = __commonJS({
       fastGet(remotePath, localPath, opts, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        fastXfer(this, fs16, remotePath, localPath, opts, cb);
+        fastXfer(this, fs17, remotePath, localPath, opts, cb);
       }
       fastPut(localPath, remotePath, opts, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        fastXfer(fs16, this, localPath, remotePath, opts, cb);
+        fastXfer(fs17, this, localPath, remotePath, opts, cb);
       }
-      readFile(path23, options, callback_) {
+      readFile(path24, options, callback_) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         let callback;
@@ -41540,13 +41540,13 @@ var require_SFTP = __commonJS({
             return callback && callback(er, buffer);
           });
         };
-        this.open(path23, flag, 438, (er, handle_) => {
+        this.open(path24, flag, 438, (er, handle_) => {
           if (er)
             return callback && callback(er);
           handle = handle_;
           const tryStat = (er2, st) => {
             if (er2) {
-              this.stat(path23, (er_, st_) => {
+              this.stat(path24, (er_, st_) => {
                 if (er_) {
                   return this.close(handle, () => {
                     callback && callback(er2);
@@ -41567,7 +41567,7 @@ var require_SFTP = __commonJS({
           this.fstat(handle, tryStat);
         });
       }
-      writeFile(path23, data, options, callback_) {
+      writeFile(path24, data, options, callback_) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         let callback;
@@ -41586,7 +41586,7 @@ var require_SFTP = __commonJS({
         if (options.encoding && !Buffer.isEncoding(options.encoding))
           throw new Error(`Unknown encoding: ${options.encoding}`);
         const flag = options.flag || "w";
-        this.open(path23, flag, options.mode, (openErr, handle) => {
+        this.open(path24, flag, options.mode, (openErr, handle) => {
           if (openErr) {
             callback && callback(openErr);
           } else {
@@ -41595,7 +41595,7 @@ var require_SFTP = __commonJS({
             if (position === null) {
               const tryStat = (er, st) => {
                 if (er) {
-                  this.stat(path23, (er_, st_) => {
+                  this.stat(path24, (er_, st_) => {
                     if (er_) {
                       return this.close(handle, () => {
                         callback && callback(er);
@@ -41614,7 +41614,7 @@ var require_SFTP = __commonJS({
           }
         });
       }
-      appendFile(path23, data, options, callback_) {
+      appendFile(path24, data, options, callback_) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         let callback;
@@ -41632,12 +41632,12 @@ var require_SFTP = __commonJS({
           throw new TypeError("Bad arguments");
         if (!options.flag)
           options = Object.assign({ flag: "a" }, options);
-        this.writeFile(path23, data, options, callback);
+        this.writeFile(path24, data, options, callback);
       }
-      exists(path23, cb) {
+      exists(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        this.stat(path23, (err) => {
+        this.stat(path24, (err) => {
           cb && cb(err ? false : true);
         });
       }
@@ -41680,7 +41680,7 @@ var require_SFTP = __commonJS({
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} RENAME`
         );
       }
-      mkdir(path23, attrs, cb) {
+      mkdir(path24, attrs, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         let flags = 0;
@@ -41694,7 +41694,7 @@ var require_SFTP = __commonJS({
           flags = attrs.flags;
           attrsLen = attrs.nb;
         }
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen + 4 + attrsLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41702,7 +41702,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         writeUInt32BE(buf, flags, p += pathLen);
         if (attrsLen) {
           p += 4;
@@ -41718,10 +41718,10 @@ var require_SFTP = __commonJS({
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} MKDIR`
         );
       }
-      rmdir(path23, cb) {
+      rmdir(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41729,7 +41729,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = { cb };
         const isBuffered = sendOrBuffer(this, buf);
         this._debug && this._debug(
@@ -41819,10 +41819,10 @@ var require_SFTP = __commonJS({
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} FSTAT`
         );
       }
-      stat(path23, cb) {
+      stat(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41830,17 +41830,17 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = { cb };
         const isBuffered = sendOrBuffer(this, buf);
         this._debug && this._debug(
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} STAT`
         );
       }
-      lstat(path23, cb) {
+      lstat(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41848,17 +41848,17 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = { cb };
         const isBuffered = sendOrBuffer(this, buf);
         this._debug && this._debug(
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} LSTAT`
         );
       }
-      opendir(path23, cb) {
+      opendir(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41866,14 +41866,14 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = { cb };
         const isBuffered = sendOrBuffer(this, buf);
         this._debug && this._debug(
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} OPENDIR`
         );
       }
-      setstat(path23, attrs, cb) {
+      setstat(path24, attrs, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         let flags = 0;
@@ -41885,7 +41885,7 @@ var require_SFTP = __commonJS({
         } else if (typeof attrs === "function") {
           cb = attrs;
         }
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen + 4 + attrsLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41893,7 +41893,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         writeUInt32BE(buf, flags, p += pathLen);
         if (attrsLen) {
           p += 4;
@@ -41953,8 +41953,8 @@ var require_SFTP = __commonJS({
           mtime: toUnixTimestamp(mtime)
         }, cb);
       }
-      utimes(path23, atime, mtime, cb) {
-        return this.setstat(path23, {
+      utimes(path24, atime, mtime, cb) {
+        return this.setstat(path24, {
           atime: toUnixTimestamp(atime),
           mtime: toUnixTimestamp(mtime)
         }, cb);
@@ -41965,8 +41965,8 @@ var require_SFTP = __commonJS({
           gid
         }, cb);
       }
-      chown(path23, uid, gid, cb) {
-        return this.setstat(path23, {
+      chown(path24, uid, gid, cb) {
+        return this.setstat(path24, {
           uid,
           gid
         }, cb);
@@ -41976,15 +41976,15 @@ var require_SFTP = __commonJS({
           mode
         }, cb);
       }
-      chmod(path23, mode, cb) {
-        return this.setstat(path23, {
+      chmod(path24, mode, cb) {
+        return this.setstat(path24, {
           mode
         }, cb);
       }
-      readlink(path23, cb) {
+      readlink(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -41992,7 +41992,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = {
           cb: (err, names) => {
             if (typeof cb !== "function")
@@ -42037,10 +42037,10 @@ var require_SFTP = __commonJS({
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} SYMLINK`
         );
       }
-      realpath(path23, cb) {
+      realpath(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -42048,7 +42048,7 @@ var require_SFTP = __commonJS({
         const reqid = this._writeReqid = this._writeReqid + 1 & MAX_REQID;
         writeUInt32BE(buf, reqid, 5);
         writeUInt32BE(buf, pathLen, p);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = {
           cb: (err, names) => {
             if (typeof cb !== "function")
@@ -42093,13 +42093,13 @@ var require_SFTP = __commonJS({
           this._debug(`SFTP: Outbound: ${which} posix-rename@openssh.com`);
         }
       }
-      ext_openssh_statvfs(path23, cb) {
+      ext_openssh_statvfs(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         const ext = this._extensions["statvfs@openssh.com"];
         if (!ext || ext !== "2")
           throw new Error("Server does not support this extended request");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + 19 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -42109,7 +42109,7 @@ var require_SFTP = __commonJS({
         writeUInt32BE(buf, 19, p);
         buf.utf8Write("statvfs@openssh.com", p += 4, 19);
         writeUInt32BE(buf, pathLen, p += 19);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = { extended: "statvfs@openssh.com", cb };
         const isBuffered = sendOrBuffer(this, buf);
         if (this._debug) {
@@ -42195,7 +42195,7 @@ var require_SFTP = __commonJS({
           `SFTP: Outbound: ${isBuffered ? "Buffered" : "Sending"} fsync@openssh.com`
         );
       }
-      ext_openssh_lsetstat(path23, attrs, cb) {
+      ext_openssh_lsetstat(path24, attrs, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         const ext = this._extensions["lsetstat@openssh.com"];
@@ -42210,7 +42210,7 @@ var require_SFTP = __commonJS({
         } else if (typeof attrs === "function") {
           cb = attrs;
         }
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + 20 + 4 + pathLen + 4 + attrsLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -42220,7 +42220,7 @@ var require_SFTP = __commonJS({
         writeUInt32BE(buf, 20, p);
         buf.utf8Write("lsetstat@openssh.com", p += 4, 20);
         writeUInt32BE(buf, pathLen, p += 20);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         writeUInt32BE(buf, flags, p += pathLen);
         if (attrsLen) {
           p += 4;
@@ -42237,13 +42237,13 @@ var require_SFTP = __commonJS({
           this._debug(`SFTP: Outbound: ${status} lsetstat@openssh.com`);
         }
       }
-      ext_openssh_expandPath(path23, cb) {
+      ext_openssh_expandPath(path24, cb) {
         if (this.server)
           throw new Error("Client-only method called in server mode");
         const ext = this._extensions["expand-path@openssh.com"];
         if (ext !== "1")
           throw new Error("Server does not support this extended request");
-        const pathLen = Buffer.byteLength(path23);
+        const pathLen = Buffer.byteLength(path24);
         let p = 9;
         const buf = Buffer.allocUnsafe(4 + 1 + 4 + 4 + 23 + 4 + pathLen);
         writeUInt32BE(buf, buf.length - 4, 0);
@@ -42253,7 +42253,7 @@ var require_SFTP = __commonJS({
         writeUInt32BE(buf, 23, p);
         buf.utf8Write("expand-path@openssh.com", p += 4, 23);
         writeUInt32BE(buf, pathLen, p += 20);
-        buf.utf8Write(path23, p += 4, pathLen);
+        buf.utf8Write(path24, p += 4, pathLen);
         this._requests[reqid] = {
           cb: (err, names) => {
             if (typeof cb !== "function")
@@ -42726,13 +42726,13 @@ var require_SFTP = __commonJS({
             if (--left === 0)
               cb(err);
           };
-          if (srcHandle && (src === fs16 || src.outgoing.state === "open"))
+          if (srcHandle && (src === fs17 || src.outgoing.state === "open"))
             ++left;
-          if (dstHandle && (dst === fs16 || dst.outgoing.state === "open"))
+          if (dstHandle && (dst === fs17 || dst.outgoing.state === "open"))
             ++left;
-          if (srcHandle && (src === fs16 || src.outgoing.state === "open"))
+          if (srcHandle && (src === fs17 || src.outgoing.state === "open"))
             src.close(srcHandle, cbfinal);
-          if (dstHandle && (dst === fs16 || dst.outgoing.state === "open"))
+          if (dstHandle && (dst === fs17 || dst.outgoing.state === "open"))
             dst.close(dstHandle, cbfinal);
         } else {
           cb(err);
@@ -42748,7 +42748,7 @@ var require_SFTP = __commonJS({
           tryStat(null, { size: fileSize });
         function tryStat(err2, attrs) {
           if (err2) {
-            if (src !== fs16) {
+            if (src !== fs17) {
               src.stat(srcPath, (err_, attrs_) => {
                 if (err_)
                   return onerror(err2);
@@ -43531,12 +43531,12 @@ var require_SFTP = __commonJS({
       [REQUEST.LSTAT]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed LSTAT packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received LSTAT (id:${reqID})`);
-        if (!sftp.emit("LSTAT", reqID, path23)) {
+        if (!sftp.emit("LSTAT", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
@@ -43555,13 +43555,13 @@ var require_SFTP = __commonJS({
       [REQUEST.SETSTAT]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         const attrs = readAttrs(sftp._biOpt);
         bufferParser.clear();
         if (attrs === void 0)
           return doFatalSFTPError(sftp, "Malformed SETSTAT packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received SETSTAT (id:${reqID})`);
-        if (!sftp.emit("SETSTAT", reqID, path23, attrs)) {
+        if (!sftp.emit("SETSTAT", reqID, path24, attrs)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
@@ -43583,12 +43583,12 @@ var require_SFTP = __commonJS({
       [REQUEST.OPENDIR]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed OPENDIR packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received OPENDIR (id:${reqID})`);
-        if (!sftp.emit("OPENDIR", reqID, path23)) {
+        if (!sftp.emit("OPENDIR", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
@@ -43607,63 +43607,63 @@ var require_SFTP = __commonJS({
       [REQUEST.REMOVE]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed REMOVE packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received REMOVE (id:${reqID})`);
-        if (!sftp.emit("REMOVE", reqID, path23)) {
+        if (!sftp.emit("REMOVE", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
       [REQUEST.MKDIR]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         const attrs = readAttrs(sftp._biOpt);
         bufferParser.clear();
         if (attrs === void 0)
           return doFatalSFTPError(sftp, "Malformed MKDIR packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received MKDIR (id:${reqID})`);
-        if (!sftp.emit("MKDIR", reqID, path23, attrs)) {
+        if (!sftp.emit("MKDIR", reqID, path24, attrs)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
       [REQUEST.RMDIR]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed RMDIR packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received RMDIR (id:${reqID})`);
-        if (!sftp.emit("RMDIR", reqID, path23)) {
+        if (!sftp.emit("RMDIR", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
       [REQUEST.REALPATH]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed REALPATH packet");
         sftp._debug && sftp._debug(
           `SFTP: Inbound: Received REALPATH (id:${reqID})`
         );
-        if (!sftp.emit("REALPATH", reqID, path23)) {
+        if (!sftp.emit("REALPATH", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
       [REQUEST.STAT]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed STAT packet");
         sftp._debug && sftp._debug(`SFTP: Inbound: Received STAT (id:${reqID})`);
-        if (!sftp.emit("STAT", reqID, path23)) {
+        if (!sftp.emit("STAT", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
@@ -43683,14 +43683,14 @@ var require_SFTP = __commonJS({
       [REQUEST.READLINK]: (sftp, payload) => {
         bufferParser.init(payload, 1);
         const reqID = bufferParser.readUInt32BE();
-        const path23 = bufferParser.readString(true);
+        const path24 = bufferParser.readString(true);
         bufferParser.clear();
-        if (path23 === void 0)
+        if (path24 === void 0)
           return doFatalSFTPError(sftp, "Malformed READLINK packet");
         sftp._debug && sftp._debug(
           `SFTP: Inbound: Received READLINK (id:${reqID})`
         );
-        if (!sftp.emit("READLINK", reqID, path23)) {
+        if (!sftp.emit("READLINK", reqID, path24)) {
           sftp.status(reqID, STATUS_CODE.OP_UNSUPPORTED);
         }
       },
@@ -43761,7 +43761,7 @@ var require_SFTP = __commonJS({
     function roundUpToMultipleOf8(n) {
       return n + 7 & ~7;
     }
-    function ReadStream(sftp, path23, options) {
+    function ReadStream(sftp, path24, options) {
       if (options === void 0)
         options = {};
       else if (typeof options === "string")
@@ -43775,7 +43775,7 @@ var require_SFTP = __commonJS({
       options.emitClose = false;
       options.autoDestroy = false;
       ReadableStream.call(this, options);
-      this.path = path23;
+      this.path = path24;
       this.flags = options.flags === void 0 ? "r" : options.flags;
       this.mode = options.mode === void 0 ? 438 : options.mode;
       this.start = options.start;
@@ -43906,7 +43906,7 @@ var require_SFTP = __commonJS({
       },
       configurable: true
     });
-    function WriteStream(sftp, path23, options) {
+    function WriteStream(sftp, path24, options) {
       if (options === void 0)
         options = {};
       else if (typeof options === "string")
@@ -43918,7 +43918,7 @@ var require_SFTP = __commonJS({
       options.emitClose = false;
       options.autoDestroy = false;
       WritableStream.call(this, options);
-      this.path = path23;
+      this.path = path24;
       this.flags = options.flags === void 0 ? "w" : options.flags;
       this.mode = options.mode === void 0 ? 438 : options.mode;
       this.start = options.start;
@@ -44600,7 +44600,7 @@ var require_client = __commonJS({
   "node_modules/ssh2/lib/client.js"(exports2, module2) {
     "use strict";
     var {
-      createHash: createHash16,
+      createHash: createHash17,
       getHashes,
       randomFillSync
     } = require("crypto");
@@ -44822,7 +44822,7 @@ var require_client = __commonJS({
           }
           hostVerifier = (key, verify) => {
             if (hashAlgo)
-              key = createHash16(hashAlgo).update(key).digest("hex");
+              key = createHash17(hashAlgo).update(key).digest("hex");
             const ret = hashCb(key, verify);
             if (ret !== void 0)
               verify(ret);
@@ -46528,10 +46528,10 @@ var require_server = __commonJS({
         this._initialResponse = false;
         this._finalResponse = false;
         this._multistep = false;
-        this._cbfinal = (allowed, methodsLeft, isPartial) => {
+        this._cbfinal = (allowed2, methodsLeft, isPartial) => {
           if (!this._finalResponse) {
             this._finalResponse = true;
-            cb(this, allowed, methodsLeft, isPartial);
+            cb(this, allowed2, methodsLeft, isPartial);
           }
         };
         this._protocol = protocol;
@@ -47537,9 +47537,9 @@ var require_server = __commonJS({
           const err = new Error("No response from server");
           this._chanMgr.cleanup(err);
         });
-        const onAuthDecide = (ctx, allowed, methodsLeft, isPartial) => {
+        const onAuthDecide = (ctx, allowed2, methodsLeft, isPartial) => {
           if (authCtx === ctx && !this.authenticated) {
-            if (allowed) {
+            if (allowed2) {
               authCtx = void 0;
               this.authenticated = true;
               proto.authSuccess();
@@ -47661,7 +47661,7 @@ var require_keygen = __commonJS({
       generateKeyPair: generateKeyPair_,
       generateKeyPairSync: generateKeyPairSync_,
       getCurves,
-      randomBytes: randomBytes6
+      randomBytes: randomBytes7
     } = require("crypto");
     var { Ber } = require_lib3();
     var bcrypt_pbkdf = require_bcrypt_pbkdf().pbkdf;
@@ -47925,7 +47925,7 @@ var require_keygen = __commonJS({
                 rounds = opts.rounds;
             }
             const gen = Buffer.allocUnsafe(cipher.keyLen + cipher.ivLen);
-            const salt = randomBytes6(SALT_LEN);
+            const salt = randomBytes7(SALT_LEN);
             const r = bcrypt_pbkdf(
               passphrase,
               passphrase.length,
@@ -47964,7 +47964,7 @@ var require_keygen = __commonJS({
           const kdfOptions = encrypted ? encrypted.kdfOptions : Buffer.alloc(0);
           const blockLen = encrypted ? encrypted.cipher.blockLen : 8;
           const parsed = parseDERs(keyType, pub, priv);
-          const checkInt = randomBytes6(4);
+          const checkInt = randomBytes7(4);
           const commentBin = Buffer.from(comment);
           const privBlobLen = 4 + 4 + parsed.priv.length + 4 + commentBin.length;
           let padding = [];
@@ -48126,20 +48126,20 @@ var require_lib4 = __commonJS({
 var require_environment_report = __commonJS({
   "../plugins/remote-debug-agent/environment-report.cjs"(exports2, module2) {
     "use strict";
-    var fs16 = require("fs");
+    var fs17 = require("fs");
     var os2 = require("os");
-    var path23 = require("path");
+    var path24 = require("path");
     var crypto2 = require("crypto");
     var localAuth8 = require_local_auth();
     function dataDirectory(env) {
-      return path23.resolve(env.REMOTE_DEBUG_DATA_DIR || env.REMOTE_DEBUG_PROJECT_ROOT || (env.LOCALAPPDATA ? path23.join(env.LOCALAPPDATA, "RemoteDebugAgent") : path23.join(os2.homedir(), ".remote-debug-agent")));
+      return path24.resolve(env.REMOTE_DEBUG_DATA_DIR || env.REMOTE_DEBUG_PROJECT_ROOT || (env.LOCALAPPDATA ? path24.join(env.LOCALAPPDATA, "RemoteDebugAgent") : path24.join(os2.homedir(), ".remote-debug-agent")));
     }
     function reportPath(dataDir) {
-      return path23.join(dataDir, ".runtime", "environment-report.json");
+      return path24.join(dataDir, ".runtime", "environment-report.json");
     }
     function readJson(file) {
       try {
-        return JSON.parse(fs16.readFileSync(file, "utf8"));
+        return JSON.parse(fs17.readFileSync(file, "utf8"));
       } catch (_) {
         return null;
       }
@@ -48148,14 +48148,14 @@ var require_environment_report = __commonJS({
       return readJson(reportPath(dataDir));
     }
     function writeJson(file, value) {
-      fs16.mkdirSync(path23.dirname(file), { recursive: true, mode: 448 });
+      fs17.mkdirSync(path24.dirname(file), { recursive: true, mode: 448 });
       const temporary = file + "." + process.pid + "." + crypto2.randomBytes(6).toString("hex") + ".tmp";
       try {
-        fs16.writeFileSync(temporary, JSON.stringify(value, null, 2) + "\n", { mode: 384 });
-        fs16.renameSync(temporary, file);
+        fs17.writeFileSync(temporary, JSON.stringify(value, null, 2) + "\n", { mode: 384 });
+        fs17.renameSync(temporary, file);
       } finally {
         try {
-          fs16.unlinkSync(temporary);
+          fs17.unlinkSync(temporary);
         } catch (_) {
         }
       }
@@ -48177,12 +48177,12 @@ var require_environment_report = __commonJS({
       return actual[0] < Number(range[4]) && (actual[0] > minimum[0] || actual[0] === minimum[0] && (actual[1] > minimum[1] || actual[1] === minimum[1] && actual[2] >= minimum[2]));
     }
     function effectiveEnvironment(env, dataDir) {
-      const configPath = path23.resolve(env.REMOTE_DEBUG_ENV_PATH || path23.join(dataDir, "config.env"));
+      const configPath = path24.resolve(env.REMOTE_DEBUG_ENV_PATH || path24.join(dataDir, "config.env"));
       const effective = Object.assign({}, env);
       let configError = null;
       try {
-        if (fs16.existsSync(configPath)) {
-          fs16.readFileSync(configPath, "utf8").split(/\r?\n/).forEach(function(line) {
+        if (fs17.existsSync(configPath)) {
+          fs17.readFileSync(configPath, "utf8").split(/\r?\n/).forEach(function(line) {
             const match = /^\s*(REMOTE_DEBUG_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
             if (!match) return;
             let value = match[2];
@@ -48200,9 +48200,9 @@ var require_environment_report = __commonJS({
       options = options || {};
       const dataDir = dataDirectory(env);
       const settings = effectiveEnvironment(env, dataDir);
-      const runtimeRoot = path23.join(pluginRoot, "runtime", "agent");
-      const manifest = readJson(path23.join(runtimeRoot, "runtime-manifest.json"));
-      const pkg = readJson(path23.join(pluginRoot, "package.json"));
+      const runtimeRoot = path24.join(pluginRoot, "runtime", "agent");
+      const manifest = readJson(path24.join(runtimeRoot, "runtime-manifest.json"));
+      const pkg = readJson(path24.join(pluginRoot, "package.json"));
       const requirement = manifest && manifest.node || pkg && pkg.engines && pkg.engines.node || "unknown";
       const version = options.nodeVersion || process.versions.node;
       const checks = [];
@@ -48269,10 +48269,10 @@ var require_environment_report = __commonJS({
             "public/environment-report.js"
           ].concat(Object.keys(manifest.hashes))));
           const invalid5 = requiredFiles.filter(function(file) {
-            const resolved = path23.resolve(runtimeRoot, file);
-            if (!resolved.startsWith(runtimeRoot + path23.sep) || !fs16.existsSync(resolved)) return true;
+            const resolved = path24.resolve(runtimeRoot, file);
+            if (!resolved.startsWith(runtimeRoot + path24.sep) || !fs17.existsSync(resolved)) return true;
             try {
-              return !manifest.hashes[file] || crypto2.createHash("sha256").update(fs16.readFileSync(resolved)).digest("hex") !== manifest.hashes[file];
+              return !manifest.hashes[file] || crypto2.createHash("sha256").update(fs17.readFileSync(resolved)).digest("hex") !== manifest.hashes[file];
             } catch (_) {
               return true;
             }
@@ -48292,16 +48292,16 @@ var require_environment_report = __commonJS({
       check(
         "config",
         "本地配置文件",
-        settings.configError ? settings.configPath + "（" + settings.configError + "）" : fs16.existsSync(settings.configPath) ? settings.configPath : "未创建",
+        settings.configError ? settings.configPath + "（" + settings.configError + "）" : fs17.existsSync(settings.configPath) ? settings.configPath : "未创建",
         "可选；文件存在时需可读，连接信息也可来自实例配置或环境变量",
-        settings.configError ? "fail" : fs16.existsSync(settings.configPath) ? "pass" : "warn",
+        settings.configError ? "fail" : fs17.existsSync(settings.configPath) ? "pass" : "warn",
         settings.configError ? "将 REMOTE_DEBUG_ENV_PATH 指向可读的配置文件，并检查文件权限。" : "如需配置连接，在 dashboard 新建实例；缺少此文件本身不阻止 MCP 启动。"
       );
       try {
-        fs16.mkdirSync(path23.join(dataDir, ".runtime"), { recursive: true, mode: 448 });
-        const probe = path23.join(dataDir, ".runtime", ".environment-probe-" + process.pid + "-" + crypto2.randomBytes(6).toString("hex"));
-        fs16.writeFileSync(probe, "", { mode: 384 });
-        fs16.unlinkSync(probe);
+        fs17.mkdirSync(path24.join(dataDir, ".runtime"), { recursive: true, mode: 448 });
+        const probe = path24.join(dataDir, ".runtime", ".environment-probe-" + process.pid + "-" + crypto2.randomBytes(6).toString("hex"));
+        fs17.writeFileSync(probe, "", { mode: 384 });
+        fs17.unlinkSync(probe);
         check("storage", "诊断报告目录", dataDir, "当前用户可创建和写入报告", "pass", "");
       } catch (_) {
         check("storage", "诊断报告目录", dataDir, "当前用户可创建和写入报告", "fail", "为当前用户提供目录写入权限，或设置 REMOTE_DEBUG_DATA_DIR 到可写目录。");
@@ -48311,9 +48311,9 @@ var require_environment_report = __commonJS({
       })) {
         let probeDir;
         try {
-          probeDir = fs16.mkdtempSync(path23.join(dataDir, ".runtime", ".permissions-probe-"));
-          const file = path23.join(probeDir, "probe");
-          fs16.writeFileSync(file, "", { mode: 384 });
+          probeDir = fs17.mkdtempSync(path24.join(dataDir, ".runtime", ".permissions-probe-"));
+          const file = path24.join(probeDir, "probe");
+          fs17.writeFileSync(file, "", { mode: 384 });
           localAuth8.protectOrCheck(probeDir, true, true);
           localAuth8.protectOrCheck(file, false, true);
           localAuth8.protectOrCheck(probeDir, true, false);
@@ -48338,7 +48338,7 @@ var require_environment_report = __commonJS({
         } finally {
           if (probeDir) {
             try {
-              fs16.rmSync(probeDir, { recursive: true, force: true });
+              fs17.rmSync(probeDir, { recursive: true, force: true });
             } catch (_) {
             }
           }
@@ -48372,15 +48372,15 @@ var require_environment_report = __commonJS({
         stage: "environment",
         checks,
         failures: history.slice(-10),
-        offlineDashboard: path23.join(dataDir, ".runtime", "environment-dashboard.html"),
+        offlineDashboard: path24.join(dataDir, ".runtime", "environment-dashboard.html"),
         dashboardUrl: null
       };
     }
     function writeOfflineDashboard(dataDir, report) {
-      const publicDir = path23.join(report.pluginRoot, "runtime", "agent", "public");
-      const file = path23.join(dataDir, ".runtime", "environment-dashboard.html");
+      const publicDir = path24.join(report.pluginRoot, "runtime", "agent", "public");
+      const file = path24.join(dataDir, ".runtime", "environment-dashboard.html");
       if (!["dashboard.html", "dashboard.css", "environment-report.js"].every(function(name2) {
-        return fs16.existsSync(path23.join(publicDir, name2));
+        return fs17.existsSync(path24.join(publicDir, name2));
       })) {
         let escape2 = function(value) {
           return String(value || "").replace(/[&<>"']/g, function(char) {
@@ -48392,14 +48392,14 @@ var require_environment_report = __commonJS({
             return "<td>" + escape2(value) + "</td>";
           }).join("") + "</tr>";
         }).join("");
-        fs16.writeFileSync(file, '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Remote Debug Agent</title><style>body{font:14px system-ui;background:#f5f7fb;color:#1f2329;margin:28px}main{background:white;padding:20px;border-radius:8px;overflow:auto}td,th{text-align:left;padding:12px;border-bottom:1px solid #d9dee8;overflow-wrap:anywhere}table{width:100%}</style><header><p>Remote Debug Agent</p><h1>连接实例管理</h1></header><main><h2>插件环境检查</h2><p>离线诊断 · ' + escape2(report.checkedAt) + " · 页面运行文件缺失，请根据下表修复插件。</p><table><thead><tr><th>检查项</th><th>实际情况</th><th>符合条件</th><th>结果</th><th>解决方法</th></tr></thead><tbody>" + rows + "</tbody></table></main></html>", { mode: 384 });
+        fs17.writeFileSync(file, '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Remote Debug Agent</title><style>body{font:14px system-ui;background:#f5f7fb;color:#1f2329;margin:28px}main{background:white;padding:20px;border-radius:8px;overflow:auto}td,th{text-align:left;padding:12px;border-bottom:1px solid #d9dee8;overflow-wrap:anywhere}table{width:100%}</style><header><p>Remote Debug Agent</p><h1>连接实例管理</h1></header><main><h2>插件环境检查</h2><p>离线诊断 · ' + escape2(report.checkedAt) + " · 页面运行文件缺失，请根据下表修复插件。</p><table><thead><tr><th>检查项</th><th>实际情况</th><th>符合条件</th><th>结果</th><th>解决方法</th></tr></thead><tbody>" + rows + "</tbody></table></main></html>", { mode: 384 });
         return;
       }
-      let html = fs16.readFileSync(path23.join(publicDir, "dashboard.html"), "utf8");
-      const css = fs16.readFileSync(path23.join(publicDir, "dashboard.css"), "utf8");
-      const uiCss = fs16.existsSync(path23.join(publicDir, "ui.css")) ? fs16.readFileSync(path23.join(publicDir, "ui.css"), "utf8") : "";
-      const workspace = fs16.existsSync(path23.join(publicDir, "workspace.js")) ? fs16.readFileSync(path23.join(publicDir, "workspace.js"), "utf8") : "";
-      const script = fs16.readFileSync(path23.join(publicDir, "environment-report.js"), "utf8");
+      let html = fs17.readFileSync(path24.join(publicDir, "dashboard.html"), "utf8");
+      const css = fs17.readFileSync(path24.join(publicDir, "dashboard.css"), "utf8");
+      const uiCss = fs17.existsSync(path24.join(publicDir, "ui.css")) ? fs17.readFileSync(path24.join(publicDir, "ui.css"), "utf8") : "";
+      const workspace = fs17.existsSync(path24.join(publicDir, "workspace.js")) ? fs17.readFileSync(path24.join(publicDir, "workspace.js"), "utf8") : "";
+      const script = fs17.readFileSync(path24.join(publicDir, "environment-report.js"), "utf8");
       const embedded = JSON.stringify({ ok: true, mode: "offline", report }).replace(/</g, "\\u003c");
       html = html.replace('<link rel="stylesheet" href="/ui.css" />', function() {
         return "<style>" + uiCss + "</style>";
@@ -48413,7 +48413,7 @@ var require_environment_report = __commonJS({
           return "<script>window.environmentSnapshot=" + embedded + ";</script><script>" + script + "</script>";
         }
       ).replace('<script src="/dashboard.js" type="module"></script>', "").replace('<script src="/admin-registration.js" type="module"></script>', "").replace(/<script src="\/(?:output-preview|instance-tasks|final-results)\.js" defer><\/script>/g, "");
-      fs16.writeFileSync(file, html, { mode: 384 });
+      fs17.writeFileSync(file, html, { mode: 384 });
     }
     function recordRuntimeEvent(dataDir, event2, attemptId) {
       if (!attemptId) return;
@@ -48847,8 +48847,8 @@ function normalizeLogListOptions(input = {}) {
   return { category, limit, cursor };
 }
 function normalizeArchiveMemberListOptions(input = {}) {
-  const path23 = input.path;
-  if (typeof path23 !== "string" || path23.trim() === "") {
+  const path24 = input.path;
+  if (typeof path24 !== "string" || path24.trim() === "") {
     throw logInputError("path must be a non-empty string", "INVALID_PATH");
   }
   const prefix = input.prefix === void 0 || input.prefix === null ? "" : input.prefix;
@@ -48860,15 +48860,15 @@ function normalizeArchiveMemberListOptions(input = {}) {
     throw logInputError("cursor must be a string no longer than 4096 characters", "INVALID_LOG_CURSOR");
   }
   return {
-    path: path23,
+    path: path24,
     prefix: normalizeArchiveMemberPrefix(prefix),
     limit: positiveInteger(input.limit, LOG_DEFAULT_LIMIT, LOG_MAX_ARCHIVE_MEMBERS, "limit"),
     cursor
   };
 }
 function normalizeLogReadOptions(input = {}) {
-  const path23 = input.path;
-  if (typeof path23 !== "string" || path23.trim() === "") {
+  const path24 = input.path;
+  if (typeof path24 !== "string" || path24.trim() === "") {
     throw logInputError("path must be a non-empty string", "INVALID_PATH");
   }
   const memberPath = input.memberPath === void 0 || input.memberPath === null ? "" : input.memberPath;
@@ -48883,7 +48883,7 @@ function normalizeLogReadOptions(input = {}) {
     );
   }
   return {
-    path: path23,
+    path: path24,
     memberPath: memberPath ? normalizeArchiveMemberPath(memberPath) : "",
     tailLines: positiveInteger(
       input.tailLines,
@@ -49727,10 +49727,10 @@ function normalizeRemoteConfigPath(value, fieldName) {
   if (!normalized.startsWith("/")) {
     throw mongoError(`${fieldName} must be an absolute path`, "INVALID_MONGODB_CONFIG");
   }
-  const allowed = MONGODB_CONFIG_ROOTS.some(
+  const allowed2 = MONGODB_CONFIG_ROOTS.some(
     (root) => normalized === root || normalized.startsWith(`${root}/`)
   );
-  if (!allowed) {
+  if (!allowed2) {
     throw mongoError(
       `${fieldName} must be under ${MONGODB_CONFIG_ROOTS.join(", ")}`,
       "MONGODB_CONFIG_PATH_NOT_ALLOWED",
@@ -52976,7 +52976,7 @@ function normalizeUpdate(value) {
       if (!safeBulkPath(field) || field === "_id" || field.startsWith("_id.")) {
         throw bulkError(`update contains an unsafe or immutable field: ${field}`, "MONGODB_BULK_FIELD_REJECTED");
       }
-      if (paths.some((path23) => path23 === field || path23.startsWith(`${field}.`) || field.startsWith(`${path23}.`))) {
+      if (paths.some((path24) => path24 === field || path24.startsWith(`${field}.`) || field.startsWith(`${path24}.`))) {
         throw bulkError(`update paths overlap at ${field}`, "MONGODB_BULK_UPDATE_INVALID");
       }
       if (operator === "$inc" && (typeof fieldValue !== "number" || !Number.isFinite(fieldValue))) {
@@ -53010,7 +53010,7 @@ function assertArrayGuards(expected, update, paths) {
       if (i === parts.length - 1 && operator === "$set" && expected[field]?.exists === false && fields3[field] && typeof fields3[field] === "object" && !Array.isArray(fields3[field]) && !Object.keys(fields3[field]).some((key) => key.startsWith("$")) && bulkIdentity(Object.prototype.hasOwnProperty.call(fields3[field], "_id") ? fields3[field]._id : fields3[field].id)) continue;
       const guard = Object.entries(expected).some(([key, condition]) => {
         const suffix = key.slice(prefix.length + 1);
-        return key.startsWith(prefix + ".") && /^(?:_id|id|[A-Za-z_][A-Za-z0-9_]*_id)$/.test(suffix) && condition.exists === true && bulkIdentity(condition.value) && !paths.some((path23) => overlaps(path23, key));
+        return key.startsWith(prefix + ".") && /^(?:_id|id|[A-Za-z_][A-Za-z0-9_]*_id)$/.test(suffix) && condition.exists === true && bulkIdentity(condition.value) && !paths.some((path24) => overlaps(path24, key));
       });
       if (!guard || i === parts.length - 1) throw bulkError("indexed edits require an unchanged element identity; only a missing full-element $set may append", "MONGODB_BULK_ARRAY_GUARD_REQUIRED");
     }
@@ -53022,7 +53022,7 @@ function normalizeExpected(value, changedPaths) {
   }
   const expected = {};
   for (const [field, condition] of Object.entries(value)) {
-    if (!safeBulkPath(field) || !condition || typeof condition !== "object" || Array.isArray(condition) || Object.keys(expected).some((path23) => overlaps(path23, field))) {
+    if (!safeBulkPath(field) || !condition || typeof condition !== "object" || Array.isArray(condition) || Object.keys(expected).some((path24) => overlaps(path24, field))) {
       throw bulkError("expected must map safe field paths to existence/value conditions", "MONGODB_BULK_EXPECTED_INVALID");
     }
     const exists = condition.exists;
@@ -54209,9 +54209,9 @@ function normalizeIndexOptions(value = {}) {
   if (Object.prototype.hasOwnProperty.call(value, "expireAfterSeconds")) {
     throw mutationError("business TTL indexes are not supported: index rollback cannot recover automatically deleted documents", "MONGODB_TTL_INDEX_REJECTED", 403);
   }
-  const allowed = /* @__PURE__ */ new Set(["unique", "sparse"]);
+  const allowed2 = /* @__PURE__ */ new Set(["unique", "sparse"]);
   for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) {
+    if (!allowed2.has(key)) {
       throw mutationError(`index option is not allowed: ${key}`, "MONGODB_INDEX_OPTION_REJECTED");
     }
   }
@@ -59104,8 +59104,8 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
   };
   if (!["create", "attach", "cleanup"].includes(input.action)) validate2(input.scope);
   if (input.action === "resolve_import") {
-    const allowed = ["action", "auth", "scope", "originalOperationId", "importId", "requestDigest", "operationId", "timeoutMs", "deadlineAt"];
-    if (Object.keys(input).some((key) => !allowed.includes(key))) throw privacyError("BUSINESS_OPERATION_LOOKUP_INVALID");
+    const allowed2 = ["action", "auth", "scope", "originalOperationId", "importId", "requestDigest", "operationId", "timeoutMs", "deadlineAt"];
+    if (Object.keys(input).some((key) => !allowed2.includes(key))) throw privacyError("BUSINESS_OPERATION_LOOKUP_INVALID");
     validateImportLookup(input);
     const found = await service.call("resolve_import_operation", input);
     if (found.state !== "resolved") return { ok: true, readOnly: true, ...found };
@@ -59445,8 +59445,8 @@ async function humanRiskRequest(service, action, input, instance2) {
 
 // service-start-runtime.js
 async function serviceStartRuntime(request, profile, dependencies) {
-  const fs16 = dependencies?.fs || require("fs");
-  const path23 = require("path").posix;
+  const fs17 = dependencies?.fs || require("fs");
+  const path24 = require("path").posix;
   const execFile2 = dependencies?.execFile || require("child_process").execFile;
   const now = dependencies?.now || Date.now;
   const sleep3 = dependencies?.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -59455,7 +59455,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
   delete baseEnv.NODE_PATH;
   const started = [], attempted = [], verified = [];
   let phase = "preflight", locked = false, cwd, script, interpreter;
-  const lock = path23.join(profile.pm2Home, ".remote-debug-service-start.lock");
+  const lock = path24.join(profile.pm2Home, ".remote-debug-service-start.lock");
   const deadline = Math.min(request.deadlineAt, now() + profile.startupTimeoutMs);
   const fail5 = (code) => {
     throw Object.assign(new Error(code), { serviceCode: code });
@@ -59465,21 +59465,21 @@ async function serviceStartRuntime(request, profile, dependencies) {
     if (ms < 50) fail5("SERVICE_START_TIMEOUT");
     return ms;
   };
-  const real = (file) => fs16.realpathSync(file);
+  const real = (file) => fs17.realpathSync(file);
   const inside = (file, root) => file.startsWith(`${root}/`);
   const bounded2 = (file, max = 262144) => {
-    const fd = fs16.openSync(file, "r");
+    const fd = fs17.openSync(file, "r");
     try {
       const buffer = Buffer.alloc(max + 1);
       let n = 0, read;
       do {
-        read = fs16.readSync(fd, buffer, n, buffer.length - n, n);
+        read = fs17.readSync(fd, buffer, n, buffer.length - n, n);
         n += read;
       } while (read && n < buffer.length);
       if (n > max) fail5("SERVICE_EVIDENCE_TOO_LARGE");
       return buffer.subarray(0, n).toString("utf8");
     } finally {
-      fs16.closeSync(fd);
+      fs17.closeSync(fd);
     }
   };
   const run = (file, args, env = baseEnv) => new Promise((resolve, reject) => {
@@ -59566,11 +59566,11 @@ async function serviceStartRuntime(request, profile, dependencies) {
   const portEvidence = (proc, pid, listeners) => {
     const owned = /* @__PURE__ */ new Set();
     if (pid) {
-      const files = fs16.readdirSync(`/proc/${pid}/fd`);
+      const files = fs17.readdirSync(`/proc/${pid}/fd`);
       if (files.length > 16384) fail5("SERVICE_EVIDENCE_TOO_LARGE");
       for (const file of files) {
         try {
-          const match = /^socket:\[(\d+)\]$/.exec(fs16.readlinkSync(`/proc/${pid}/fd/${file}`));
+          const match = /^socket:\[(\d+)\]$/.exec(fs17.readlinkSync(`/proc/${pid}/fd/${file}`));
           if (match) owned.add(match[1]);
         } catch (error2) {
           if (error2.code !== "ENOENT") throw error2;
@@ -59592,9 +59592,9 @@ async function serviceStartRuntime(request, profile, dependencies) {
       if (error2.code === "ENOENT") return null;
       throw error2;
     }
-    const root = real(path23.join(profile.pm2Home, "logs"));
+    const root = real(path24.join(profile.pm2Home, "logs"));
     if (!inside(file, root)) fail5("SERVICE_LOG_PATH_CONFLICT");
-    const stat = fs16.statSync(file);
+    const stat = fs17.statSync(file);
     if (!stat.isFile()) fail5("SERVICE_LOG_PATH_CONFLICT");
     return { file, size: stat.size, ino: stat.ino };
   };
@@ -59603,13 +59603,13 @@ async function serviceStartRuntime(request, profile, dependencies) {
     if (!log) return false;
     if (offset && (log.ino !== offset.ino || log.size < offset.size)) return false;
     const start = Math.max(offset ? offset.size : 0, log.size - 65536);
-    const fd = fs16.openSync(log.file, "r");
+    const fd = fs17.openSync(log.file, "r");
     try {
       const buffer = Buffer.alloc(Math.min(65536, Math.max(0, log.size - start)));
-      const count = fs16.readSync(fd, buffer, 0, buffer.length, start);
+      const count = fs17.readSync(fd, buffer, 0, buffer.length, start);
       return buffer.subarray(0, count).toString("utf8").includes(profile.startupMarker);
     } finally {
-      fs16.closeSync(fd);
+      fs17.closeSync(fd);
     }
   };
   const output = (status, extra = {}) => ({
@@ -59628,30 +59628,30 @@ async function serviceStartRuntime(request, profile, dependencies) {
     remaining();
     phase = "paths";
     cwd = resolveRelease();
-    if (!fs16.statSync(cwd).isDirectory()) fail5("SERVICE_CWD_INVALID");
-    script = real(path23.join(cwd, profile.entry));
-    if (!inside(script, cwd) || !fs16.statSync(script).isFile()) fail5("SERVICE_ENTRY_PATH_INVALID");
-    if (!/\.m?js$/.test(script) || /\.config\.m?js$/i.test(script) || /^ecosystem(?:\.|$)/i.test(path23.basename(script))) fail5("SERVICE_ENTRY_PATH_INVALID");
+    if (!fs17.statSync(cwd).isDirectory()) fail5("SERVICE_CWD_INVALID");
+    script = real(path24.join(cwd, profile.entry));
+    if (!inside(script, cwd) || !fs17.statSync(script).isFile()) fail5("SERVICE_ENTRY_PATH_INVALID");
+    if (!/\.m?js$/.test(script) || /\.config\.m?js$/i.test(script) || /^ecosystem(?:\.|$)/i.test(path24.basename(script))) fail5("SERVICE_ENTRY_PATH_INVALID");
     interpreter = approved(profile.interpreter);
     if (real(profile.pm2Home) !== profile.pm2Home) fail5("SERVICE_PM2_HOME_SYMLINK");
-    fs16.accessSync(interpreter, fs16.constants.X_OK);
-    fs16.accessSync(profile.pm2Path, fs16.constants.X_OK);
+    fs17.accessSync(interpreter, fs17.constants.X_OK);
+    fs17.accessSync(profile.pm2Path, fs17.constants.X_OK);
     phase = "runtime";
     const version = (await run(interpreter, ["--version"])).trim();
     if (version !== `v${profile.nodeVersion}`) fail5("SERVICE_NODE_VERSION_MISMATCH");
     phase = "env-files";
     for (const file of profile.envFiles) {
       approved(file);
-      if (!fs16.statSync(file).isFile()) fail5("SERVICE_ENV_FILE_INVALID");
-      fs16.accessSync(file, fs16.constants.R_OK);
+      if (!fs17.statSync(file).isFile()) fail5("SERVICE_ENV_FILE_INVALID");
+      fs17.accessSync(file, fs17.constants.R_OK);
     }
     phase = "pm2-daemon";
-    const daemon = Number(bounded2(path23.join(profile.pm2Home, "pm2.pid"), 32).trim());
+    const daemon = Number(bounded2(path24.join(profile.pm2Home, "pm2.pid"), 32).trim());
     if (!Number.isSafeInteger(daemon) || daemon < 1 || !bounded2(`/proc/${daemon}/cmdline`).includes("PM2")) fail5("SERVICE_PM2_DAEMON_UNAVAILABLE");
     if (request.action === "start") {
       phase = "lock";
       try {
-        fs16.mkdirSync(lock, { mode: 448 });
+        fs17.mkdirSync(lock, { mode: 448 });
         locked = true;
       } catch (error2) {
         if (error2.code === "EEXIST") fail5("SERVICE_START_BUSY");
@@ -59692,8 +59692,8 @@ async function serviceStartRuntime(request, profile, dependencies) {
       if (find(entries, proc)) fail5("SERVICE_CONCURRENT_PROCESS_CHANGE");
       if (portEvidence(proc, null, sockets()).some((item) => item.listening)) fail5("SERVICE_PORT_CONFLICT");
       const logName = proc.name.replace(/_/g, "-");
-      const guessedLog = path23.join(profile.pm2Home, "logs", `${logName}-out.log`);
-      if (fs16.existsSync(guessedLog)) offsets.set(proc.name, { size: fs16.statSync(guessedLog).size, ino: fs16.statSync(guessedLog).ino });
+      const guessedLog = path24.join(profile.pm2Home, "logs", `${logName}-out.log`);
+      if (fs17.existsSync(guessedLog)) offsets.set(proc.name, { size: fs17.statSync(guessedLog).size, ino: fs17.statSync(guessedLog).ino });
       else offsets.set(proc.name, { size: 0 });
       attempted.push(proc.name);
       await pm2([
@@ -59783,7 +59783,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
   } finally {
     if (locked) {
       try {
-        fs16.rmdirSync(lock);
+        fs17.rmdirSync(lock);
       } catch {
       }
     }
@@ -59880,8 +59880,8 @@ function safeReceipt(payload, profile) {
   return result;
 }
 function validateServiceRequest(input, action) {
-  const allowed = ["serviceId", "profileHash", "operationId", "deadlineAt", "timeoutMs", ...action === "start" ? ["confirmation"] : []];
-  if (!["start", "inspect"].includes(action) || !input || Object.keys(input).some((key) => !allowed.includes(key))) throw serviceError("SERVICE_INPUT_INVALID", "Only a saved serviceId and current profileHash are accepted");
+  const allowed2 = ["serviceId", "profileHash", "operationId", "deadlineAt", "timeoutMs", ...action === "start" ? ["confirmation"] : []];
+  if (!["start", "inspect"].includes(action) || !input || Object.keys(input).some((key) => !allowed2.includes(key))) throw serviceError("SERVICE_INPUT_INVALID", "Only a saved serviceId and current profileHash are accepted");
   if (action === "start" && input.confirmation !== SERVICE_START_CONFIRMATION) throw serviceError("SERVICE_START_AUTHORIZATION_REQUIRED", "An explicit user request to start this instance service is required");
 }
 function buildServiceScript(action, profile, deadlineAt, allowedRoots) {
@@ -59916,8 +59916,8 @@ async function runService(input, { action, config, operation, runSSH: runSSH2 })
 }
 
 // source-export.js
-var import_node_fs3 = __toESM(require("node:fs"), 1);
-var import_node_path6 = __toESM(require("node:path"), 1);
+var import_node_fs4 = __toESM(require("node:fs"), 1);
+var import_node_path7 = __toESM(require("node:path"), 1);
 var import_express = __toESM(require_express2(), 1);
 
 // audit.js
@@ -59989,6 +59989,7 @@ function buildAuditEntry(event2, now = () => /* @__PURE__ */ new Date()) {
     "database",
     "collection",
     "resultCount",
+    "budgetExtensions",
     "decision",
     "reviewReason",
     "staticViolationCodes",
@@ -60855,8 +60856,8 @@ function safeExportCode(code) {
 }
 
 // order-export-remote.js
-async function remoteOrders(request, config, validate2, checkpoint) {
-  const fs16 = require("fs");
+async function remoteOrders(request, config, validate2, checkpoint, budget) {
+  const fs17 = require("fs");
   const crypto2 = require("crypto");
   const stop = (code) => {
     throw new Error(code);
@@ -60865,17 +60866,16 @@ async function remoteOrders(request, config, validate2, checkpoint) {
     if (!ok) stop("EXPORT_SCOPE");
   };
   validate2(request);
-  const deadline = Date.now() + 45e3;
   const discover = request.type === "order-scenarios-discover";
   function readPolicy() {
     try {
-      const fd = fs16.openSync("/etc/remote-debug-agent/order-scenarios.json", fs16.constants.O_RDONLY | fs16.constants.O_NOFOLLOW);
+      const fd = fs17.openSync("/etc/remote-debug-agent/order-scenarios.json", fs17.constants.O_RDONLY | fs17.constants.O_NOFOLLOW);
       try {
-        const file2 = fs16.fstatSync(fd);
+        const file2 = fs17.fstatSync(fd);
         if (!file2.isFile() || file2.size > 65536 || file2.nlink !== 1 || file2.uid !== process.getuid() || (file2.mode & 511) !== 384) stop("EXPORT_KEY");
-        return fs16.readFileSync(fd, "utf8");
+        return fs17.readFileSync(fd, "utf8");
       } finally {
-        fs16.closeSync(fd);
+        fs17.closeSync(fd);
       }
     } catch (error2) {
       if (error2.code === "ENOENT") stop("EXPORT_POLICY_MISSING");
@@ -60960,7 +60960,7 @@ async function remoteOrders(request, config, validate2, checkpoint) {
       }
     };
   }
-  const file = JSON.parse(fs16.readFileSync(config.configPath, "utf8"));
+  const file = JSON.parse(fs17.readFileSync(config.configPath, "utf8"));
   const profile = file[config.configProfile];
   const uri = config.uriKey.split(".").reduce((o, field) => o && o[field], profile);
   if (typeof uri !== "string" || !uri || [profile.database, profile.databaseName].some((db) => db !== void 0 && db !== config.database)) stop("EXPORT_DATABASE");
@@ -61060,11 +61060,6 @@ async function remoteOrders(request, config, validate2, checkpoint) {
   const rows = [], tokens = /* @__PURE__ */ new Set();
   let session, phase = "EXPORT_SNAPSHOT";
   let remaining = 2e6, bytes = 1024;
-  function budget(reserve = 0) {
-    const ms = deadline - Date.now();
-    if (ms <= reserve) stop("EXPORT_BUDGET");
-    return Math.min(ms - reserve, 1e4);
-  }
   async function consume(cursor, fn) {
     try {
       let size = 0, page2 = 0;
@@ -61368,6 +61363,48 @@ async function remoteOrders(request, config, validate2, checkpoint) {
   }
 }
 
+// od-execution-budget.js
+var import_node_crypto12 = require("node:crypto");
+var import_node_fs3 = __toESM(require("node:fs"), 1);
+var import_node_path6 = __toESM(require("node:path"), 1);
+var odRoute = "/mongodb/source-export/od-release-test";
+var allowed = /* @__PURE__ */ new Set(["order-scenarios-preflight"]);
+function odBudgetPolicy(tool) {
+  if (!allowed.has(tool)) return null;
+  return { incrementMs: 1e4, maxExtensions: 3 };
+}
+function ticketPath(directory, nonce, request) {
+  const digest4 = (0, import_node_crypto12.createHash)("sha256").update(nonce).update(JSON.stringify(request)).digest("hex");
+  return import_node_path6.default.join(directory, "od-preflight-" + digest4);
+}
+function consumeOdTicket(directory, nonce, request) {
+  if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce)) return false;
+  try {
+    const file = ticketPath(directory, nonce, request);
+    const stat = import_node_fs3.default.lstatSync(file);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 0 || Date.now() - stat.mtimeMs > 3e4) return false;
+    import_node_fs3.default.unlinkSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function createExecutionBudget(policy) {
+  let deadline = Date.now() + 45e3;
+  let extensions = 0;
+  function requestExtension() {
+    if (!policy || extensions >= policy.maxExtensions) throw Error("EXPORT_BUDGET");
+    extensions++;
+    deadline += policy.incrementMs;
+  }
+  function remaining(reserve = 0) {
+    const now = Date.now();
+    while (deadline - now <= reserve) requestExtension();
+    return Math.min(deadline - now - reserve, 1e4);
+  }
+  return { remaining, used: () => extensions };
+}
+
 // source-export.js
 var route = "/mongodb/source-export";
 var maximum = 24 * 1024 * 1024;
@@ -61386,18 +61423,22 @@ function authorize(def, mongo) {
   if (!Array.isArray(mongo.allowedDatabases) || !mongo.allowedDatabases.includes(def.database)) fail2("EXPORT_DENIED");
   return normalizeMongoConfig(mongo);
 }
-async function runSource(remote, validate2, runtime2, errors, maximum2) {
+async function runSource(remote, validate2, runtime2, errors, maximum2, createBudget, policy) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
-  const timer = setTimeout(() => process.exit(1), 55e3);
+  const timer = setTimeout(() => process.exit(1), 55e3 + (policy ? policy.incrementMs * policy.maxExtensions : 0));
   const input = require("readline").createInterface({ input: process.stdin });
   const lines = input[Symbol.asyncIterator]();
+  let budget;
+  function deliver(value) {
+    emit(JSON.stringify(policy ? { extensions: budget ? budget.used() : 0, value } : value));
+  }
   try {
     const frame = (await lines.next()).value;
     if (Buffer.byteLength(frame) > 131072) throw Error("EXPORT_LIMIT");
     const { request, mongo } = JSON.parse(frame);
     let revision = 0, permits = 0, until = 0, pending = 0;
-    const deadline = Date.now() + 45e3;
+    budget = createBudget(policy);
     const meter = runtime2({ cpuPercent: 30, rssLimitBytes: 256 * 1048576 });
     async function checkpoint(bytes = 0, flush = false) {
       if (!flush && (!permits || Date.now() >= until)) {
@@ -61419,14 +61460,15 @@ async function runSource(remote, validate2, runtime2, errors, maximum2) {
         throw Error("EXPORT_BUDGET");
       }
     }
-    const result = await remote(request, mongo, validate2, checkpoint);
+    const result = await remote(request, mongo, validate2, checkpoint, budget.remaining);
     await checkpoint(0, true);
     const json2 = JSON.stringify(result);
     if (Buffer.byteLength(json2) > maximum2) throw Error("EXPORT_LIMIT");
-    if (Date.now() >= deadline) throw Error("EXPORT_BUDGET");
-    emit(json2);
+    budget.remaining();
+    if (policy) deliver(result);
+    else emit(json2);
   } catch (e) {
-    emit(JSON.stringify({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" }));
+    deliver({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" });
   } finally {
     clearTimeout(timer);
     input.close();
@@ -61434,11 +61476,11 @@ async function runSource(remote, validate2, runtime2, errors, maximum2) {
   }
 }
 function localGrant(config) {
-  const file = import_node_path6.default.resolve(import_node_path6.default.dirname(config.runtime.statePath), "..", "order-scenarios.scope");
+  const file = import_node_path7.default.resolve(import_node_path7.default.dirname(config.runtime.statePath), "..", "order-scenarios.scope");
   try {
-    const stat = import_node_fs3.default.lstatSync(file);
+    const stat = import_node_fs4.default.lstatSync(file);
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 66) fail2("EXPORT_DENIED");
-    const scope2 = import_node_fs3.default.readFileSync(file, "utf8").trim();
+    const scope2 = import_node_fs4.default.readFileSync(file, "utf8").trim();
     if (!/^[a-f0-9]{64}$/.test(scope2)) fail2("EXPORT_DENIED");
     return scope2;
   } catch (error2) {
@@ -61446,7 +61488,7 @@ function localGrant(config) {
     fail2("EXPORT_DENIED");
   }
 }
-async function execute(def, request, config, operation, runSSH2, resources) {
+async function execute(def, request, config, operation, runSSH2, resources, policy, audit2) {
   if (config.instanceId !== def.instance) fail2("EXPORT_DENIED");
   const mongo = authorize(def, config.mongodb);
   mongo.grant = localGrant(config);
@@ -61458,7 +61500,7 @@ async function execute(def, request, config, operation, runSSH2, resources) {
   try {
     resources.update(taskId, { status: "starting", phase: "waiting_resources" });
     await resources.wait(taskId, signal);
-    const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + ",(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + ");";
+    const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + ",(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + ");";
     const command = "node --max-old-space-size=160 -e " + quotePosixArgument(source);
     let channel, waiting = false, batches = 0, bytes = 0;
     const chunks = [];
@@ -61514,6 +61556,11 @@ async function execute(def, request, config, operation, runSSH2, resources) {
     } catch {
       fail2("EXPORT_INCOMPLETE");
     }
+    if (policy) {
+      if (!Number.isInteger(data?.extensions) || data.extensions < 0 || data.extensions > policy.maxExtensions) fail2("EXPORT_INVALID");
+      audit2.budgetExtensions = data.extensions;
+      data = data.value;
+    }
     if (data?.code) fail2(safeExportCode(data.code));
     if (!batches) fail2("EXPORT_BUDGET");
     if (localGrant(config) !== mongo.grant) fail2("EXPORT_SCOPE");
@@ -61537,7 +61584,7 @@ function installExportParser(app) {
 }
 function installSourceExports(app, { config, registry, workerManager, resourceClient, runSSH: runSSH2, createRequestOperation: createRequestOperation2 }) {
   let busy = false;
-  app.post(route, async (req, res) => {
+  app.post([route, odRoute], async (req, res) => {
     const start = Date.now();
     const def = definitions.get(req.body?.type);
     const audit2 = { tool: def ? req.body.type : "source-export", phase: registry ? "manager" : "worker" };
@@ -61549,6 +61596,13 @@ function installSourceExports(app, { config, registry, workerManager, resourceCl
       } catch {
         fail2("EXPORT_INVALID");
       }
+      const od = req.path === odRoute;
+      const policy = od ? odBudgetPolicy(req.body.type) : null;
+      if (od && (!policy || registry && !consumeOdTicket(
+        import_node_path7.default.dirname(config.runtime.statePath),
+        req.get("X-OD-Preflight"),
+        req.body
+      ))) fail2("EXPORT_DENIED");
       if (busy) fail2("EXPORT_LIMIT");
       acquired = busy = true;
       const operation = createRequestOperation2(req, res, route, config, audit2.phase);
@@ -61557,11 +61611,11 @@ function installSourceExports(app, { config, registry, workerManager, resourceCl
         const instance2 = registry.getInternal(def.instance);
         if (!instance2?.enabled || instance2.id !== def.instance) fail2("EXPORT_DENIED");
         authorize(def, instance2.mongodb);
-        const response = await workerManager.callInstance(def.instance, route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
+        const response = await workerManager.callInstance(def.instance, od ? odRoute : route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
         if (response.ok !== true || response.instanceId !== def.instance) fail2("EXPORT_INCOMPLETE");
         result = response.result;
       } else {
-        result = await execute(def, req.body, config, operation, runSSH2, resourceClient);
+        result = await execute(def, req.body, config, operation, runSSH2, resourceClient, policy, audit2);
       }
       try {
         def.validate(req.body, result);
@@ -61583,7 +61637,7 @@ function installSourceExports(app, { config, registry, workerManager, resourceCl
 }
 
 // http-auth.js
-var import_node_path7 = __toESM(require("node:path"), 1);
+var import_node_path8 = __toESM(require("node:path"), 1);
 var import_local_auth = __toESM(require_local_auth(), 1);
 var PUBLIC_ASSETS = /* @__PURE__ */ new Set(["/", "/favicon.ico", "/dashboard.html", "/dashboard.css", "/ui.css", "/ui.js", "/workspace.js", "/dashboard.js", "/instance-tasks.js", "/final-results.js", "/output-preview.js", "/environment-report.js", "/admin-registration.js"]);
 function publicHealth(request, token, identity2) {
@@ -61594,7 +61648,7 @@ function publicHealth(request, token, identity2) {
   };
 }
 function installHttpAuth(app, config, options = {}) {
-  const dataDir = import_node_path7.default.dirname(import_node_path7.default.dirname(config.runtime?.statePath || import_node_path7.default.join(process.cwd(), ".runtime", "agent-state.json")));
+  const dataDir = import_node_path8.default.dirname(import_node_path8.default.dirname(config.runtime?.statePath || import_node_path8.default.join(process.cwd(), ".runtime", "agent-state.json")));
   const filePath = config.auth?.filePath || import_local_auth.default.resolveAuthFile(dataDir);
   const token = options.authToken || (options.initializeAuth ? import_local_auth.default.ensureAuthToken(filePath) : import_local_auth.default.readAuthToken(filePath));
   if (!/^[a-f0-9]{64}$/.test(token)) throw import_local_auth.default.authError("valid HTTP authentication credentials are required");
@@ -61629,10 +61683,10 @@ function installHttpAuth(app, config, options = {}) {
 // manual-workbench.js
 var import_express2 = __toESM(require_express2(), 1);
 var import_node_http = __toESM(require("node:http"), 1);
-var import_node_fs6 = __toESM(require("node:fs"), 1);
-var import_node_path11 = __toESM(require("node:path"), 1);
+var import_node_fs7 = __toESM(require("node:fs"), 1);
+var import_node_path12 = __toESM(require("node:path"), 1);
 var import_node_url3 = require("node:url");
-var import_node_crypto16 = require("node:crypto");
+var import_node_crypto17 = require("node:crypto");
 
 // node_modules/ws/wrapper.mjs
 var import_stream = __toESM(require_stream(), 1);
@@ -61648,12 +61702,12 @@ var import_websocket_server = __toESM(require_websocket_server(), 1);
 var import_local_auth4 = __toESM(require_local_auth(), 1);
 
 // manual-auth.js
-var import_node_fs4 = __toESM(require("node:fs"), 1);
-var import_node_path8 = __toESM(require("node:path"), 1);
-var import_node_crypto12 = require("node:crypto");
+var import_node_fs5 = __toESM(require("node:fs"), 1);
+var import_node_path9 = __toESM(require("node:path"), 1);
+var import_node_crypto13 = require("node:crypto");
 var import_node_util = require("node:util");
 var import_local_auth2 = __toESM(require_local_auth(), 1);
-var scrypt = (0, import_node_util.promisify)(import_node_crypto12.scrypt);
+var scrypt = (0, import_node_util.promisify)(import_node_crypto13.scrypt);
 var USERNAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$/;
 var HEX64 = /^[a-f0-9]{64}$/;
 var HASH_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -61671,20 +61725,20 @@ function validateAdminCredentials(username, password) {
 var ManualAdminStore = class {
   constructor(directory) {
     this.directory = directory;
-    this.filePath = import_node_path8.default.join(directory, "accounts.json");
+    this.filePath = import_node_path9.default.join(directory, "accounts.json");
   }
   protectDirectory() {
-    import_node_fs4.default.mkdirSync(this.directory, { recursive: true, mode: 448 });
+    import_node_fs5.default.mkdirSync(this.directory, { recursive: true, mode: 448 });
     import_local_auth2.default.protectOrCheck(this.directory, true, true);
   }
   read() {
-    if (!import_node_fs4.default.existsSync(this.directory)) return [];
+    if (!import_node_fs5.default.existsSync(this.directory)) return [];
     import_local_auth2.default.protectOrCheck(this.directory, true, false);
-    if (!import_node_fs4.default.existsSync(this.filePath)) return [];
+    if (!import_node_fs5.default.existsSync(this.filePath)) return [];
     import_local_auth2.default.protectOrCheck(this.filePath, false, false);
-    const stat = import_node_fs4.default.lstatSync(this.filePath);
+    const stat = import_node_fs5.default.lstatSync(this.filePath);
     if (stat.nlink !== 1 || stat.size > 64 * 1024) throw manualError("ADMIN_STORAGE_INVALID", "管理员存储无效。", 503);
-    const value = JSON.parse(import_node_fs4.default.readFileSync(this.filePath, "utf8"));
+    const value = JSON.parse(import_node_fs5.default.readFileSync(this.filePath, "utf8"));
     if (value.version !== 1 || !Array.isArray(value.accounts) || value.accounts.length > 10 || new Set(value.accounts.map((a) => a?.username)).size !== value.accounts.length || value.accounts.some((a) => !USERNAME.test(a?.username || "") || !HEX64.test(a.salt || "") || !/^[a-f0-9]{128}$/.test(a.hash || ""))) {
       throw manualError("ADMIN_STORAGE_INVALID", "管理员存储无效。", 503);
     }
@@ -61695,11 +61749,11 @@ var ManualAdminStore = class {
     const account = this.read().find((item) => item.username === username);
     const actual = await scrypt(password, account?.salt || "0".repeat(64), 64, HASH_OPTIONS);
     const expected = Buffer.from(account?.hash || "0".repeat(128), "hex");
-    return (0, import_node_crypto12.timingSafeEqual)(actual, expected) && Boolean(account);
+    return (0, import_node_crypto13.timingSafeEqual)(actual, expected) && Boolean(account);
   }
   async register(username, password) {
     validateAdminCredentials(username, password);
-    const salt = (0, import_node_crypto12.randomBytes)(32).toString("hex");
+    const salt = (0, import_node_crypto13.randomBytes)(32).toString("hex");
     const hash = (await scrypt(password, salt, 64, HASH_OPTIONS)).toString("hex");
     const accounts = this.read();
     if (accounts.some((account) => account.username === username)) throw manualError("ADMIN_EXISTS", "管理员账号已存在。", 409);
@@ -61708,7 +61762,7 @@ var ManualAdminStore = class {
   }
   async reset(username, password) {
     validateAdminCredentials(username, password);
-    const salt = (0, import_node_crypto12.randomBytes)(32).toString("hex");
+    const salt = (0, import_node_crypto13.randomBytes)(32).toString("hex");
     const hash = (await scrypt(password, salt, 64, HASH_OPTIONS)).toString("hex");
     const accounts = this.read();
     if (!accounts.some((account) => account.username === username)) throw manualError("ADMIN_NOT_FOUND", "管理员账号不存在。", 404);
@@ -61716,13 +61770,13 @@ var ManualAdminStore = class {
   }
   save(accounts) {
     this.protectDirectory();
-    const temporaryPath = import_node_path8.default.join(this.directory, `.accounts-${(0, import_node_crypto12.randomBytes)(16).toString("hex")}.tmp`);
+    const temporaryPath = import_node_path9.default.join(this.directory, `.accounts-${(0, import_node_crypto13.randomBytes)(16).toString("hex")}.tmp`);
     try {
-      import_node_fs4.default.writeFileSync(temporaryPath, JSON.stringify({ version: 1, accounts }) + "\n", { flag: "wx", mode: 384 });
+      import_node_fs5.default.writeFileSync(temporaryPath, JSON.stringify({ version: 1, accounts }) + "\n", { flag: "wx", mode: 384 });
       import_local_auth2.default.protectOrCheck(temporaryPath, false, true);
-      import_node_fs4.default.renameSync(temporaryPath, this.filePath);
+      import_node_fs5.default.renameSync(temporaryPath, this.filePath);
     } finally {
-      import_node_fs4.default.rmSync(temporaryPath, { force: true });
+      import_node_fs5.default.rmSync(temporaryPath, { force: true });
     }
   }
 };
@@ -61751,16 +61805,16 @@ var ManualLoginLimiter = class {
 };
 
 // manual-owner-verification.js
-var import_node_fs5 = __toESM(require("node:fs"), 1);
-var import_node_path10 = __toESM(require("node:path"), 1);
+var import_node_fs6 = __toESM(require("node:fs"), 1);
+var import_node_path11 = __toESM(require("node:path"), 1);
 var import_node_url2 = require("node:url");
-var import_node_crypto13 = require("node:crypto");
+var import_node_crypto14 = require("node:crypto");
 var import_node_child_process2 = require("node:child_process");
 var import_node_util2 = require("node:util");
 var import_local_auth3 = __toESM(require_local_auth(), 1);
 
 // manual-windows-owner.js
-var import_node_path9 = __toESM(require("node:path"), 1);
+var import_node_path10 = __toESM(require("node:path"), 1);
 function proofFrom(stdout, nonce) {
   try {
     const proof = JSON.parse(stdout.trim());
@@ -61791,8 +61845,8 @@ function verificationError(proof) {
 async function invoke(execute3, nativeDirectory, args, signal, timeout) {
   const root = process.env.SystemRoot || "C:\\Windows";
   return execute3(
-    import_node_path9.default.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-    ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", import_node_path9.default.join(nativeDirectory, "verify-owner.ps1"), ...args],
+    import_node_path10.default.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+    ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", import_node_path10.default.join(nativeDirectory, "verify-owner.ps1"), ...args],
     { timeout, maxBuffer: 4096, windowsHide: true, signal }
   );
 }
@@ -61823,13 +61877,13 @@ async function verifyWindowsOwner(execute3, nativeDirectory, nonce, signal) {
 
 // manual-owner-verification.js
 var execute2 = (0, import_node_util2.promisify)(import_node_child_process2.execFile);
-var moduleDirectory = typeof __dirname === "string" ? __dirname : import_node_path10.default.dirname((0, import_node_url2.fileURLToPath)(void 0));
+var moduleDirectory = typeof __dirname === "string" ? __dirname : import_node_path11.default.dirname((0, import_node_url2.fileURLToPath)(void 0));
 var ManualOwnerVerification = class {
   constructor(directory, options = {}) {
     this.directory = directory;
     this.platform = options.platform || process.platform;
     this.execute = options.execute || execute2;
-    this.nativeDirectory = options.nativeDirectory || import_node_path10.default.join(moduleDirectory, "native");
+    this.nativeDirectory = options.nativeDirectory || import_node_path11.default.join(moduleDirectory, "native");
     this.preparing = null;
     this.architecture = options.architecture || process.arch;
     this.nativeArchitecture = null;
@@ -61861,21 +61915,21 @@ var ManualOwnerVerification = class {
     return this.execute(command, args, options);
   }
   async macHelper() {
-    const source = import_node_path10.default.join(this.nativeDirectory, "verify-owner.swift");
-    const hash = (0, import_node_crypto13.createHash)("sha256").update("macos-owner-helper-v2\0").update(import_node_fs5.default.readFileSync(source)).update(await this.macArchitecture()).digest("hex").slice(0, 24);
-    import_node_fs5.default.mkdirSync(this.directory, { recursive: true, mode: 448 });
+    const source = import_node_path11.default.join(this.nativeDirectory, "verify-owner.swift");
+    const hash = (0, import_node_crypto14.createHash)("sha256").update("macos-owner-helper-v2\0").update(import_node_fs6.default.readFileSync(source)).update(await this.macArchitecture()).digest("hex").slice(0, 24);
+    import_node_fs6.default.mkdirSync(this.directory, { recursive: true, mode: 448 });
     import_local_auth3.default.protectOrCheck(this.directory, true, true);
-    const helper = import_node_path10.default.join(this.directory, `verify-owner-${hash}`);
-    if (!import_node_fs5.default.existsSync(helper)) {
-      const temporary = `${helper}-${(0, import_node_crypto13.randomBytes)(8).toString("hex")}`;
+    const helper = import_node_path11.default.join(this.directory, `verify-owner-${hash}`);
+    if (!import_node_fs6.default.existsSync(helper)) {
+      const temporary = `${helper}-${(0, import_node_crypto14.randomBytes)(8).toString("hex")}`;
       let stage = "compiler";
       try {
         await this.executeMac("/usr/bin/xcrun", ["--find", "swiftc"], { timeout: 1e4, maxBuffer: 4096, signal: this.controller?.signal });
         stage = "compile";
         await this.executeMac("/usr/bin/xcrun", ["swiftc", source, "-O", "-o", temporary], { timeout: 6e4, maxBuffer: 64 * 1024, signal: this.controller?.signal });
         stage = "install";
-        import_node_fs5.default.chmodSync(temporary, 448);
-        import_node_fs5.default.renameSync(temporary, helper);
+        import_node_fs6.default.chmodSync(temporary, 448);
+        import_node_fs6.default.renameSync(temporary, helper);
       } catch (error2) {
         if (error2.name === "AbortError") throw manualError("OWNER_HELPER_CANCELLED", "系统认证组件准备已取消，请重试。", 503);
         if (stage === "compiler") {
@@ -61888,10 +61942,10 @@ var ManualOwnerVerification = class {
         const exit = Number.isInteger(error2.code) ? `（退出码 ${error2.code}）` : "";
         throw manualError("OWNER_HELPER_COMPILE_FAILED", `Swift 编译认证组件失败${exit}。编译器已找到，请检查系统 SDK 与命令行工具是否匹配。`, 503);
       } finally {
-        import_node_fs5.default.rmSync(temporary, { force: true });
+        import_node_fs6.default.rmSync(temporary, { force: true });
       }
     }
-    const stat = import_node_fs5.default.lstatSync(helper);
+    const stat = import_node_fs6.default.lstatSync(helper);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.uid !== process.getuid() || (stat.mode & 511) !== 448) {
       throw manualError("OWNER_HELPER_UNSAFE", "系统认证组件的权限无效。", 503);
     }
@@ -61935,7 +61989,7 @@ var ManualOwnerVerification = class {
   }
   async verify() {
     if (!this.status().supported) throw manualError("OWNER_VERIFICATION_UNSUPPORTED", this.status().message, 503);
-    const nonce = (0, import_node_crypto13.randomBytes)(32).toString("hex");
+    const nonce = (0, import_node_crypto14.randomBytes)(32).toString("hex");
     const controller = new AbortController();
     if (this.preparing) await this.preparing;
     this.controller = controller;
@@ -61969,12 +62023,12 @@ var ManualOwnerVerification = class {
 
 // manual-mongodb.js
 var import_ssh22 = __toESM(require_lib4(), 1);
-var import_node_crypto15 = require("node:crypto");
+var import_node_crypto16 = require("node:crypto");
 
 // ssh-connection-supervisor.js
 var import_node_events = require("node:events");
 var import_promises4 = __toESM(require("node:fs/promises"), 1);
-var import_node_crypto14 = require("node:crypto");
+var import_node_crypto15 = require("node:crypto");
 var import_ssh2 = __toESM(require_lib4(), 1);
 
 // channel-scheduler.js
@@ -62289,7 +62343,7 @@ var SshConnectionSupervisor = class extends import_node_events.EventEmitter {
       keepaliveInterval: this.keepaliveIntervalMs,
       keepaliveCountMax: this.keepaliveCountMax,
       hostVerifier: (key) => {
-        const fingerprint = `SHA256:${(0, import_node_crypto14.createHash)("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
+        const fingerprint = `SHA256:${(0, import_node_crypto15.createHash)("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
         const matched = fingerprints.includes(fingerprint);
         this.hostVerification = { status: matched ? "verified" : "mismatch", observedFingerprint: fingerprint };
         if (!matched) this.hostVerificationError = operationError(`server host key does not match trusted fingerprints; observed ${fingerprint}`, {
@@ -62641,7 +62695,7 @@ function normalizeManualMongo(value, existing) {
 
 // manual-mongodb-runtime.js
 function manualMongoRemote(config, shellFingerprint) {
-  const fs16 = require("fs"), crypto2 = require("crypto");
+  const fs17 = require("fs"), crypto2 = require("crypto");
   const fail5 = (code) => {
     const error2 = new Error(code);
     error2.code = code;
@@ -62650,7 +62704,7 @@ function manualMongoRemote(config, shellFingerprint) {
   function connection() {
     let file;
     try {
-      file = JSON.parse(fs16.readFileSync(config.configPath, "utf8"));
+      file = JSON.parse(fs17.readFileSync(config.configPath, "utf8"));
     } catch (_) {
       fail5("MANUAL_DB_PROFILE_REQUIRED");
     }
@@ -62916,8 +62970,8 @@ function name(value, database = false) {
   return value;
 }
 function normalizeManualQuery(body) {
-  const allowed = ["operation", "connectionId", "database", "collection", "filter", "sort", "pageSize", "cursor", "after"];
-  if (!object2(body) || Object.keys(body).some((key) => !allowed.includes(key)) || !["databases", "collections", "indexes", "find", "next"].includes(body.operation)) throw databaseError("MANUAL_DB_REQUEST_INVALID");
+  const allowed2 = ["operation", "connectionId", "database", "collection", "filter", "sort", "pageSize", "cursor", "after"];
+  if (!object2(body) || Object.keys(body).some((key) => !allowed2.includes(key)) || !["databases", "collections", "indexes", "find", "next"].includes(body.operation)) throw databaseError("MANUAL_DB_REQUEST_INVALID");
   const result = { operation: body.operation, pageSize: body.pageSize ?? 30 };
   if (!Number.isInteger(result.pageSize) || result.pageSize < 1 || result.pageSize > 100) throw databaseError("MANUAL_DB_REQUEST_INVALID");
   if (body.operation === "next") {
@@ -62956,7 +63010,7 @@ function openManualDatabase(instance2, { ClientClass = import_ssh22.Client } = {
   const client = new ClientClass();
   const supervisor = new SshConnectionSupervisor({ ssh: { ...instance2, readyTimeout: 15e3 } });
   let stream, closed = false, buffer = Buffer.alloc(0), pending;
-  const id = (0, import_node_crypto15.randomUUID)();
+  const id = (0, import_node_crypto16.randomUUID)();
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => {
     resolveReady = resolve;
@@ -63041,7 +63095,7 @@ function openManualDatabase(instance2, { ClientClass = import_ssh22.Client } = {
       if (closed) throw databaseError("MANUAL_DB_CLOSED", 409);
       if (pending) throw databaseError("MANUAL_DB_BUSY", 409);
       return new Promise((resolve, reject) => {
-        const requestId = (0, import_node_crypto15.randomUUID)();
+        const requestId = (0, import_node_crypto16.randomUUID)();
         const timer = setTimeout(() => fail5(databaseError("MANUAL_DB_TIMEOUT", 504)), 25e3);
         const done = (callback) => (value) => {
           clearTimeout(timer);
@@ -63135,7 +63189,7 @@ function openManualTerminal(instance2, options) {
 }
 
 // manual-workbench.js
-var moduleDirectory2 = typeof __dirname === "string" ? __dirname : import_node_path11.default.dirname((0, import_node_url3.fileURLToPath)(void 0));
+var moduleDirectory2 = typeof __dirname === "string" ? __dirname : import_node_path12.default.dirname((0, import_node_url3.fileURLToPath)(void 0));
 var ASSETS = /* @__PURE__ */ new Set(["manual.html", "manual.js", "manual.css", "ui.css", "ui.js", "manual-database.js", "vendor/xterm.js", "vendor/xterm.css", "vendor/addon-fit.js"]);
 var IDLE_MS = 15 * 6e4;
 var MAX_SESSION_MS = 8 * 60 * 6e4;
@@ -63149,13 +63203,13 @@ var SSH_MESSAGES = {
   MANUAL_SHELL_FAILED: "远端交互式 Shell 无法启动或已断开。"
 };
 function digest2(instance2) {
-  return (0, import_node_crypto16.createHash)("sha256").update(JSON.stringify(instance2)).digest("hex");
+  return (0, import_node_crypto17.createHash)("sha256").update(JSON.stringify(instance2)).digest("hex");
 }
 function target(instance2) {
   return { id: instance2.id, name: instance2.name, host: instance2.host, port: instance2.port, username: instance2.username };
 }
-function assertFields(body, allowed) {
-  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !allowed.includes(key))) {
+function assertFields(body, allowed2) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !allowed2.includes(key))) {
     throw manualError("MANUAL_REQUEST_INVALID", "请求包含不支持的字段。");
   }
 }
@@ -63189,9 +63243,9 @@ var ManualWorkbench = class {
   constructor({ registry, dataDirectory, lifecycle, ...options }) {
     this.registry = registry;
     this.lifecycle = lifecycle;
-    this.directory = import_node_path11.default.join(dataDirectory, ".remote-debug", "manual-admin");
+    this.directory = import_node_path12.default.join(dataDirectory, ".remote-debug", "manual-admin");
     this.store = options.store || new ManualAdminStore(this.directory);
-    this.ownerVerification = options.ownerVerification || new ManualOwnerVerification(import_node_path11.default.join(this.directory, "native"));
+    this.ownerVerification = options.ownerVerification || new ManualOwnerVerification(import_node_path12.default.join(this.directory, "native"));
     this.openTerminal = options.openTerminal || openManualTerminal;
     this.openDatabase = options.openDatabase || openManualDatabase;
     this.riskReview = options.riskReview;
@@ -63214,17 +63268,17 @@ var ManualWorkbench = class {
   audit(event2, session = {}, metadata = {}) {
     const entry2 = { time: new Date(this.now()).toISOString(), event: event2, sessionId: session.id, instanceId: session.instanceId, username: session.username, ...metadata };
     this.store.protectDirectory();
-    const logPath = import_node_path11.default.join(this.directory, "sessions.jsonl");
-    if (import_node_fs6.default.existsSync(logPath)) {
+    const logPath = import_node_path12.default.join(this.directory, "sessions.jsonl");
+    if (import_node_fs7.default.existsSync(logPath)) {
       import_local_auth4.default.protectOrCheck(logPath, false, false);
-      if (import_node_fs6.default.lstatSync(logPath).nlink !== 1) throw manualError("ADMIN_STORAGE_INVALID", "审计文件无效。", 503);
+      if (import_node_fs7.default.lstatSync(logPath).nlink !== 1) throw manualError("ADMIN_STORAGE_INVALID", "审计文件无效。", 503);
     }
-    const fd = import_node_fs6.default.openSync(logPath, import_node_fs6.default.constants.O_WRONLY | import_node_fs6.default.constants.O_APPEND | import_node_fs6.default.constants.O_CREAT | (import_node_fs6.default.constants.O_NOFOLLOW || 0), 384);
+    const fd = import_node_fs7.default.openSync(logPath, import_node_fs7.default.constants.O_WRONLY | import_node_fs7.default.constants.O_APPEND | import_node_fs7.default.constants.O_CREAT | (import_node_fs7.default.constants.O_NOFOLLOW || 0), 384);
     try {
-      if (import_node_fs6.default.fstatSync(fd).nlink !== 1) throw manualError("ADMIN_STORAGE_INVALID", "审计文件无效。", 503);
-      import_node_fs6.default.writeSync(fd, JSON.stringify(entry2) + "\n");
+      if (import_node_fs7.default.fstatSync(fd).nlink !== 1) throw manualError("ADMIN_STORAGE_INVALID", "审计文件无效。", 503);
+      import_node_fs7.default.writeSync(fd, JSON.stringify(entry2) + "\n");
     } finally {
-      import_node_fs6.default.closeSync(fd);
+      import_node_fs7.default.closeSync(fd);
     }
     import_local_auth4.default.protectOrCheck(logPath, false, true);
   }
@@ -63280,8 +63334,8 @@ var ManualWorkbench = class {
     const instance2 = this.instance(body.instanceId);
     this.prune();
     if (this.sessions.size >= 8) throw manualError("MANUAL_SESSION_LIMIT", "最多同时打开 8 个人工会话。", 409);
-    const token = (0, import_node_crypto16.randomBytes)(32).toString("hex");
-    const session = { id: (0, import_node_crypto16.randomUUID)(), username: body.username, instanceId: instance2.id, fingerprint: digest2(instance2), createdAt: this.now(), lastInputAt: this.now(), socket: null };
+    const token = (0, import_node_crypto17.randomBytes)(32).toString("hex");
+    const session = { id: (0, import_node_crypto17.randomUUID)(), username: body.username, instanceId: instance2.id, fingerprint: digest2(instance2), createdAt: this.now(), lastInputAt: this.now(), socket: null };
     this.audit("login", session);
     this.sessions.set(token, session);
     this.keepAlive(session);
@@ -63331,7 +63385,7 @@ var ManualWorkbench = class {
     if (session[kind === "database" ? "databaseSocket" : "socket"]) throw manualError("MANUAL_TERMINAL_EXISTS", "此会话已有终端，请先断开。", 409);
     if (kind === "database" && !session.databaseTarget) throw databaseError("MANUAL_DB_NOT_CONNECTED", 409);
     for (const [ticket2, value] of this.tickets) if (value.token === token && value.kind === kind) this.tickets.delete(ticket2);
-    const ticket = (0, import_node_crypto16.randomBytes)(32).toString("hex");
+    const ticket = (0, import_node_crypto17.randomBytes)(32).toString("hex");
     this.tickets.set(ticket, { token, kind, connectionId: session.database?.id, expiresAt: this.now() + 1e4 });
     return { ok: true, ticket };
   }
@@ -63406,7 +63460,7 @@ var ManualWorkbench = class {
     });
     app.use("/api/database", import_express2.default.json({ limit: "900kb", strict: true }));
     app.use(import_express2.default.json({ limit: "8kb", strict: true }));
-    const publicDirectory = import_node_path11.default.join(moduleDirectory2, "public");
+    const publicDirectory = import_node_path12.default.join(moduleDirectory2, "public");
     app.get("/", (_request, response) => response.sendFile("manual.html", { root: publicDirectory }));
     app.get("/assets/{*asset}", (request, response) => {
       const asset = request.params.asset.join("/");
@@ -63664,7 +63718,7 @@ var ManualWorkbench = class {
       const input = validateReplacement(request.body);
       const token = this.bearer(request), session = this.getSession(token);
       await this.databaseRequest(token, request.body.connectionId, { operation: "check" });
-      const planId = (0, import_node_crypto16.randomBytes)(32).toString("hex");
+      const planId = (0, import_node_crypto17.randomBytes)(32).toString("hex");
       session.databasePlan = { ...input, planId, connectionId: session.database.id, expiresAt: this.now() + 6e4 };
       this.audit("database-write-prepared", session, { database: input.database, collection: input.collection, connectionId: session.database.id, action: "replaceOne" });
       response.json({ ok: true, planId, target: this.databaseTarget(session), database: input.database, collection: input.collection, action: "replaceOne", confirmation: "确认替换此文档", expiresInMs: 6e4 });
@@ -63877,7 +63931,7 @@ function installManualManagerRoutes(app, workbench) {
 
 // local-sandbox.js
 var import_promises5 = __toESM(require("node:fs/promises"), 1);
-var import_node_path12 = __toESM(require("node:path"), 1);
+var import_node_path13 = __toESM(require("node:path"), 1);
 function sandboxError(message, code = "SANDBOX_PATH_REJECTED") {
   return Object.assign(new Error(message), { code, statusCode: 400, retriable: false });
 }
@@ -63891,8 +63945,8 @@ function redactSandboxLog(value, depth = 0) {
 async function inspectLocalSandbox(dataDir, instanceId2, input) {
   if (!["status", "export"].includes(input.action)) throw sandboxError("local sandbox supports status and bounded audit export only", "SANDBOX_ACTION_INVALID");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(instanceId2)) throw sandboxError("invalid instance id");
-  const root = import_node_path12.default.resolve(dataDir, ".remote-debug", "instances");
-  const directory = import_node_path12.default.join(root, instanceId2);
+  const root = import_node_path13.default.resolve(dataDir, ".remote-debug", "instances");
+  const directory = import_node_path13.default.join(root, instanceId2);
   for (const item of [root, directory]) {
     try {
       const stat = await import_promises5.default.lstat(item);
@@ -63902,12 +63956,12 @@ async function inspectLocalSandbox(dataDir, instanceId2, input) {
       throw error2;
     }
   }
-  const relativeRoot = import_node_path12.default.relative(await import_promises5.default.realpath(dataDir), await import_promises5.default.realpath(root));
-  if (relativeRoot.startsWith("..") || import_node_path12.default.isAbsolute(relativeRoot)) throw sandboxError("local sandbox root escapes the data directory");
-  if (import_node_path12.default.dirname(await import_promises5.default.realpath(directory)) !== await import_promises5.default.realpath(root)) throw sandboxError("instance directory escapes the local sandbox");
+  const relativeRoot = import_node_path13.default.relative(await import_promises5.default.realpath(dataDir), await import_promises5.default.realpath(root));
+  if (relativeRoot.startsWith("..") || import_node_path13.default.isAbsolute(relativeRoot)) throw sandboxError("local sandbox root escapes the data directory");
+  if (import_node_path13.default.dirname(await import_promises5.default.realpath(directory)) !== await import_promises5.default.realpath(root)) throw sandboxError("instance directory escapes the local sandbox");
   const files = [];
   for (const name2 of ["audit.jsonl", "memory.json"]) {
-    const file = import_node_path12.default.join(directory, name2);
+    const file = import_node_path13.default.join(directory, name2);
     try {
       const stat = await import_promises5.default.lstat(file);
       if (stat.isSymbolicLink() || !stat.isFile()) throw sandboxError("sandbox file is not a regular file");
@@ -63921,7 +63975,7 @@ async function inspectLocalSandbox(dataDir, instanceId2, input) {
   const metadata = files.find((file) => file.name === "audit.jsonl");
   if (!metadata) return { instanceId: instanceId2, records: [], scannedBytes: 0 };
   const start = Math.max(0, metadata.bytes - 65536);
-  const handle = await import_promises5.default.open(import_node_path12.default.join(directory, metadata.name), "r");
+  const handle = await import_promises5.default.open(import_node_path13.default.join(directory, metadata.name), "r");
   const buffer = Buffer.alloc(Math.min(metadata.bytes, 65536));
   try {
     await handle.read(buffer, 0, buffer.length, start);
@@ -63941,7 +63995,7 @@ async function inspectLocalSandbox(dataDir, instanceId2, input) {
 }
 
 // output-preview.js
-var import_node_crypto17 = require("node:crypto");
+var import_node_crypto18 = require("node:crypto");
 var MAX_WIRE_BYTES = 8 * 1024 * 1024;
 var UUID2 = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 var INSTANCE = /^[a-zA-Z0-9._-]{1,128}$/;
@@ -63966,7 +64020,7 @@ function validate(input) {
   return { message, payload };
 }
 function createOutputPreviewStore({ maxInstanceBytes = 10 * 1024 * 1024, maxBytes = 50 * 1024 * 1024, maxInstanceEvents = 100, maxEvents = 500 } = {}) {
-  const epoch = (0, import_node_crypto17.randomUUID)(), records = /* @__PURE__ */ new Map(), listeners = /* @__PURE__ */ new Set();
+  const epoch = (0, import_node_crypto18.randomUUID)(), records = /* @__PURE__ */ new Map(), listeners = /* @__PURE__ */ new Set();
   let sequence = 0, bytes = 0, lastEvicted = 0;
   function evict(id) {
     const entry2 = records.get(id);
@@ -64087,9 +64141,9 @@ function installOutputPreviewRoutes(app, store, registry) {
 
 // final-results.js
 var import_promises6 = __toESM(require("node:fs/promises"), 1);
-var import_node_fs7 = require("node:fs");
-var import_node_path13 = __toESM(require("node:path"), 1);
-var import_node_crypto18 = require("node:crypto");
+var import_node_fs8 = require("node:fs");
+var import_node_path14 = __toESM(require("node:path"), 1);
+var import_node_crypto19 = require("node:crypto");
 var import_local_auth5 = __toESM(require_local_auth(), 1);
 
 // ../plugins/remote-debug-agent/final-results.js
@@ -64155,7 +64209,7 @@ var MAX_FILE = 4 * 1024 * 1024;
 var MAX_TASK = 8 * 1024 * 1024;
 var MAX_FILES = 32;
 var MAX_TASKS = 1e4;
-var digest3 = (data) => (0, import_node_crypto18.createHash)("sha256").update(data).digest("hex");
+var digest3 = (data) => (0, import_node_crypto19.createHash)("sha256").update(data).digest("hex");
 var fail3 = (code, statusCode = 400) => Object.assign(new Error(code), { code, statusCode, retriable: false });
 function object3(value, keys) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((key) => !keys.includes(key))) throw fail3("FINAL_RESULT_INVALID");
@@ -64180,9 +64234,9 @@ function validateReferences(references) {
 }
 var FinalResultStore = class {
   constructor({ root, sanitize, now = () => /* @__PURE__ */ new Date(), maxFileBytes = MAX_FILE, maxTaskBytes = MAX_TASK } = {}) {
-    if (!root || !import_node_path13.default.isAbsolute(root) || import_node_path13.default.resolve(root) === import_node_path13.default.parse(import_node_path13.default.resolve(root)).root) throw fail3("FINAL_RESULT_ROOT_INVALID");
-    this.root = import_node_path13.default.resolve(root);
-    this.stageRoot = import_node_path13.default.join(import_node_path13.default.dirname(this.root), `.${import_node_path13.default.basename(this.root)}-final-staging`);
+    if (!root || !import_node_path14.default.isAbsolute(root) || import_node_path14.default.resolve(root) === import_node_path14.default.parse(import_node_path14.default.resolve(root)).root) throw fail3("FINAL_RESULT_ROOT_INVALID");
+    this.root = import_node_path14.default.resolve(root);
+    this.stageRoot = import_node_path14.default.join(import_node_path14.default.dirname(this.root), `.${import_node_path14.default.basename(this.root)}-final-staging`);
     this.sanitize = sanitize || ((value) => createOutputGuard().sanitize(value).value);
     this.now = now;
     this.maxFileBytes = maxFileBytes;
@@ -64203,12 +64257,12 @@ var FinalResultStore = class {
     if (stat.isSymbolicLink() || !stat.isDirectory() || typeof process.getuid === "function" && stat.uid !== process.getuid()) throw fail3("FINAL_RESULT_PATH_REJECTED", 409);
     if (create && process.platform !== "win32") await import_promises6.default.chmod(directory, 448);
     if (create && process.platform === "win32") import_local_auth5.default.protectOrCheck(directory, true, true);
-    if (created) await this.syncDirectory(import_node_path13.default.dirname(directory));
+    if (created) await this.syncDirectory(import_node_path14.default.dirname(directory));
     return directory;
   }
   async base(create = false) {
-    if (create) await import_promises6.default.mkdir(import_node_path13.default.dirname(this.root), { recursive: true, mode: 448 });
-    const parent = await import_promises6.default.realpath(import_node_path13.default.dirname(this.root));
+    if (create) await import_promises6.default.mkdir(import_node_path14.default.dirname(this.root), { recursive: true, mode: 448 });
+    const parent = await import_promises6.default.realpath(import_node_path14.default.dirname(this.root));
     if (this.parent && parent !== this.parent) throw fail3("FINAL_RESULT_PATH_REJECTED", 409);
     this.parent = parent;
     return this.directory(this.root, create);
@@ -64217,14 +64271,14 @@ var FinalResultStore = class {
     identity(instanceId2);
     let directory = await this.base(create);
     for (const segment of instanceId2 === null ? ["manager", "tasks"] : ["instances", instanceId2, "tasks"]) {
-      directory = await this.directory(import_node_path13.default.join(directory, segment), create);
+      directory = await this.directory(import_node_path14.default.join(directory, segment), create);
     }
     return directory;
   }
   async readFile(file, maxBytes) {
     const stat = await import_promises6.default.lstat(file);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size > maxBytes) throw fail3("FINAL_RESULT_PATH_REJECTED", 409);
-    const handle = await import_promises6.default.open(file, import_node_fs7.constants.O_RDONLY | (import_node_fs7.constants.O_NOFOLLOW || 0));
+    const handle = await import_promises6.default.open(file, import_node_fs8.constants.O_RDONLY | (import_node_fs8.constants.O_NOFOLLOW || 0));
     try {
       const opened = await handle.stat();
       if (!opened.isFile() || opened.nlink !== 1 || opened.ino !== stat.ino || opened.dev !== stat.dev || opened.size > maxBytes) throw fail3("FINAL_RESULT_PATH_REJECTED", 409);
@@ -64313,17 +64367,17 @@ var FinalResultStore = class {
     const tasks = await this.tasksDirectory(instanceId2, true);
     if ((await import_promises6.default.readdir(tasks)).length >= MAX_TASKS) throw fail3("FINAL_RESULT_CAPACITY", 507);
     await this.directory(this.stageRoot, true);
-    const stage = await import_promises6.default.mkdtemp(import_node_path13.default.join(this.stageRoot, "publish-"));
+    const stage = await import_promises6.default.mkdtemp(import_node_path14.default.join(this.stageRoot, "publish-"));
     try {
       const files = [];
       for (const item of normalized.artifacts) {
-        await this.directory(import_node_path13.default.join(stage, item.category), true);
-        const artifactId = (0, import_node_crypto18.randomUUID)();
+        await this.directory(import_node_path14.default.join(stage, item.category), true);
+        const artifactId = (0, import_node_crypto19.randomUUID)();
         const relativePath = `${item.category}/${artifactId}.${FORMATS[item.format]}`;
-        await this.writeFile(import_node_path13.default.join(stage, relativePath), item.encoding === "binary" ? Buffer.from(item.content, "base64") : item.content);
+        await this.writeFile(import_node_path14.default.join(stage, relativePath), item.encoding === "binary" ? Buffer.from(item.content, "base64") : item.content);
         files.push({ artifactId, category: item.category, format: item.format, encoding: item.encoding, name: item.name, relativePath, bytes: item.bytes, sha256: item.sha256 });
       }
-      for (const category of new Set(files.map((file) => file.category))) await this.syncDirectory(import_node_path13.default.join(stage, category));
+      for (const category of new Set(files.map((file) => file.category))) await this.syncDirectory(import_node_path14.default.join(stage, category));
       const manifest = {
         version: 1,
         taskId,
@@ -64339,10 +64393,10 @@ var FinalResultStore = class {
         totalBytes: normalized.totalBytes,
         files
       };
-      await this.writeFile(import_node_path13.default.join(stage, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+      await this.writeFile(import_node_path14.default.join(stage, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
       await this.syncDirectory(stage);
       try {
-        await import_promises6.default.rename(stage, import_node_path13.default.join(tasks, taskId));
+        await import_promises6.default.rename(stage, import_node_path14.default.join(tasks, taskId));
       } catch (error2) {
         if (!["EEXIST", "ENOTEMPTY"].includes(error2.code)) throw error2;
         const winner = await this.getFinalResult(instanceId2, taskId);
@@ -64388,8 +64442,8 @@ var FinalResultStore = class {
     if (!UUID3.test(taskId)) throw fail3("FINAL_RESULT_INVALID");
     try {
       const tasks = await this.tasksDirectory(instanceId2);
-      const directory = await this.directory(import_node_path13.default.join(tasks, taskId));
-      const bytes = await this.readFile(import_node_path13.default.join(directory, "manifest.json"), 128 * 1024);
+      const directory = await this.directory(import_node_path14.default.join(tasks, taskId));
+      const bytes = await this.readFile(import_node_path14.default.join(directory, "manifest.json"), 128 * 1024);
       let manifest;
       try {
         manifest = JSON.parse(bytes.toString("utf8"));
@@ -64465,11 +64519,11 @@ var FinalResultStore = class {
     const file = manifest.files.find((item) => item.artifactId === artifactId);
     if (!file) throw fail3("FINAL_RESULT_NOT_FOUND", 404);
     const tasks = await this.tasksDirectory(instanceId2);
-    const task = await this.directory(import_node_path13.default.join(tasks, taskId));
-    await this.directory(import_node_path13.default.join(task, file.category));
+    const task = await this.directory(import_node_path14.default.join(tasks, taskId));
+    await this.directory(import_node_path14.default.join(task, file.category));
     let content;
     try {
-      content = await this.readFile(import_node_path13.default.join(task, file.relativePath), this.maxFileBytes);
+      content = await this.readFile(import_node_path14.default.join(task, file.relativePath), this.maxFileBytes);
     } catch (error2) {
       if (error2.code === "ENOENT") throw fail3("FINAL_RESULT_CORRUPT", 409);
       throw error2;
@@ -64482,8 +64536,8 @@ var FinalResultStore = class {
       await this.getFinalResult(instanceId2, taskId);
       const tasks = await this.tasksDirectory(instanceId2);
       await this.directory(this.stageRoot, true);
-      const trash = import_node_path13.default.join(this.stageRoot, `delete-${(0, import_node_crypto18.randomUUID)()}`);
-      await import_promises6.default.rename(import_node_path13.default.join(tasks, taskId), trash);
+      const trash = import_node_path14.default.join(this.stageRoot, `delete-${(0, import_node_crypto19.randomUUID)()}`);
+      await import_promises6.default.rename(import_node_path14.default.join(tasks, taskId), trash);
       await this.syncDirectory(tasks);
       await import_promises6.default.rm(trash, { recursive: true, force: true });
       return { taskId, removed: true };
@@ -64553,15 +64607,15 @@ function installFinalResultRoutes(app, { root, registry, store } = {}) {
 }
 
 // server.js
-var import_node_crypto26 = require("node:crypto");
+var import_node_crypto27 = require("node:crypto");
 var import_promises9 = __toESM(require("node:fs/promises"), 1);
-var import_node_path18 = __toESM(require("node:path"), 1);
+var import_node_path19 = __toESM(require("node:path"), 1);
 var import_node_perf_hooks = require("node:perf_hooks");
 var import_node_url5 = require("node:url");
 var import_environment_report = __toESM(require_environment_report(), 1);
 
 // activity.js
-var import_node_crypto19 = require("node:crypto");
+var import_node_crypto20 = require("node:crypto");
 var import_node_events2 = require("node:events");
 var DEFAULT_MAX_EVENTS = 200;
 var DEFAULT_PREVIEW_CHARS = 4e3;
@@ -64592,7 +64646,7 @@ function createActivityLog(options = {}) {
   const events = [];
   function publish(event2) {
     const entry2 = {
-      id: (0, import_node_crypto19.randomUUID)(),
+      id: (0, import_node_crypto20.randomUUID)(),
       time: (/* @__PURE__ */ new Date()).toISOString(),
       ...event2
     };
@@ -64636,11 +64690,11 @@ function createActivityLog(options = {}) {
 }
 
 // mongodb-sandbox-access.js
-var import_node_crypto20 = require("node:crypto");
+var import_node_crypto21 = require("node:crypto");
 
 // mongodb-sandbox-access-runtime.js
 async function sandboxAccessRuntime(request, config, marker) {
-  const fs16 = require("fs"), path23 = require("path"), crypto2 = require("crypto");
+  const fs17 = require("fs"), path24 = require("path"), crypto2 = require("crypto");
   const URLSearchParams = require("url").URLSearchParams;
   const collection = "__remote_debug_bulk_receipts";
   let client, managerClient, plan, lockFd, lockPath, temporary;
@@ -64688,34 +64742,34 @@ async function sandboxAccessRuntime(request, config, marker) {
     });
   }
   function regular2(file, privateFile) {
-    const stat = fs16.lstatSync(file);
-    if (!stat.isFile() || stat.isSymbolicLink() || fs16.realpathSync(file) !== file || stat.size > (privateFile ? 65536 : 4 * 1024 * 1024) || privateFile && (stat.mode & 63 || stat.uid !== process.getuid())) fail5("SANDBOX_SETUP_FILE_UNSAFE");
+    const stat = fs17.lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || fs17.realpathSync(file) !== file || stat.size > (privateFile ? 65536 : 4 * 1024 * 1024) || privateFile && (stat.mode & 63 || stat.uid !== process.getuid())) fail5("SANDBOX_SETUP_FILE_UNSAFE");
     return stat;
   }
   function directory(dir) {
-    if (!fs16.existsSync(dir)) fs16.mkdirSync(dir, { mode: 448 });
-    const stat = fs16.lstatSync(dir);
-    if (!stat.isDirectory() || stat.isSymbolicLink() || fs16.realpathSync(dir) !== dir || stat.mode & 63 || stat.uid !== process.getuid()) fail5("SANDBOX_SETUP_STORAGE_UNSAFE");
+    if (!fs17.existsSync(dir)) fs17.mkdirSync(dir, { mode: 448 });
+    const stat = fs17.lstatSync(dir);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || fs17.realpathSync(dir) !== dir || stat.mode & 63 || stat.uid !== process.getuid()) fail5("SANDBOX_SETUP_STORAGE_UNSAFE");
   }
   function atomic(file, value, owner) {
     const suffix = crypto2.randomBytes(8).toString("hex");
     temporary = file + "." + suffix + ".tmp";
-    const fd = fs16.openSync(temporary, "wx", 384);
+    const fd = fs17.openSync(temporary, "wx", 384);
     try {
-      fs16.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n", "utf8");
-      if (owner) fs16.fchownSync(fd, owner.uid, owner.gid);
-      fs16.fchmodSync(fd, 384);
-      fs16.fsyncSync(fd);
+      fs17.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n", "utf8");
+      if (owner) fs17.fchownSync(fd, owner.uid, owner.gid);
+      fs17.fchmodSync(fd, 384);
+      fs17.fsyncSync(fd);
     } finally {
-      fs16.closeSync(fd);
+      fs17.closeSync(fd);
     }
-    fs16.renameSync(temporary, file);
+    fs17.renameSync(temporary, file);
     temporary = null;
-    const directoryFd = fs16.openSync(path23.dirname(file), "r");
+    const directoryFd = fs17.openSync(path24.dirname(file), "r");
     try {
-      fs16.fsyncSync(directoryFd);
+      fs17.fsyncSync(directoryFd);
     } finally {
-      fs16.closeSync(directoryFd);
+      fs17.closeSync(directoryFd);
     }
   }
   function uriParts(uri) {
@@ -64769,7 +64823,7 @@ async function sandboxAccessRuntime(request, config, marker) {
       return config.configPath.startsWith(root);
     }) || config.receiptsCollection !== collection) fail5("SANDBOX_SETUP_SCOPE_INVALID");
     const stat = regular2(config.configPath, false);
-    const original = fs16.readFileSync(config.configPath, "utf8"), fileConfig = JSON.parse(original);
+    const original = fs17.readFileSync(config.configPath, "utf8"), fileConfig = JSON.parse(original);
     const source = getKey(fileConfig[config.configProfile], config.uriKey), parts = uriParts(source);
     if (!client) client = await connect(source);
     const build = await client.db("admin").command({ buildInfo: 1 }, primary);
@@ -64883,20 +64937,20 @@ async function sandboxAccessRuntime(request, config, marker) {
     };
   }
   try {
-    directory(path23.dirname(config.journalRoot));
+    directory(path24.dirname(config.journalRoot));
     directory(config.journalRoot);
-    const planFile = path23.join(config.journalRoot, request.setupId + ".json");
+    const planFile = path24.join(config.journalRoot, request.setupId + ".json");
     if (request.action === "prepare") {
       const state = await preflight();
       plan = { version: 1, setupId: request.setupId, expiresAt: new Date(Date.now() + 30 * 60 * 1e3).toISOString(), snapshot: state.snapshot };
       plan.planHash = hash(plan);
       plan.status = "prepared";
-      if (fs16.existsSync(planFile)) fail5("SANDBOX_SETUP_PLAN_EXISTS");
-      fs16.writeFileSync(planFile, JSON.stringify(plan), { flag: "wx", mode: 384 });
+      if (fs17.existsSync(planFile)) fail5("SANDBOX_SETUP_PLAN_EXISTS");
+      fs17.writeFileSync(planFile, JSON.stringify(plan), { flag: "wx", mode: 384 });
     } else {
       if (request.confirmation !== "确认配置沙盒") fail5("SANDBOX_SETUP_CONFIRMATION_REQUIRED");
       regular2(planFile, true);
-      plan = JSON.parse(fs16.readFileSync(planFile, "utf8"));
+      plan = JSON.parse(fs17.readFileSync(planFile, "utf8"));
       const body = { version: plan.version, setupId: plan.setupId, expiresAt: plan.expiresAt, snapshot: plan.snapshot };
       if (plan.version !== 1 || plan.setupId !== request.setupId || plan.planHash !== request.planHash || hash(body) !== request.planHash || plan.snapshot.scope !== scope2 || plan.snapshot.passwordConfigHash !== textHash(request.setupId + ":" + config.managementPassword)) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
       if (plan.status !== "completed") {
@@ -64905,7 +64959,7 @@ async function sandboxAccessRuntime(request, config, marker) {
         lockPath = config.configPath + ".rda-sandbox-access.lock";
         phase = "lock";
         try {
-          lockFd = fs16.openSync(lockPath, "wx", 384);
+          lockFd = fs17.openSync(lockPath, "wx", 384);
         } catch (_) {
           fail5("SANDBOX_SETUP_BUSY");
         }
@@ -64936,13 +64990,13 @@ async function sandboxAccessRuntime(request, config, marker) {
         await verifyManager();
         if (state.snapshot.profileNeedsUpdate) {
           phase = "write-config";
-          if (textHash(fs16.readFileSync(config.configPath, "utf8")) !== plan.snapshot.configHash) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
+          if (textHash(fs17.readFileSync(config.configPath, "utf8")) !== plan.snapshot.configHash) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
           const backup = config.configPath + ".before-rda-sandbox-" + request.setupId;
-          fs16.writeFileSync(backup, state.original, { flag: "wx", mode: 384 });
+          fs17.writeFileSync(backup, state.original, { flag: "wx", mode: 384 });
           state.fileConfig[config.managementProfile] = { url: uri };
           atomic(config.configPath, state.fileConfig, state.stat);
         } else if (state.stat.mode & 63) {
-          fs16.chmodSync(config.configPath, 384);
+          fs17.chmodSync(config.configPath, 384);
         }
         phase = "journal-complete";
         plan.status = "completed";
@@ -64961,7 +65015,7 @@ async function sandboxAccessRuntime(request, config, marker) {
       plan.status = "partial";
       plan.errorDiagnostic = diagnostic;
       try {
-        atomic(path23.join(config.journalRoot, request.setupId + ".json"), plan);
+        atomic(path24.join(config.journalRoot, request.setupId + ".json"), plan);
       } catch (_) {
       }
     }
@@ -64969,16 +65023,16 @@ async function sandboxAccessRuntime(request, config, marker) {
     process.exitCode = 1;
   } finally {
     if (temporary) try {
-      fs16.unlinkSync(temporary);
+      fs17.unlinkSync(temporary);
     } catch (_) {
     }
     if (lockFd !== void 0) {
       try {
-        fs16.closeSync(lockFd);
+        fs17.closeSync(lockFd);
       } catch (_) {
       }
       try {
-        fs16.unlinkSync(lockPath);
+        fs17.unlinkSync(lockPath);
       } catch (_) {
       }
     }
@@ -65020,7 +65074,7 @@ function accessSettings(rawConfig, instanceId2) {
   return config;
 }
 function sandboxSettingsHash(rawConfig, instanceId2) {
-  return (0, import_node_crypto20.createHash)("sha256").update(JSON.stringify(accessSettings(rawConfig, instanceId2))).digest("hex");
+  return (0, import_node_crypto21.createHash)("sha256").update(JSON.stringify(accessSettings(rawConfig, instanceId2))).digest("hex");
 }
 function buildSandboxAccessScript(request, rawConfig, instanceId2) {
   return `(${sandboxAccessRuntime.toString()})(${JSON.stringify(request)}, ${JSON.stringify(accessSettings(rawConfig, instanceId2))}, ${JSON.stringify(MONGODB_RESULT_MARKER)});`;
@@ -65030,13 +65084,13 @@ async function runSandboxAccess(input = {}, options = {}) {
   const rawConfig = options.config?.mongodb || options.config || {};
   const instanceId2 = options.instanceId || process.env.REMOTE_DEBUG_INSTANCE_ID || "standalone";
   if (options.expectedSettingsHash && options.expectedSettingsHash !== sandboxSettingsHash(rawConfig, instanceId2)) throw fail4("SANDBOX_SETUP_CONFIG_STALE", "Reload this instance's configuration before preparing or applying sandbox setup");
-  const allowed = action === "prepare" ? ["purpose", "operationId", "timeoutMs", "deadlineAt"] : ["setupId", "planHash", "confirmation", "operationId", "timeoutMs", "deadlineAt"];
-  if (Object.keys(input).some((key) => !allowed.includes(key))) throw fail4("SANDBOX_SETUP_INPUT_INVALID");
+  const allowed2 = action === "prepare" ? ["purpose", "operationId", "timeoutMs", "deadlineAt"] : ["setupId", "planHash", "confirmation", "operationId", "timeoutMs", "deadlineAt"];
+  if (Object.keys(input).some((key) => !allowed2.includes(key))) throw fail4("SANDBOX_SETUP_INPUT_INVALID");
   if (!["prepare", "execute"].includes(action)) throw fail4("SANDBOX_SETUP_ACTION_INVALID");
   if (action === "execute" && (!/^[a-f0-9-]{36}$/.test(input.setupId || "") || !/^[a-f0-9]{64}$/.test(input.planHash || "") || input.confirmation !== "确认配置沙盒")) {
     throw fail4("SANDBOX_SETUP_CONFIRMATION_REQUIRED");
   }
-  const request = action === "prepare" ? { action, setupId: (0, import_node_crypto20.randomUUID)() } : { action, setupId: input.setupId, planHash: input.planHash, confirmation: input.confirmation };
+  const request = action === "prepare" ? { action, setupId: (0, import_node_crypto21.randomUUID)() } : { action, setupId: input.setupId, planHash: input.planHash, confirmation: input.confirmation };
   const script = buildSandboxAccessScript(request, rawConfig, instanceId2);
   if (typeof options.runSSH !== "function") throw fail4("MONGODB_RUNNER_UNAVAILABLE");
   let remote;
@@ -65099,10 +65153,10 @@ function timestamp(value, field) {
 function normalizeLogQuery(input, config) {
   const projects = normalizeLogProjects(config.logs?.projects, config.security.allowedPaths, config.security.sourceRoots);
   const projectId = text(input.projectId, "projectId", 32);
-  const path23 = text(input.path, "path", 4096);
-  if (Boolean(projectId) === Boolean(path23)) throw logInputError("provide exactly one of projectId or path", "INVALID_LOG_QUERY");
+  const path24 = text(input.path, "path", 4096);
+  if (Boolean(projectId) === Boolean(path24)) throw logInputError("provide exactly one of projectId or path", "INVALID_LOG_QUERY");
   if (projectId && !Object.hasOwn(projects, projectId)) throw logInputError(`unknown log project: ${projectId}`, "LOG_PROJECT_NOT_FOUND");
-  if (path23) assertPathAllowed(path23, config.security.allowedPaths);
+  if (path24) assertPathAllowed(path24, config.security.allowedPaths);
   const contains = text(input.contains, "contains");
   const route3 = text(input.route, "route");
   if (route3 && !route3.startsWith("/")) throw logInputError("route must be an exact absolute route", "INVALID_LOG_QUERY");
@@ -65112,7 +65166,7 @@ function normalizeLogQuery(input, config) {
   const toTime = timestamp(input.toTime, "toTime");
   const mode = input.mode || (contains || route3 || level || method || fromTime || toTime ? "search" : "latest");
   if (!LOG_QUERY_CAPABILITIES.modes.includes(mode)) throw logInputError("mode must be latest, search, files, or members", "INVALID_LOG_QUERY");
-  if (mode === "members" && (!path23 || !/\.(?:tar\.gz|tgz)$/i.test(path23))) throw logInputError("members mode requires an exact tar.gz path", "NOT_A_LOG_ARCHIVE");
+  if (mode === "members" && (!path24 || !/\.(?:tar\.gz|tgz)$/i.test(path24))) throw logInputError("members mode requires an exact tar.gz path", "NOT_A_LOG_ARCHIVE");
   if (mode === "latest" && (contains || route3 || level || method || fromTime || toTime)) throw logInputError("use search mode for record filters", "INVALID_LOG_QUERY");
   if (["files", "members"].includes(mode) && (contains || route3 || level || method || fromTime || toTime)) throw logInputError("record filters require search mode", "INVALID_LOG_QUERY");
   const dateFrom = date(input.date || input.dateFrom, "dateFrom");
@@ -65123,10 +65177,10 @@ function normalizeLogQuery(input, config) {
   const memberPath = text(input.memberPath, "memberPath", 4096);
   const memberOffset = input.memberOffset ?? 0;
   if (!Number.isInteger(memberOffset) || memberOffset < 0 || memberOffset > 5e3) throw logInputError("invalid memberOffset", "INVALID_LOG_QUERY");
-  if (memberPath && path23 && !/\.(?:tar\.gz|tgz)$/i.test(path23)) throw logInputError("memberPath requires a tar.gz or tgz archive", "ARCHIVE_MEMBER_NOT_ALLOWED");
+  if (memberPath && path24 && !/\.(?:tar\.gz|tgz)$/i.test(path24)) throw logInputError("memberPath requires a tar.gz or tgz archive", "ARCHIVE_MEMBER_NOT_ALLOWED");
   return {
     projectId,
-    path: path23,
+    path: path24,
     directories: projectId ? projects[projectId].directories : [],
     allowedRoots: config.security.allowedPaths,
     mode,
@@ -67001,9 +67055,9 @@ async function readLog(options = {}) {
 }
 
 // instance-registry.js
-var import_node_fs8 = __toESM(require("node:fs"), 1);
-var import_node_path14 = __toESM(require("node:path"), 1);
-var import_node_crypto21 = require("node:crypto");
+var import_node_fs9 = __toESM(require("node:fs"), 1);
+var import_node_path15 = __toESM(require("node:path"), 1);
+var import_node_crypto22 = require("node:crypto");
 var import_local_auth6 = __toESM(require_local_auth(), 1);
 var REGISTRY_VERSION = 4;
 var DEFAULT_WORKER_PORT_RANGE = { start: 4400, end: 4499 };
@@ -67270,7 +67324,7 @@ function normalizeMongoSettings(input, existing) {
   return normalized;
 }
 function normalizeInstance(input, existing = {}) {
-  const id = input.id || existing.id || slugify(input.name || input.host || (0, import_node_crypto21.randomUUID)());
+  const id = input.id || existing.id || slugify(input.name || input.host || (0, import_node_crypto22.randomUUID)());
   assertInstanceId(id);
   const name2 = String(input.name ?? existing.name ?? id).trim();
   if (!name2) {
@@ -67354,18 +67408,18 @@ function hasUnavailablePreferredWorkerPort(rawInstances, manager, managerPort) {
   });
 }
 function registryRootFrom(cwd) {
-  const normalized = import_node_path14.default.resolve(cwd);
-  if (import_node_path14.default.basename(normalized).toLowerCase() === "agent") {
-    return import_node_path14.default.dirname(normalized);
+  const normalized = import_node_path15.default.resolve(cwd);
+  if (import_node_path15.default.basename(normalized).toLowerCase() === "agent") {
+    return import_node_path15.default.dirname(normalized);
   }
   return normalized;
 }
 function defaultRegistryPath(cwd = process.cwd(), env = process.env) {
   if (env.REMOTE_DEBUG_INSTANCE_REGISTRY) {
-    return import_node_path14.default.resolve(env.REMOTE_DEBUG_INSTANCE_REGISTRY);
+    return import_node_path15.default.resolve(env.REMOTE_DEBUG_INSTANCE_REGISTRY);
   }
-  const root = env.REMOTE_DEBUG_PROJECT_ROOT ? import_node_path14.default.resolve(env.REMOTE_DEBUG_PROJECT_ROOT) : registryRootFrom(cwd);
-  return import_node_path14.default.resolve(root, ".remote-debug", "instances.json");
+  const root = env.REMOTE_DEBUG_PROJECT_ROOT ? import_node_path15.default.resolve(env.REMOTE_DEBUG_PROJECT_ROOT) : registryRootFrom(cwd);
+  return import_node_path15.default.resolve(root, ".remote-debug", "instances.json");
 }
 function envDefaultInstance(env, cwd) {
   const dotEnv = loadDotEnv(cwd);
@@ -67480,8 +67534,8 @@ var InstanceRegistry = class {
   load() {
     let registry;
     let shouldWrite = false;
-    if (import_node_fs8.default.existsSync(this.registryPath)) {
-      const raw = JSON.parse(import_node_fs8.default.readFileSync(this.registryPath, "utf8").replace(/^\uFEFF/, ""));
+    if (import_node_fs9.default.existsSync(this.registryPath)) {
+      const raw = JSON.parse(import_node_fs9.default.readFileSync(this.registryPath, "utf8").replace(/^\uFEFF/, ""));
       const rawInstanceCount = Array.isArray(raw.instances) ? raw.instances.length : 0;
       registry = normalizeRegistry(raw, this.cwd, this.env, this.managerPort);
       shouldWrite = raw.version !== REGISTRY_VERSION || !raw.manager || hasUnavailablePreferredWorkerPort(raw.instances, registry.manager, this.managerPort) || rawInstanceCount === 0 && registry.instances.length > 0;
@@ -67495,24 +67549,24 @@ var InstanceRegistry = class {
     return registry;
   }
   save(nextRegistry = this.registry) {
-    import_node_fs8.default.mkdirSync(import_node_path14.default.dirname(this.registryPath), { recursive: true, mode: 448 });
+    import_node_fs9.default.mkdirSync(import_node_path15.default.dirname(this.registryPath), { recursive: true, mode: 448 });
     const containsSecret = nextRegistry.instances.some((instance2) => Boolean(instance2.passphrase || instance2.mongodb?.sandboxManagementPassword));
-    if (containsSecret) import_local_auth6.default.protectOrCheck(import_node_path14.default.dirname(this.registryPath), true, true);
+    if (containsSecret) import_local_auth6.default.protectOrCheck(import_node_path15.default.dirname(this.registryPath), true, true);
     const tempPath = `${this.registryPath}.${process.pid}.${Date.now()}.tmp`;
     try {
-      const fd = import_node_fs8.default.openSync(tempPath, "wx", 384);
+      const fd = import_node_fs9.default.openSync(tempPath, "wx", 384);
       try {
         if (containsSecret) import_local_auth6.default.protectOrCheck(tempPath, false, true);
-        import_node_fs8.default.writeFileSync(fd, `${JSON.stringify(nextRegistry, null, 2)}
+        import_node_fs9.default.writeFileSync(fd, `${JSON.stringify(nextRegistry, null, 2)}
 `);
-        import_node_fs8.default.fsyncSync(fd);
+        import_node_fs9.default.fsyncSync(fd);
       } finally {
-        import_node_fs8.default.closeSync(fd);
+        import_node_fs9.default.closeSync(fd);
       }
-      import_node_fs8.default.renameSync(tempPath, this.registryPath);
+      import_node_fs9.default.renameSync(tempPath, this.registryPath);
       this.registry = nextRegistry;
     } finally {
-      if (import_node_fs8.default.existsSync(tempPath)) import_node_fs8.default.unlinkSync(tempPath);
+      if (import_node_fs9.default.existsSync(tempPath)) import_node_fs9.default.unlinkSync(tempPath);
     }
   }
   managerConfig() {
@@ -67615,7 +67669,7 @@ var InstanceRegistry = class {
 };
 
 // log-jobs.js
-var import_node_crypto22 = require("node:crypto");
+var import_node_crypto23 = require("node:crypto");
 var import_node_string_decoder2 = require("node:string_decoder");
 var import_posix11 = __toESM(require("node:path/posix"), 1);
 var LOG_JOB_DEFAULTS = Object.freeze({
@@ -67632,10 +67686,10 @@ var terminal = /* @__PURE__ */ new Set(["completed", "partial", "stopped", "fail
 var fault = (message, code, statusCode = 400) => operationError(message, { code, statusCode, layer: "logs", phase: "job" });
 var contextFields = ["instanceId", "operationId", "timeoutMs", "deadlineAt"];
 var startFields = ["projectId", "path", "mode", "date", "dateFrom", "dateTo", "fileContains", "memberPath", "memberContains", "contains", "caseSensitive", "route", "method", "level", "fromTime", "toTime", "limit", "maxBytes", "jobTimeoutMs", "cpuPercent", "readBytesPerSecond", "processBytesPerSecond", "batchScanBytes", "stopAfterFile", "_logProjects"];
-function validateFields(input, allowed) {
+function validateFields(input, allowed2) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw logInputError("log task arguments must be an object", "INVALID_LOG_JOB");
   for (const [key, value] of Object.entries(input)) {
-    if (!allowed.includes(key) && !contextFields.includes(key)) throw logInputError(`unknown log task parameter: ${key}`, "INVALID_LOG_JOB");
+    if (!allowed2.includes(key) && !contextFields.includes(key)) throw logInputError(`unknown log task parameter: ${key}`, "INVALID_LOG_JOB");
     if (value === null || value === void 0) throw logInputError(`invalid ${key}`, "INVALID_LOG_JOB");
     if (key === "caseSensitive" && typeof value !== "boolean") throw logInputError("caseSensitive must be boolean", "INVALID_LOG_JOB");
     if (["projectId", "path", "mode", "date", "dateFrom", "dateTo", "fileContains", "memberPath", "memberContains", "contains", "route", "method", "level", "fromTime", "toTime", "stopAfterFile", "jobId", "action"].includes(key) && (typeof value !== "string" || !value.trim() || value.includes("\0"))) throw logInputError(`invalid ${key}`, "INVALID_LOG_JOB");
@@ -67734,7 +67788,7 @@ var LogJobRunner = class {
       }
     }
     const job = {
-      jobId: (0, import_node_crypto22.randomUUID)(),
+      jobId: (0, import_node_crypto23.randomUUID)(),
       status: "queued",
       createdAt: this.now(),
       query,
@@ -67883,7 +67937,7 @@ var LogJobRunner = class {
   }
   async sendControl(job, input) {
     if (!job.channel || job.status === "cancelling") throw fault("log task control channel is not ready", "LOG_JOB_NOT_READY", 409);
-    const requestId = (0, import_node_crypto22.randomUUID)();
+    const requestId = (0, import_node_crypto23.randomUUID)();
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         job.controls.delete(requestId);
@@ -68383,17 +68437,17 @@ var RemoteResourceManager = class extends import_node_events3.EventEmitter {
 
 // worker-manager.js
 var import_node_child_process3 = require("node:child_process");
-var import_node_crypto24 = require("node:crypto");
+var import_node_crypto25 = require("node:crypto");
 var import_promises8 = __toESM(require("node:fs/promises"), 1);
 var import_node_net = __toESM(require("node:net"), 1);
-var import_node_path16 = __toESM(require("node:path"), 1);
+var import_node_path17 = __toESM(require("node:path"), 1);
 var import_node_url4 = require("node:url");
 
 // memory-store.js
-var import_node_crypto23 = require("node:crypto");
-var import_node_fs9 = __toESM(require("node:fs"), 1);
+var import_node_crypto24 = require("node:crypto");
+var import_node_fs10 = __toESM(require("node:fs"), 1);
 var import_promises7 = __toESM(require("node:fs/promises"), 1);
-var import_node_path15 = __toESM(require("node:path"), 1);
+var import_node_path16 = __toESM(require("node:path"), 1);
 var MEMORY_VERSION = 1;
 var MEMORY_STATUSES = /* @__PURE__ */ new Set([
   "missing",
@@ -68418,8 +68472,8 @@ function nowIso3() {
   return (/* @__PURE__ */ new Date()).toISOString();
 }
 function projectRootFrom(cwd) {
-  const normalized = import_node_path15.default.resolve(cwd);
-  return import_node_path15.default.basename(normalized).toLowerCase() === "agent" ? import_node_path15.default.dirname(normalized) : normalized;
+  const normalized = import_node_path16.default.resolve(cwd);
+  return import_node_path16.default.basename(normalized).toLowerCase() === "agent" ? import_node_path16.default.dirname(normalized) : normalized;
 }
 function stableJson(value) {
   if (Array.isArray(value)) {
@@ -68468,7 +68522,7 @@ function sanitizeMemoryValue(value, key = "", depth = 0) {
   return String(value);
 }
 function targetFingerprint(instance2 = {}) {
-  return (0, import_node_crypto23.createHash)("sha256").update(stableJson({
+  return (0, import_node_crypto24.createHash)("sha256").update(stableJson({
     host: instance2.host || "",
     port: instance2.port || 22,
     username: instance2.username || ""
@@ -68483,9 +68537,9 @@ function targetSummary(instance2 = {}) {
 }
 function memoryRootFromOptions(options) {
   if (options.memoryRoot) {
-    return import_node_path15.default.resolve(options.memoryRoot);
+    return import_node_path16.default.resolve(options.memoryRoot);
   }
-  return import_node_path15.default.resolve(projectRootFrom(options.cwd || process.cwd()), ".remote-debug", "instances");
+  return import_node_path16.default.resolve(projectRootFrom(options.cwd || process.cwd()), ".remote-debug", "instances");
 }
 function isObject(value) {
   return value && typeof value === "object" && !Array.isArray(value);
@@ -68793,19 +68847,19 @@ var MemoryStore = class {
     this.records = /* @__PURE__ */ new Map();
   }
   memoryPath(instanceId2) {
-    return import_node_path15.default.resolve(this.root, instanceId2, "memory.json");
+    return import_node_path16.default.resolve(this.root, instanceId2, "memory.json");
   }
   ensureLoaded(instanceId2) {
     if (this.records.has(instanceId2)) {
       return this.records.get(instanceId2);
     }
     const filePath = this.memoryPath(instanceId2);
-    if (!import_node_fs9.default.existsSync(filePath)) {
+    if (!import_node_fs10.default.existsSync(filePath)) {
       this.records.set(instanceId2, null);
       return null;
     }
     try {
-      const parsed = JSON.parse(import_node_fs9.default.readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
+      const parsed = JSON.parse(import_node_fs10.default.readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
       if (parsed?.version !== MEMORY_VERSION || parsed.instanceId !== instanceId2) {
         this.records.set(instanceId2, null);
         return null;
@@ -68833,8 +68887,8 @@ var MemoryStore = class {
   }
   async write(instanceId2, memory2) {
     const filePath = this.memoryPath(instanceId2);
-    await import_promises7.default.mkdir(import_node_path15.default.dirname(filePath), { recursive: true });
-    const tempPath = `${filePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto23.randomUUID)()}.tmp`;
+    await import_promises7.default.mkdir(import_node_path16.default.dirname(filePath), { recursive: true });
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto24.randomUUID)()}.tmp`;
     await import_promises7.default.writeFile(tempPath, `${JSON.stringify(memory2, null, 2)}
 `, "utf8");
     await import_promises7.default.rename(tempPath, filePath);
@@ -69007,7 +69061,7 @@ var MemoryStore = class {
 
 // worker-manager.js
 var moduleFilePath = typeof __filename === "string" ? __filename : (0, import_node_url4.fileURLToPath)(void 0);
-var moduleDirectory3 = typeof __dirname === "string" ? __dirname : import_node_path16.default.dirname(moduleFilePath);
+var moduleDirectory3 = typeof __dirname === "string" ? __dirname : import_node_path17.default.dirname(moduleFilePath);
 var RESTORE_SNAPSHOT_VERSION = 1;
 var RESTORE_SHUTDOWN_REASONS = /* @__PURE__ */ new Set(["lease-expired"]);
 var RESTORE_SNAPSHOT_REASONS = /* @__PURE__ */ new Set(["active-runtime", ...RESTORE_SHUTDOWN_REASONS]);
@@ -69099,17 +69153,17 @@ async function waitForExit(child, timeoutMs) {
   });
 }
 function projectRootFrom2(cwd) {
-  const normalized = import_node_path16.default.resolve(cwd);
-  return import_node_path16.default.basename(normalized).toLowerCase() === "agent" ? import_node_path16.default.dirname(normalized) : normalized;
+  const normalized = import_node_path17.default.resolve(cwd);
+  return import_node_path17.default.basename(normalized).toLowerCase() === "agent" ? import_node_path17.default.dirname(normalized) : normalized;
 }
 function defaultRestoreSnapshotPath(cwd) {
-  return import_node_path16.default.resolve(projectRootFrom2(cwd), ".remote-debug", "manager-runtime.json");
+  return import_node_path17.default.resolve(projectRootFrom2(cwd), ".remote-debug", "manager-runtime.json");
 }
 function defaultRestoreSnapshotDiagnosticPath(cwd) {
-  return import_node_path16.default.resolve(projectRootFrom2(cwd), ".remote-debug", "manager-runtime.last.json");
+  return import_node_path17.default.resolve(projectRootFrom2(cwd), ".remote-debug", "manager-runtime.last.json");
 }
 function configEnv(instance2, port, manager, cwd, memoryInit) {
-  const instanceDir = import_node_path16.default.resolve(projectRootFrom2(cwd), ".remote-debug", "instances", instance2.id);
+  const instanceDir = import_node_path17.default.resolve(projectRootFrom2(cwd), ".remote-debug", "instances", instance2.id);
   return {
     REMOTE_DEBUG_WORKER: "1",
     REMOTE_DEBUG_INSTANCE_ID: instance2.id,
@@ -69121,7 +69175,7 @@ function configEnv(instance2, port, manager, cwd, memoryInit) {
     REMOTE_DEBUG_PRIVATE_KEY_PATH: instance2.privateKeyPath,
     REMOTE_DEBUG_PRIVATE_KEY_PASSPHRASE: instance2.passphrase || "",
     REMOTE_DEBUG_SSH_HOST_KEY_FINGERPRINTS: JSON.stringify(instance2.hostKeyFingerprints || []),
-    REMOTE_DEBUG_AUDIT_LOG: instance2.auditLog || import_node_path16.default.resolve(instanceDir, "audit.jsonl"),
+    REMOTE_DEBUG_AUDIT_LOG: instance2.auditLog || import_node_path17.default.resolve(instanceDir, "audit.jsonl"),
     REMOTE_DEBUG_APPROVED_COMMANDS: instance2.approvedCommands?.enabled ? "1" : "0",
     REMOTE_DEBUG_APPROVED_EXECUTION_TIMEOUT_MS: instance2.approvedCommands?.executionTimeoutMs === void 0 ? "" : String(instance2.approvedCommands.executionTimeoutMs),
     REMOTE_DEBUG_APPROVED_EXECUTION_MAX_TIMEOUT_MS: instance2.approvedCommands?.maxExecutionTimeoutMs === void 0 ? "" : String(instance2.approvedCommands.maxExecutionTimeoutMs),
@@ -69133,13 +69187,13 @@ function configEnv(instance2, port, manager, cwd, memoryInit) {
     REMOTE_DEBUG_SSH_KEEPALIVE_COUNT_MAX: String(manager.sshNetwork.keepaliveCountMax),
     REMOTE_DEBUG_SSH_MAX_BUSINESS_CHANNELS: String(manager.sshNetwork.maxBusinessChannels),
     REMOTE_DEBUG_HEALTH_INTERVAL_MS: String(manager.healthIntervalMs),
-    REMOTE_DEBUG_RUNTIME_STATE_PATH: import_node_path16.default.resolve(instanceDir, ".runtime", "agent-state.json"),
+    REMOTE_DEBUG_RUNTIME_STATE_PATH: import_node_path17.default.resolve(instanceDir, ".runtime", "agent-state.json"),
     REMOTE_DEBUG_RUNTIME_ID: process.env.REMOTE_DEBUG_RUNTIME_ID || "development",
     REMOTE_DEBUG_MEMORY_INIT: memoryInit ? "1" : "0"
   };
 }
 function workerConfigFingerprint(instance2, manager, cwd) {
-  return (0, import_node_crypto24.createHash)("sha256").update(JSON.stringify(configEnv(instance2, 0, manager, cwd, false))).digest("hex");
+  return (0, import_node_crypto25.createHash)("sha256").update(JSON.stringify(configEnv(instance2, 0, manager, cwd, false))).digest("hex");
 }
 function assertMongoConfigurationCurrent(manager, id) {
   const runtime2 = manager.runtime.get(id), instance2 = manager.registry.getInternal(id);
@@ -69164,7 +69218,7 @@ var WorkerManager = class {
     this.managerPort = options.managerPort;
     this.cwd = options.cwd || process.cwd();
     this.nodePath = options.nodePath || process.execPath;
-    this.workerEntryPath = options.workerEntryPath || process.env.REMOTE_DEBUG_WORKER_ENTRY_PATH || import_node_path16.default.resolve(moduleDirectory3, "worker-entry.js");
+    this.workerEntryPath = options.workerEntryPath || process.env.REMOTE_DEBUG_WORKER_ENTRY_PATH || import_node_path17.default.resolve(moduleDirectory3, "worker-entry.js");
     this.forkWorker = options.forkWorker || ((entryPath, forkOptions) => (0, import_node_child_process3.fork)(entryPath, [], forkOptions));
     this.fetchImpl = options.fetchImpl || fetch;
     this.canBindPort = options.canBindPort || canBindPort;
@@ -69252,7 +69306,7 @@ var WorkerManager = class {
   }
   async writeRestoreSnapshotDiagnostic(diagnostic) {
     try {
-      await import_promises8.default.mkdir(import_node_path16.default.dirname(this.restoreSnapshotDiagnosticPath), { recursive: true });
+      await import_promises8.default.mkdir(import_node_path17.default.dirname(this.restoreSnapshotDiagnosticPath), { recursive: true });
       const tempPath = `${this.restoreSnapshotDiagnosticPath}.${process.pid}.${Date.now()}.tmp`;
       await import_promises8.default.writeFile(tempPath, `${JSON.stringify(diagnostic, null, 2)}
 `, "utf8");
@@ -69331,7 +69385,7 @@ var WorkerManager = class {
       lastReason: reason,
       instances
     };
-    await import_promises8.default.mkdir(import_node_path16.default.dirname(this.restoreSnapshotPath), { recursive: true });
+    await import_promises8.default.mkdir(import_node_path17.default.dirname(this.restoreSnapshotPath), { recursive: true });
     const tempPath = `${this.restoreSnapshotPath}.${process.pid}.${Date.now()}.tmp`;
     await import_promises8.default.writeFile(tempPath, `${JSON.stringify(snapshot, null, 2)}
 `, "utf8");
@@ -69583,7 +69637,7 @@ var WorkerManager = class {
     const runtime2 = {
       status: "starting",
       configFingerprint: workerConfigFingerprint(instance2, manager, this.cwd),
-      authToken: (0, import_node_crypto24.randomBytes)(32).toString("hex"),
+      authToken: (0, import_node_crypto25.randomBytes)(32).toString("hex"),
       child: null,
       pid: null,
       workerPort,
@@ -70176,13 +70230,13 @@ var WorkerManager = class {
 };
 
 // instance-transfer.js
-var import_node_fs10 = __toESM(require("node:fs"), 1);
-var import_node_path17 = __toESM(require("node:path"), 1);
-var import_node_crypto25 = require("node:crypto");
+var import_node_fs11 = __toESM(require("node:fs"), 1);
+var import_node_path18 = __toESM(require("node:path"), 1);
+var import_node_crypto26 = require("node:crypto");
 var import_node_util3 = require("node:util");
 var import_express3 = __toESM(require_express2(), 1);
 var import_local_auth7 = __toESM(require_local_auth(), 1);
-var derive = (0, import_node_util3.promisify)(import_node_crypto25.scrypt);
+var derive = (0, import_node_util3.promisify)(import_node_crypto26.scrypt);
 var FORMAT = "remote-debug-instance";
 var AAD = Buffer.from(`${FORMAT}:1:scrypt:32768:8:1:aes-256-gcm`);
 var MAX_TRANSFER_BYTES = 8 * 1024 * 1024;
@@ -70234,11 +70288,11 @@ async function encryptTransfer(payload, password) {
     plain.fill(0);
     throw failure("TRANSFER_TOO_LARGE", 413);
   }
-  const salt = (0, import_node_crypto25.randomBytes)(16), iv = (0, import_node_crypto25.randomBytes)(12);
+  const salt = (0, import_node_crypto26.randomBytes)(16), iv = (0, import_node_crypto26.randomBytes)(12);
   let key;
   try {
     key = await derive(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-    const cipher = (0, import_node_crypto25.createCipheriv)("aes-256-gcm", key, iv);
+    const cipher = (0, import_node_crypto26.createCipheriv)("aes-256-gcm", key, iv);
     cipher.setAAD(AAD);
     const data = Buffer.concat([cipher.update(plain), cipher.final()]);
     return {
@@ -70268,7 +70322,7 @@ async function decryptTransfer(bundle, password) {
   let key, plain;
   try {
     key = await derive(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-    const decipher = (0, import_node_crypto25.createDecipheriv)("aes-256-gcm", key, iv);
+    const decipher = (0, import_node_crypto26.createDecipheriv)("aes-256-gcm", key, iv);
     decipher.setAAD(AAD);
     decipher.setAuthTag(tag);
     plain = Buffer.concat([decipher.update(encrypted), decipher.final()]);
@@ -70286,17 +70340,17 @@ function assertPortableId(id) {
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(id)) throw failure("TRANSFER_ID_INVALID");
 }
 function regular(file, max) {
-  const info = import_node_fs10.default.lstatSync(file);
+  const info = import_node_fs11.default.lstatSync(file);
   if (!info.isFile() || info.isSymbolicLink()) throw failure("TRANSFER_STORAGE_UNSAFE");
   if (info.size > max) throw failure("TRANSFER_TOO_LARGE", 413);
-  const fd = import_node_fs10.default.openSync(file, import_node_fs10.default.constants.O_RDONLY | (import_node_fs10.default.constants.O_NOFOLLOW || 0));
+  const fd = import_node_fs11.default.openSync(file, import_node_fs11.default.constants.O_RDONLY | (import_node_fs11.default.constants.O_NOFOLLOW || 0));
   try {
-    const opened = import_node_fs10.default.fstatSync(fd);
+    const opened = import_node_fs11.default.fstatSync(fd);
     if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino) throw failure("TRANSFER_STORAGE_UNSAFE");
     const bytes = Buffer.alloc(max + 1);
     let length = 0, count;
     do {
-      count = import_node_fs10.default.readSync(fd, bytes, length, bytes.length - length, null);
+      count = import_node_fs11.default.readSync(fd, bytes, length, bytes.length - length, null);
       length += count;
     } while (count && length < bytes.length);
     if (length > max) {
@@ -70305,7 +70359,7 @@ function regular(file, max) {
     }
     return bytes.subarray(0, length);
   } finally {
-    import_node_fs10.default.closeSync(fd);
+    import_node_fs11.default.closeSync(fd);
   }
 }
 function validateMemory(memory2, instance2) {
@@ -70336,7 +70390,7 @@ function validatePayload(payload) {
   return payload;
 }
 function safeDirectory(directory, protect) {
-  const info = import_node_fs10.default.lstatSync(directory);
+  const info = import_node_fs11.default.lstatSync(directory);
   if (!info.isDirectory() || info.isSymbolicLink()) throw failure("TRANSFER_STORAGE_UNSAFE");
   import_local_auth7.default.protectOrCheck(directory, true, protect);
 }
@@ -70346,18 +70400,18 @@ var InstanceTransfer = class {
     this.memoryStore = memoryStore;
     this.protect = protect;
     this.busy = false;
-    const baseCwd = import_node_path17.default.resolve(cwd);
+    const baseCwd = import_node_path18.default.resolve(cwd);
     this.cwd = baseCwd;
-    this.base = import_node_path17.default.basename(baseCwd).toLowerCase() === "agent" ? import_node_path17.default.dirname(baseCwd) : baseCwd;
+    this.base = import_node_path18.default.basename(baseCwd).toLowerCase() === "agent" ? import_node_path18.default.dirname(baseCwd) : baseCwd;
   }
   checkStorageParents() {
-    const relative = import_node_path17.default.relative(this.base, this.memoryStore.root);
-    if (relative === ".." || relative.startsWith(`..${import_node_path17.default.sep}`) || import_node_path17.default.isAbsolute(relative)) throw failure("TRANSFER_STORAGE_UNSAFE");
-    let current = import_node_fs10.default.realpathSync(this.base);
-    for (const part of relative.split(import_node_path17.default.sep).filter(Boolean)) {
-      current = import_node_path17.default.join(current, part);
+    const relative = import_node_path18.default.relative(this.base, this.memoryStore.root);
+    if (relative === ".." || relative.startsWith(`..${import_node_path18.default.sep}`) || import_node_path18.default.isAbsolute(relative)) throw failure("TRANSFER_STORAGE_UNSAFE");
+    let current = import_node_fs11.default.realpathSync(this.base);
+    for (const part of relative.split(import_node_path18.default.sep).filter(Boolean)) {
+      current = import_node_path18.default.join(current, part);
       try {
-        const info = import_node_fs10.default.lstatSync(current);
+        const info = import_node_fs11.default.lstatSync(current);
         if (!info.isDirectory() || info.isSymbolicLink()) throw failure("TRANSFER_STORAGE_UNSAFE");
       } catch (error2) {
         if (error2.code === "ENOENT") return;
@@ -70386,7 +70440,7 @@ var InstanceTransfer = class {
       let bytes, memory2 = null;
       try {
         this.checkStorageParents();
-        bytes = regular(import_node_path17.default.resolve(this.cwd, instance2.privateKeyPath), MAX_KEY_BYTES);
+        bytes = regular(import_node_path18.default.resolve(this.cwd, instance2.privateKeyPath), MAX_KEY_BYTES);
         const file = this.memoryStore.memoryPath(id);
         try {
           memory2 = JSON.parse(regular(file, MAX_TRANSFER_BYTES).toString("utf8"));
@@ -70416,8 +70470,8 @@ var InstanceTransfer = class {
     if (this.registry.listInternal().some((item) => item.id.toLowerCase() === id.toLowerCase())) return true;
     const root = this.memoryStore.root;
     try {
-      if (import_node_fs10.default.lstatSync(root).isSymbolicLink()) throw failure("TRANSFER_STORAGE_UNSAFE");
-      return import_node_fs10.default.readdirSync(root).some((name2) => name2.toLowerCase() === id.toLowerCase());
+      if (import_node_fs11.default.lstatSync(root).isSymbolicLink()) throw failure("TRANSFER_STORAGE_UNSAFE");
+      return import_node_fs11.default.readdirSync(root).some((name2) => name2.toLowerCase() === id.toLowerCase());
     } catch (error2) {
       if (error2.code === "ENOENT") return false;
       throw error2;
@@ -70458,18 +70512,18 @@ var InstanceTransfer = class {
       if (this.conflict(id)) throw failure("TRANSFER_ID_CONFLICT", 409);
       if (typeof name2 !== "string" || !name2.trim() || name2.length > 256) throw failure("TRANSFER_INVALID");
       let staged, published = false, keyBytes;
-      const root = import_node_path17.default.resolve(this.memoryStore.root), directory = import_node_path17.default.join(root, id);
+      const root = import_node_path18.default.resolve(this.memoryStore.root), directory = import_node_path18.default.join(root, id);
       try {
-        import_node_fs10.default.mkdirSync(root, { recursive: true, mode: 448 });
+        import_node_fs11.default.mkdirSync(root, { recursive: true, mode: 448 });
         safeDirectory(root, true);
-        const canonicalRoot = import_node_fs10.default.realpathSync(root);
-        staged = import_node_path17.default.join(canonicalRoot, `.import-${(0, import_node_crypto25.randomUUID)()}`);
-        import_node_fs10.default.mkdirSync(staged, { mode: 448 });
+        const canonicalRoot = import_node_fs11.default.realpathSync(root);
+        staged = import_node_path18.default.join(canonicalRoot, `.import-${(0, import_node_crypto26.randomUUID)()}`);
+        import_node_fs11.default.mkdirSync(staged, { mode: 448 });
         this.protect(staged, true, true);
         const instance2 = structuredClone(payload.instance);
         instance2.id = id;
         instance2.name = name2.trim();
-        instance2.privateKeyPath = import_node_path17.default.join(directory, "imported-ssh-key");
+        instance2.privateKeyPath = import_node_path18.default.join(directory, "imported-ssh-key");
         delete instance2.auditLog;
         delete instance2.preferredWorkerPort;
         delete instance2.createdAt;
@@ -70482,14 +70536,14 @@ var InstanceTransfer = class {
           throw failure("TRANSFER_INVALID");
         }
         const write = (file, bytes) => {
-          const target2 = import_node_path17.default.join(staged, file);
-          const fd = import_node_fs10.default.openSync(target2, "wx", 384);
+          const target2 = import_node_path18.default.join(staged, file);
+          const fd = import_node_fs11.default.openSync(target2, "wx", 384);
           try {
             this.protect(target2, false, true);
-            import_node_fs10.default.writeFileSync(fd, bytes);
-            import_node_fs10.default.fsyncSync(fd);
+            import_node_fs11.default.writeFileSync(fd, bytes);
+            import_node_fs11.default.fsyncSync(fd);
           } finally {
-            import_node_fs10.default.closeSync(fd);
+            import_node_fs11.default.closeSync(fd);
           }
           this.protect(target2, false, false);
         };
@@ -70503,15 +70557,15 @@ var InstanceTransfer = class {
         }
         if (this.conflict(id)) throw failure("TRANSFER_ID_CONFLICT", 409);
         safeDirectory(root, false);
-        import_node_fs10.default.renameSync(staged, directory);
+        import_node_fs11.default.renameSync(staged, directory);
         staged = void 0;
         published = true;
         this.memoryStore.records.delete(id);
         return this.registry.create(normalized);
       } catch (error2) {
         try {
-          if (staged) import_node_fs10.default.rmSync(staged, { recursive: true, force: true });
-          if (published) import_node_fs10.default.rmSync(directory, { recursive: true, force: true });
+          if (staged) import_node_fs11.default.rmSync(staged, { recursive: true, force: true });
+          if (published) import_node_fs11.default.rmSync(directory, { recursive: true, force: true });
         } catch {
           throw failure("TRANSFER_STORAGE_UNSAFE", 500);
         }
@@ -70557,7 +70611,7 @@ function installInstanceTransferRoutes(app, { registry, workerManager, cwd }) {
 
 // server.js
 var moduleFilePath2 = typeof __filename === "string" ? __filename : (0, import_node_url5.fileURLToPath)(void 0);
-var moduleDirectory4 = typeof __dirname === "string" ? __dirname : import_node_path18.default.dirname(moduleFilePath2);
+var moduleDirectory4 = typeof __dirname === "string" ? __dirname : import_node_path19.default.dirname(moduleFilePath2);
 var DEFAULT_AGENT_LIFETIME2 = "manual";
 var DESKTOP_AGENT_LIFETIME = "desktop";
 var DEFAULT_MANAGER_LEASE_TTL_MS = 45e3;
@@ -70566,7 +70620,7 @@ var MAX_MANAGER_LEASE_TTL_MS = 12e4;
 var DEFAULT_MANAGER_LEASE_CHECK_INTERVAL_MS = 5e3;
 var DEFAULT_DESKTOP_STARTUP_GRACE_MS = 6e4;
 function registerEnvironmentReport(app, config) {
-  const dataDir = import_node_path18.default.dirname(import_node_path18.default.dirname(config.runtime?.statePath || import_node_path18.default.join(process.cwd(), ".runtime", "agent-state.json")));
+  const dataDir = import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(process.cwd(), ".runtime", "agent-state.json")));
   app.get("/api/environment-report", (_request, response) => {
     response.set("Cache-Control", "no-store");
     response.json({ ok: true, mode: "manager", report: import_environment_report.default.readReport(dataDir) });
@@ -70623,8 +70677,8 @@ async function writeRuntimeState(config, event2) {
     ...event2,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
-  await import_promises9.default.mkdir(import_node_path18.default.dirname(statePath), { recursive: true });
-  const tempPath = `${statePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto26.randomUUID)()}.tmp`;
+  await import_promises9.default.mkdir(import_node_path19.default.dirname(statePath), { recursive: true });
+  const tempPath = `${statePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto27.randomUUID)()}.tmp`;
   await import_promises9.default.writeFile(tempPath, `${JSON.stringify(state, null, 2)}
 `, "utf8");
   await import_promises9.default.rename(tempPath, statePath);
@@ -70644,7 +70698,7 @@ function sourceFrom(request) {
 function createOperation(request, config, tool, requestPayload) {
   return {
     type: "interaction",
-    operationId: requestPayload?.operationId || request.body?.operationId || (0, import_node_crypto26.randomUUID)(),
+    operationId: requestPayload?.operationId || request.body?.operationId || (0, import_node_crypto27.randomUUID)(),
     tool,
     source: sourceFrom(request),
     target: publicTarget(config),
@@ -70941,7 +70995,7 @@ function createApp(options = {}) {
   const activity = options.activity || createActivityLog();
   const commandDraftStore = options.commandDraftStore || createCommandDraftStore();
   const app = (0, import_express4.default)();
-  const publicDir = import_node_path18.default.join(moduleDirectory4, "public");
+  const publicDir = import_node_path19.default.join(moduleDirectory4, "public");
   installHttpAuth(app, config, options);
   app.use("/mongodb/imports/prepare", import_express4.default.json({ limit: "5mb" }));
   app.use("/mongodb/bulk/prepare", import_express4.default.json({ limit: "5mb" }));
@@ -72312,7 +72366,7 @@ function createManagerApp(options = {}) {
     ...options.lifecycleOptions
   });
   const app = (0, import_express4.default)();
-  const publicDir = import_node_path18.default.join(moduleDirectory4, "public");
+  const publicDir = import_node_path19.default.join(moduleDirectory4, "public");
   let commandReviewInFlight = false;
   app.locals.registry = registry;
   app.locals.workerManager = workerManager;
@@ -72339,7 +72393,7 @@ function createManagerApp(options = {}) {
       retriable: false
     } });
   });
-  installFinalResultRoutes(app, { registry, root: config.output?.directory || import_node_path18.default.resolve(options.cwd || process.cwd(), "output"), store: options.finalResults });
+  installFinalResultRoutes(app, { registry, root: config.output?.directory || import_node_path19.default.resolve(options.cwd || process.cwd(), "output"), store: options.finalResults });
   app.use("/mongodb/imports/prepare", import_express4.default.json({ limit: "5mb" }));
   app.use("/mongodb/bulk/prepare", import_express4.default.json({ limit: "5mb" }));
   app.use("/api/private/business-storage", import_express4.default.json({ limit: "17mb" }));
@@ -72353,16 +72407,16 @@ function createManagerApp(options = {}) {
     registry,
     service: options.privacyService,
     preflight: (id) => workerManager.assertMongoConfigurationCurrent?.(id),
-    dataDirectory: import_node_path18.default.dirname(import_node_path18.default.dirname(config.runtime?.statePath || import_node_path18.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))),
+    dataDirectory: import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))),
     dispatch: async (id, route3, payload) => {
       if (!["/mongodb/bulk/retire", "/mongodb/imports/retire", "/mongodb/imports/execution-review", "/mongodb/imports/execution-continue", "/mongodb/imports/execution-verify", "/mongodb/imports/execution-observe"].includes(route3)) await assertMongoDispatchAdmission(app.locals.privacyService, id, route3, payload, registry.getInternal(id)?.mongodb?.database, true);
       return workerManager.callInstance(id, route3, payload, { "X-Remote-Debug-Source": "codex-plugin" });
     },
-    directory: import_node_path18.default.join(import_node_path18.default.dirname(import_node_path18.default.dirname(config.runtime?.statePath || import_node_path18.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))), ".private", "business")
+    directory: import_node_path19.default.join(import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))), ".private", "business")
   });
   const manualWorkbench = options.manualWorkbench || new ManualWorkbench({
     registry,
-    dataDirectory: import_node_path18.default.dirname(import_node_path18.default.dirname(config.runtime?.statePath || import_node_path18.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))),
+    dataDirectory: import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(options.cwd || process.cwd(), ".runtime", "agent-state.json"))),
     lifecycle,
     ...options.manualOptions,
     riskReview: (action, input) => humanRiskRequest(app.locals.privacyService, action, input, (id) => registry.getInternal(id)),
@@ -72968,7 +73022,7 @@ function createManagerApp(options = {}) {
   app.post("/api/sandbox/local", managerAsync(async (request, response) => {
     const instanceId2 = registry.resolveId(request.body?.instanceId);
     response.set("X-Remote-Debug-Instance-Id", instanceId2);
-    const dataDir = import_node_path18.default.dirname(import_node_path18.default.dirname(config.runtime?.statePath || import_node_path18.default.join(process.cwd(), ".runtime", "agent-state.json")));
+    const dataDir = import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(process.cwd(), ".runtime", "agent-state.json")));
     const result = await inspectLocalSandbox(dataDir, instanceId2, request.body || {});
     response.json({ ok: true, ...result });
   }));
@@ -73115,7 +73169,7 @@ function isServerEntrypointProcess(options = {}) {
   const env = options.env || process.env;
   const filePath = options.filePath || moduleFilePath2;
   return Boolean(
-    !isEnabledFlag(env.REMOTE_DEBUG_WORKER) && argv[1] && import_node_path18.default.resolve(filePath) === import_node_path18.default.resolve(argv[1])
+    !isEnabledFlag(env.REMOTE_DEBUG_WORKER) && argv[1] && import_node_path19.default.resolve(filePath) === import_node_path19.default.resolve(argv[1])
   );
 }
 function listenHttpServer(app, config, eventFactory) {
@@ -73476,11 +73530,11 @@ async function discoverMemory(config, options = {}) {
 }
 
 // worker-resource-client.js
-var import_node_crypto28 = require("node:crypto");
+var import_node_crypto29 = require("node:crypto");
 
 // task-registry.js
 var import_node_events4 = require("node:events");
-var import_node_crypto27 = require("node:crypto");
+var import_node_crypto28 = require("node:crypto");
 var TaskRegistry = class extends import_node_events4.EventEmitter {
   constructor({ instanceId: instanceId2 = "local", now = Date.now, maxTasks = 200 } = {}) {
     super();
@@ -73494,7 +73548,7 @@ var TaskRegistry = class extends import_node_events4.EventEmitter {
     this.prune();
     if (this.tasks.size >= this.maxTasks) throw Object.assign(new Error("task registry is full"), { code: "TASK_CAPACITY", statusCode: 429 });
     const task = {
-      taskId: (0, import_node_crypto27.randomUUID)(),
+      taskId: (0, import_node_crypto28.randomUUID)(),
       instanceId: this.instanceId,
       referenceId,
       type,
@@ -73545,7 +73599,7 @@ var TaskRegistry = class extends import_node_events4.EventEmitter {
 var sleep2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var WorkerResourceClient = class {
   constructor({ instanceId: instanceId2, send: send2, processObject = process, now = Date.now }) {
-    this.epoch = (0, import_node_crypto28.randomUUID)();
+    this.epoch = (0, import_node_crypto29.randomUUID)();
     this.send = send2;
     this.now = now;
     this.registry = new TaskRegistry({ instanceId: instanceId2, now });
@@ -73630,7 +73684,7 @@ var WorkerResourceClient = class {
     await this.entries.get(id)?.chain;
   }
   async synchronize(taskId) {
-    const requestId = (0, import_node_crypto28.randomUUID)();
+    const requestId = (0, import_node_crypto29.randomUUID)();
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.syncs.delete(requestId);
@@ -73748,7 +73802,7 @@ var RemoteResourceSampler = class {
 };
 
 // worker-entry.js
-var import_node_path19 = __toESM(require("node:path"), 1);
+var import_node_path20 = __toESM(require("node:path"), 1);
 var import_node_url6 = require("node:url");
 var moduleFilePath3 = typeof __filename === "string" ? __filename : (0, import_node_url6.fileURLToPath)(void 0);
 function parsePositiveInt3(value, fallback) {
@@ -73833,7 +73887,7 @@ function scheduleMemoryInit(config, options = {}) {
 }
 function isEntrypointProcess() {
   return Boolean(
-    process.argv[1] && import_node_path19.default.resolve(moduleFilePath3) === import_node_path19.default.resolve(process.argv[1])
+    process.argv[1] && import_node_path20.default.resolve(moduleFilePath3) === import_node_path20.default.resolve(process.argv[1])
   );
 }
 function installWorkerShutdownHandlers(shutdown, processObject = process) {

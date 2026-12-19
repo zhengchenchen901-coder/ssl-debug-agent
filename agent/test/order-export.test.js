@@ -5,6 +5,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { order, syntheticSource } from "./helpers/order-source.js";
 import { firstGrantPatch, reviewOrders } from "../order-scenarios-review.mjs";
+import { issueOdTicket, odRoute } from "../od-execution-budget.js";
 import { normalizeMongoQuery } from "../mongodb.js";
 
 const through = Date.UTC(2026, 0, 3);
@@ -286,6 +287,13 @@ test("仓库运行包清单、两端路由和序列化执行器可用", async t 
   const reply = await s.request(request);
   assert.equal(reply.result?.count, 1, reply.error?.code);
   assert.equal(s.aborts, 1);
+  const { fixture, ...header } = request;
+  const probe = s.approved({ ...header, type: "order-scenarios-preflight" });
+  const ticket = issueOdTicket(path.dirname(s.config.runtime.statePath), probe);
+  s.delay = 23000;
+  const checked = await s.request(probe, undefined, odRoute, { "X-OD-Preflight": ticket.nonce });
+  assert.equal(checked.result?.count, 0, checked.error?.code);
+  assert.equal(JSON.parse(s.wire).extensions, 1);
 });
 
 test("等待批次预算时断开请求，快照中止并释放资源", async t => {
@@ -345,6 +353,41 @@ test("独立发现许可与订单权限分离，空许可只访问最小投影�
     assert.equal((await s.request(discovery)).error.code, code);
     s.policy[k] = prev;
   }
+});
+
+test("批量核准展示全部门店和时区，要求精确数量、最终复核及两次发现一致", async () => {
+  const candidates = Array.from({ length: 238 }, (_, i) =>
+    [i.toString(16).padStart(64, "0"), i ? "Europe/Rome" : "UTC"]);
+  const data = { type: "order-scenarios-discover", schema: 4, scope: "a".repeat(64), candidates,
+    stores: { registered: 438, paired: 238, historyOnly: 133, currentOnly: 5, missing: 62, orphan: 0, fallback: 0 } };
+  const reviewedScope = crypto.createHash("sha256").update(JSON.stringify(["order-review:v4", data.scope])).digest("hex");
+  const code = reviewedScope.slice(0, 16);
+  const read = () => structuredClone(data);
+  const answers = (...values) => () => values.shift();
+  const inputs = [code, "ALL", "ALL 238", "REVIEW"];
+  const previews = [];
+  const result = await reviewOrders((prompt, preview) => {
+    if (preview) previews.push(preview);
+    return inputs.shift();
+  }, read);
+  assert.deepEqual(result, { reviewedScope });
+  assert.equal(previews.length, 1);
+  for (const [id, zone] of candidates) assert.ok(previews[0].includes(id + "　" + zone));
+  assert.match(previews[0], /UTC　1 家\nEurope\/Rome　237 家/);
+  assert.deepEqual(await reviewOrders(answers(code, "y", "ALL", "ALL 238", "REVIEW"), read), result);
+  for (const token of ["", "y", "ALL", "ALL 237", "ALL 438"]) {
+    await assert.rejects(reviewOrders(answers(code, "ALL", token, "REVIEW"), read), /EXPORT_CLOCK/);
+  }
+  await assert.rejects(reviewOrders(answers(code, "ALL", "ALL 238", ""), read), /EXPORT_DENIED/);
+  let calls = 0;
+  await assert.rejects(reviewOrders(answers(code, "ALL", "ALL 238", "REVIEW"), () => {
+    const snapshot = read();
+    if (calls++) snapshot.candidates[0][1] = "Europe/Rome";
+    return snapshot;
+  }), /EXPORT_SCOPE/);
+  assert.equal(calls, 2);
+  data.candidates[0][1] = null;
+  await assert.rejects(reviewOrders(() => assert.fail("未知时区不能进入核准"), read), /EXPORT_CLOCK/);
 });
 
 test("管理员两次独立发现，拒绝错码、未核准、漂移及越权，源端迁移才生效", async t => {

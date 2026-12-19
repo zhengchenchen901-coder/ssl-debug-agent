@@ -1,15 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import auth from "../plugins/remote-debug-agent/local-auth.cjs";
 import { resolveDataDir } from "../plugins/remote-debug-agent/runtime-support.js";
 import { orderContract, safeExportCode } from "./order-export-contract.js";
+import { issueOdTicket, odBudgetPolicy, odRoute } from "./od-execution-budget.js";
 
 async function main() {
   let request;
+  const od = process.argv.length === 3 && process.argv[2] === "--od-release-test";
   try {
-    if (process.argv.length !== 2) throw Error();
+    if (process.argv.length !== 2 && !od) throw Error();
     const timer = setTimeout(() => process.stdin.destroy(Error()), 10000);
     try {
       const chunks = [];
@@ -21,13 +23,20 @@ async function main() {
       }
       request = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
       orderContract(request);
+      if (od && (!odBudgetPolicy(request.type) ||
+          realpathSync(".") !== realpathSync(new URL("../../OD-Release-Test/", import.meta.url)) ||
+          JSON.parse(readFileSync("package.json", "utf8")).name !== "od-release-test")) throw Error();
     } finally { clearTimeout(timer); }
   } catch { throw Error("EXPORT_INVALID"); }
 
-  process.stdout.write(JSON.stringify(await callOrderSource(request)) + "\n");
+  process.stdout.write(JSON.stringify(await sendOrderSource(request, od)) + "\n");
 }
 
 export async function callOrderSource(request) {
+  return sendOrderSource(request, false);
+}
+
+async function sendOrderSource(request, od) {
   orderContract(request);
   const dir = resolveDataDir();
   const token = auth.readAuthToken(auth.resolveAuthFile(dir));
@@ -41,11 +50,16 @@ export async function callOrderSource(request) {
   auth.verifyHealthProof(token, nonce, origin, identity);
   if (!health.ok || identity.mode !== "manager") throw Error();
 
-  const response = await fetch(origin + "/mongodb/source-export", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(95000),
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
+  const ticket = od && issueOdTicket(path.join(dir, ".runtime"), request);
+  let response;
+  try {
+    const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+    if (ticket) headers["X-OD-Preflight"] = ticket.nonce;
+    response = await fetch(origin + (od ? odRoute : "/mongodb/source-export"), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(95000),
+      headers, body: JSON.stringify(request),
+    });
+  } finally { if (ticket) ticket.dispose(); }
   if (response.status === 404) throw Error("EXPORT_UNAVAILABLE");
   const size = Number(response.headers.get("content-length"));
   if (!size || size > 25 * 1024 * 1024) throw Error("EXPORT_LIMIT");

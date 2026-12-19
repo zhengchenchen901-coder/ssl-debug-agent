@@ -239,10 +239,10 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
     const digest = crypto.createHash("sha256").update(JSON.stringify([4, 1, scope, clock, currency, entries])).digest("hex");
     return { ...header, version: 1, policy: { clock, currency, scope, entries }, digest };
   };
-  data.request = async (body, signal) => {
+  data.request = async (body, signal, route = "/mongodb/source-export", headers = {}) => {
     if (body.fixture) { const { fixture, ...header } = body; body = data.approved(header); }
-    const response = await fetch("http://127.0.0.1:" + port + "/mongodb/source-export", {
-      method: "POST", signal, headers: { Authorization: "Bearer " + app.locals.authToken, "Content-Type": "application/json" },
+    const response = await fetch("http://127.0.0.1:" + port + route, {
+      method: "POST", signal, headers: { ...headers, Authorization: "Bearer " + app.locals.authToken, "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     return response.json();

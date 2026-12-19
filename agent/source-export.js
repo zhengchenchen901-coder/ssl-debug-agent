@@ -8,6 +8,7 @@ import { REMOTE_RESOURCE_RUNTIME_SOURCE } from "./remote-resource-runtime-source
 import { normalizeMongoConfig } from "./mongodb.js";
 import { createOrderContract, orderContract, exportErrors, safeExportCode } from "./order-export-contract.js";
 import { remoteOrders } from "./order-export-remote.js";
+import { consumeOdTicket, createExecutionBudget, odBudgetPolicy, odRoute } from "./od-execution-budget.js";
 
 const route = "/mongodb/source-export";
 const maximum = 24 * 1024 * 1024;
@@ -31,18 +32,22 @@ function authorize(def, mongo) {
 }
 
 // 命令只包含固定代码。请求、只读连接描述和逐批预算经标准输入传递。
-async function runSource(remote, validate, runtime, errors, maximum) {
+async function runSource(remote, validate, runtime, errors, maximum, createBudget, policy) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
-  const timer = setTimeout(() => process.exit(1), 55000);
+  const timer = setTimeout(() => process.exit(1), 55000 + (policy ? policy.incrementMs * policy.maxExtensions : 0));
   const input = require("readline").createInterface({ input: process.stdin });
   const lines = input[Symbol.asyncIterator]();
+  let budget;
+  function deliver(value) {
+    emit(JSON.stringify(policy ? { extensions: budget ? budget.used() : 0, value } : value));
+  }
   try {
     const frame = (await lines.next()).value;
     if (Buffer.byteLength(frame) > 131072) throw Error("EXPORT_LIMIT");
     const { request, mongo } = JSON.parse(frame);
     let revision = 0, permits = 0, until = 0, pending = 0;
-    const deadline = Date.now() + 45000;
+    budget = createBudget(policy);
     const meter = runtime({ cpuPercent: 30, rssLimitBytes: 256 * 1048576 });
     async function checkpoint(bytes = 0, flush = false) {
       if (!flush && (!permits || Date.now() >= until)) {
@@ -62,14 +67,15 @@ async function runSource(remote, validate, runtime, errors, maximum) {
         } else meter.health();
       } catch { throw Error("EXPORT_BUDGET"); }
     }
-    const result = await remote(request, mongo, validate, checkpoint);
+    const result = await remote(request, mongo, validate, checkpoint, budget.remaining);
     await checkpoint(0, true);
     const json = JSON.stringify(result);
     if (Buffer.byteLength(json) > maximum) throw Error("EXPORT_LIMIT");
-    if (Date.now() >= deadline) throw Error("EXPORT_BUDGET");
-    emit(json);
+    budget.remaining();
+    if (policy) deliver(result);
+    else emit(json);
   } catch (e) {
-    emit(JSON.stringify({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" }));
+    deliver({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" });
   } finally {
     clearTimeout(timer);
     input.close();
@@ -92,7 +98,7 @@ function localGrant(config) {
   }
 }
 
-async function execute(def, request, config, operation, runSSH, resources) {
+async function execute(def, request, config, operation, runSSH, resources, policy, audit) {
   if (config.instanceId !== def.instance) fail("EXPORT_DENIED");
   const mongo = authorize(def, config.mongodb);
   mongo.grant = localGrant(config);
@@ -105,7 +111,8 @@ async function execute(def, request, config, operation, runSSH, resources) {
     resources.update(taskId, { status: "starting", phase: "waiting_resources" });
     await resources.wait(taskId, signal);
     const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + "," +
-      "(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + ");";
+      "(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," +
+      maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + ");";
     const command = "node --max-old-space-size=160 -e " + quotePosixArgument(source);
     let channel, waiting = false, batches = 0, bytes = 0;
     const chunks = [];
@@ -148,6 +155,11 @@ async function execute(def, request, config, operation, runSSH, resources) {
         signal.aborted || waiting || !bytes) fail("EXPORT_INCOMPLETE");
     let data;
     try { data = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { fail("EXPORT_INCOMPLETE"); }
+    if (policy) {
+      if (!Number.isInteger(data?.extensions) || data.extensions < 0 || data.extensions > policy.maxExtensions) fail("EXPORT_INVALID");
+      audit.budgetExtensions = data.extensions;
+      data = data.value;
+    }
     if (data?.code) fail(safeExportCode(data.code));
     if (!batches) fail("EXPORT_BUDGET");
     if (localGrant(config) !== mongo.grant) fail("EXPORT_SCOPE");
@@ -170,7 +182,7 @@ export function installExportParser(app) {
 export function installSourceExports(app, { config, registry, workerManager, resourceClient, runSSH, createRequestOperation }) {
   // 独立于通用查询、任务输出与实例记忆。两层都验证，审计失败也不交付。
   let busy = false;
-  app.post(route, async (req, res) => {
+  app.post([route, odRoute], async (req, res) => {
     const start = Date.now();
     const def = definitions.get(req.body?.type);
     const audit = { tool: def ? req.body.type : "source-export", phase: registry ? "manager" : "worker" };
@@ -178,6 +190,10 @@ export function installSourceExports(app, { config, registry, workerManager, res
     try {
       if (!def) fail("EXPORT_INVALID");
       try { def.validate(req.body); } catch { fail("EXPORT_INVALID"); }
+      const od = req.path === odRoute;
+      const policy = od ? odBudgetPolicy(req.body.type) : null;
+      if (od && (!policy || (registry && !consumeOdTicket(path.dirname(config.runtime.statePath),
+        req.get("X-OD-Preflight"), req.body)))) fail("EXPORT_DENIED");
       if (busy) fail("EXPORT_LIMIT");
       acquired = busy = true;
       const operation = createRequestOperation(req, res, route, config, audit.phase);
@@ -186,11 +202,11 @@ export function installSourceExports(app, { config, registry, workerManager, res
         const instance = registry.getInternal(def.instance);
         if (!instance?.enabled || instance.id !== def.instance) fail("EXPORT_DENIED");
         authorize(def, instance.mongodb);
-        const response = await workerManager.callInstance(def.instance, route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
+        const response = await workerManager.callInstance(def.instance, od ? odRoute : route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
         if (response.ok !== true || response.instanceId !== def.instance) fail("EXPORT_INCOMPLETE");
         result = response.result;
       } else {
-        result = await execute(def, req.body, config, operation, runSSH, resourceClient);
+        result = await execute(def, req.body, config, operation, runSSH, resourceClient, policy, audit);
       }
       try { def.validate(req.body, result); } catch { fail("EXPORT_INVALID"); }
       operation.signal.throwIfAborted();

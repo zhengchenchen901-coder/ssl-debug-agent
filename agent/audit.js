@@ -69,6 +69,7 @@ export function buildAuditEntry(event, now = () => new Date()) {
     "database",
     "collection",
     "resultCount",
+    "budgetExtensions",
     "decision",
     "reviewReason",
     "staticViolationCodes",

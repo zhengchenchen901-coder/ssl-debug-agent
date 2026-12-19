@@ -1,11 +1,10 @@
 // 该函数整体序列化后在源端执行。只注入固定实现和已验证的配置，禁止引用模块闭包。
-export async function remoteOrders(request, config, validate, checkpoint) {
+export async function remoteOrders(request, config, validate, checkpoint, budget) {
   const fs = require("fs");
   const crypto = require("crypto");
   const stop = code => { throw new Error(code); };
   const requireScope = ok => { if (!ok) stop("EXPORT_SCOPE"); };
   validate(request);
-  const deadline = Date.now() + 45000;
   const discover = request.type === "order-scenarios-discover";
   function readPolicy() {
     try {
@@ -160,11 +159,6 @@ export async function remoteOrders(request, config, validate, checkpoint) {
   const rows = [], tokens = new Set();
   let session, phase = "EXPORT_SNAPSHOT";
   let remaining = 2000000, bytes = 1024;
-  function budget(reserve = 0) {
-    const ms = deadline - Date.now();
-    if (ms <= reserve) stop("EXPORT_BUDGET");
-    return Math.min(ms - reserve, 10000);
-  }
   async function consume(cursor, fn) {
     try {
       let size = 0, page = 0;
