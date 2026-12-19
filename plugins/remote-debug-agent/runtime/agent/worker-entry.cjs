@@ -22149,11 +22149,11 @@ var require_negotiator = __commonJS({
     var preferredMediaTypes = require_mediaType();
     module2.exports = Negotiator;
     module2.exports.Negotiator = Negotiator;
-    function Negotiator(request) {
+    function Negotiator(request2) {
       if (!(this instanceof Negotiator)) {
-        return new Negotiator(request);
+        return new Negotiator(request2);
       }
-      this.request = request;
+      this.request = request2;
     }
     Negotiator.prototype.charset = function charset(available) {
       var set = this.charsets(available);
@@ -27178,7 +27178,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes7(16).toString("base64");
-      const request = isSecure ? https.request : http2.request;
+      const request2 = isSecure ? https.request : http2.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -27255,12 +27255,12 @@ var require_websocket = __commonJS({
         if (opts.auth && !options.headers.authorization) {
           options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
         }
-        req = websocket._req = request(opts);
+        req = websocket._req = request2(opts);
         if (websocket._redirects) {
           websocket.emit("redirect", websocket.url, req);
         }
       } else {
-        req = websocket._req = request(opts);
+        req = websocket._req = request2(opts);
       }
       if (opts.timeout) {
         req.on("timeout", () => {
@@ -46528,10 +46528,10 @@ var require_server = __commonJS({
         this._initialResponse = false;
         this._finalResponse = false;
         this._multistep = false;
-        this._cbfinal = (allowed2, methodsLeft, isPartial) => {
+        this._cbfinal = (allowed, methodsLeft, isPartial) => {
           if (!this._finalResponse) {
             this._finalResponse = true;
-            cb(this, allowed2, methodsLeft, isPartial);
+            cb(this, allowed, methodsLeft, isPartial);
           }
         };
         this._protocol = protocol;
@@ -47537,9 +47537,9 @@ var require_server = __commonJS({
           const err = new Error("No response from server");
           this._chanMgr.cleanup(err);
         });
-        const onAuthDecide = (ctx, allowed2, methodsLeft, isPartial) => {
+        const onAuthDecide = (ctx, allowed, methodsLeft, isPartial) => {
           if (authCtx === ctx && !this.authenticated) {
-            if (allowed2) {
+            if (allowed) {
               authCtx = void 0;
               this.authenticated = true;
               proto.authSuccess();
@@ -48490,7 +48490,7 @@ __export(worker_entry_exports, {
 module.exports = __toCommonJS(worker_entry_exports);
 
 // config.js
-var import_node_fs2 = __toESM(require("node:fs"), 1);
+var import_node_fs3 = __toESM(require("node:fs"), 1);
 
 // service-profiles.js
 var import_posix = __toESM(require("node:path/posix"), 1);
@@ -48646,8 +48646,8 @@ function selectServiceProfile(profiles, input) {
 }
 
 // config.js
-var import_node_crypto9 = require("node:crypto");
-var import_node_path2 = __toESM(require("node:path"), 1);
+var import_node_crypto10 = require("node:crypto");
+var import_node_path3 = __toESM(require("node:path"), 1);
 var import_posix8 = __toESM(require("node:path/posix"), 1);
 
 // log-projects.js
@@ -49226,14 +49226,14 @@ function createCommandDraftStore(options = {}) {
 
 // command-review.js
 var import_node_child_process = require("node:child_process");
-var import_node_crypto8 = require("node:crypto");
-var import_node_fs = __toESM(require("node:fs"), 1);
+var import_node_crypto9 = require("node:crypto");
+var import_node_fs2 = __toESM(require("node:fs"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
-var import_node_path = __toESM(require("node:path"), 1);
+var import_node_path2 = __toESM(require("node:path"), 1);
 
 // security.js
 var import_posix7 = __toESM(require("node:path/posix"), 1);
-var import_node_crypto7 = require("node:crypto");
+var import_node_crypto8 = require("node:crypto");
 
 // mongodb-codec.js
 var MONGODB_CODEC_SCRIPT = String.raw`
@@ -49457,7 +49457,58 @@ function mutationDiagnostic(input) {
 }
 
 // operation.js
+var import_node_crypto4 = require("node:crypto");
+
+// od-execution-budget.js
 var import_node_crypto3 = require("node:crypto");
+var import_node_fs = __toESM(require("node:fs"), 1);
+var import_node_path = __toESM(require("node:path"), 1);
+var odRoute = "/mongodb/source-export/od-release-test";
+var odCollectionRoute = odRoute + "/collect";
+var policies = /* @__PURE__ */ new Map([
+  ["order-scenarios-preflight", { route: odRoute, header: "X-OD-Preflight", initialMs: 45e3, incrementMs: 1e4, serviceMs: 9e4 }],
+  ["order-scenarios-export", { route: odCollectionRoute, header: "X-OD-Collection", initialMs: 18e4, incrementMs: 6e4, serviceMs: 39e4 }]
+]);
+function odBudgetPolicy(tool) {
+  const entry2 = policies.get(tool);
+  if (!entry2) return null;
+  const maxExtensions = 3;
+  const watchdogMs = entry2.initialMs + entry2.incrementMs * maxExtensions + 1e4;
+  return { ...entry2, maxExtensions, watchdogMs, clientMs: entry2.serviceMs + 5e3 };
+}
+function ticketPath(directory, nonce, request2) {
+  const digest4 = (0, import_node_crypto3.createHash)("sha256").update(nonce).update(JSON.stringify(request2)).digest("hex");
+  return import_node_path.default.join(directory, "od-preflight-" + digest4);
+}
+function consumeOdTicket(directory, nonce, request2) {
+  if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce)) return false;
+  try {
+    const file = ticketPath(directory, nonce, request2);
+    const stat = import_node_fs.default.lstatSync(file);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 0 || Date.now() - stat.mtimeMs > 3e4) return false;
+    import_node_fs.default.unlinkSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function createExecutionBudget(policy) {
+  let deadline = Date.now() + (policy ? policy.initialMs : 45e3);
+  let extensions = 0;
+  function requestExtension() {
+    if (!policy || extensions >= policy.maxExtensions) throw Error("EXPORT_BUDGET");
+    extensions++;
+    deadline += policy.incrementMs;
+  }
+  function remaining(reserve = 0) {
+    const now = Date.now();
+    while (deadline - now <= reserve) requestExtension();
+    return Math.min(deadline - now - reserve, 1e4);
+  }
+  return { remaining, used: () => extensions };
+}
+
+// operation.js
 var API_VERSION = 2;
 var OPERATION_TIMEOUTS = Object.freeze({
   run: Object.freeze({ defaultMs: 3e4, maxMs: 12e4 }),
@@ -49529,6 +49580,10 @@ function operationPolicy(pathName, config = {}) {
     };
   }
   if (pathName === "/mongodb/source-export") return { defaultMs: 9e4, maxMs: 9e4 };
+  if (pathName === odCollectionRoute) {
+    const { serviceMs } = odBudgetPolicy("order-scenarios-export");
+    return { defaultMs: serviceMs, maxMs: serviceMs };
+  }
   if (pathName === "/mongodb/query" || pathName.startsWith("/sandbox/")) {
     return {
       defaultMs: OPERATION_TIMEOUTS.mongodb.defaultMs,
@@ -49565,7 +49620,7 @@ function normalizeOperationEnvelope(payload = {}, policy, options = {}) {
   const maximumDeadline = nowMs + policy.maxMs;
   const deadlineAt = Number.isInteger(suppliedDeadline) ? Math.min(suppliedDeadline, maximumDeadline) : nowMs + timeoutMs;
   const suppliedOperationId = typeof payload.operationId === "string" ? payload.operationId.trim() : "";
-  const operationId = suppliedOperationId.slice(0, 128) || (0, import_node_crypto3.randomUUID)();
+  const operationId = suppliedOperationId.slice(0, 128) || (0, import_node_crypto4.randomUUID)();
   return {
     operationId,
     timeoutMs,
@@ -49727,10 +49782,10 @@ function normalizeRemoteConfigPath(value, fieldName) {
   if (!normalized.startsWith("/")) {
     throw mongoError(`${fieldName} must be an absolute path`, "INVALID_MONGODB_CONFIG");
   }
-  const allowed2 = MONGODB_CONFIG_ROOTS.some(
+  const allowed = MONGODB_CONFIG_ROOTS.some(
     (root) => normalized === root || normalized.startsWith(`${root}/`)
   );
-  if (!allowed2) {
+  if (!allowed) {
     throw mongoError(
       `${fieldName} must be under ${MONGODB_CONFIG_ROOTS.join(", ")}`,
       "MONGODB_CONFIG_PATH_NOT_ALLOWED",
@@ -50807,10 +50862,10 @@ async function __guardedImportPrepare(recover) {
 `;
 
 // ../plugins/remote-debug-agent/prepare-protocol.js
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 function prepareRequestDigest(input) {
-  const { operationId, deadlineAt, timeoutMs, _businessPrepare, _businessImport, ...request } = input;
-  return (0, import_node_crypto4.createHash)("sha256").update(JSON.stringify(request)).digest("hex");
+  const { operationId, deadlineAt, timeoutMs, _businessPrepare, _businessImport, ...request2 } = input;
+  return (0, import_node_crypto5.createHash)("sha256").update(JSON.stringify(request2)).digest("hex");
 }
 function isPrepareTicket(value) {
   return value && /^[a-f0-9-]{36}$/.test(value.mutationId || "") && /^[a-f0-9]{64}$/.test(value.binding || "") && /^[a-f0-9]{64}$/.test(value.requestDigest || "") && Number.isSafeInteger(value.attempt) && value.attempt > 0;
@@ -50897,7 +50952,7 @@ async function __ttlInitializeReceiptCollection(client, database, name) {
 `;
 
 // mongodb-bulk.js
-var import_node_crypto5 = require("node:crypto");
+var import_node_crypto6 = require("node:crypto");
 var import_posix5 = __toESM(require("node:path/posix"), 1);
 
 // mongodb-job-retirement-runtime.js
@@ -53105,7 +53160,7 @@ function normalizeMongoBulkChunk(input = {}, config = {}) {
   if (operationCount > MAX_MONGODB_BULK_CHUNK_OPERATIONS || inputBytes > MAX_MONGODB_BULK_CHUNK_BYTES) {
     throw bulkError("one upload chunk is limited to 10000 operations and 4 MiB", "MONGODB_BULK_CHUNK_SIZE_LIMIT", 413);
   }
-  const chunkHash = (0, import_node_crypto5.createHash)("sha256").update(stableStringify(body)).digest("hex");
+  const chunkHash = (0, import_node_crypto6.createHash)("sha256").update(stableStringify(body)).digest("hex");
   if (input.chunkHash !== void 0 && input.chunkHash !== chunkHash) {
     throw bulkError("chunkHash does not match the normalized chunk contents", "MONGODB_BULK_CHUNK_HASH_MISMATCH");
   }
@@ -53119,7 +53174,7 @@ function normalizeMongoBulkStorage(input = {}, config = {}, options = {}) {
   return {
     kind: "bulk_storage",
     operation: "initializeBulkStorage",
-    operationId: typeof options.operationId === "string" && options.operationId.trim() ? options.operationId.trim().slice(0, 128) : (0, import_node_crypto5.randomUUID)(),
+    operationId: typeof options.operationId === "string" && options.operationId.trim() ? options.operationId.trim().slice(0, 128) : (0, import_node_crypto6.randomUUID)(),
     purpose: typeof input.purpose === "string" ? input.purpose.trim().slice(0, 500) : "Initialize MongoDB bulk job storage",
     database: policy.database,
     receiptsDatabase: policy.sandboxDatabase,
@@ -53137,20 +53192,20 @@ var failureContext = (input, operation, extra = {}) => ({
   phase: input.action,
   batchIndex: input.batchIndex,
   operationId: operation?.operationId,
-  fingerprint: (value) => (0, import_node_crypto5.createHash)("sha256").update(value).digest("hex"),
+  fingerprint: (value) => (0, import_node_crypto6.createHash)("sha256").update(value).digest("hex"),
   ...extra
 });
 function safeLiteral2(value) {
   return JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
-function buildMongoBulkScript(request, config, normalizationOptions = {}) {
+function buildMongoBulkScript(request2, config, normalizationOptions = {}) {
   const policy = normalizeMongoBulkConfig(config, normalizationOptions);
   const script = [
     '"use strict";',
     'const __fs = require("fs");',
     'const __path = require("path");',
     'const __crypto = require("crypto");',
-    `const __request = ${safeLiteral2(request)};`,
+    `const __request = ${safeLiteral2(request2)};`,
     `const __config = ${safeLiteral2({ configPath: policy.configPath, driverPath: policy.driverPath, configProfile: policy.configProfile, uriKey: policy.uriKey, database: policy.database, sandboxDatabase: policy.sandboxDatabase, allowedDatabases: policy.allowedDatabases, allowedCollections: policy.allowedCollections, bulkRoot: policy.bulkRoot, receiptsCollection: policy.bulkReceiptsCollection, batchDocuments: policy.bulkBatchDocuments, concurrency: Math.min(policy.bulkConcurrency, 4), sandboxManagementProfile: policy.sandboxManagementProfile, sandboxManagementUriKey: policy.sandboxManagementUriKey || "url" })};`,
     `const __marker = ${safeLiteral2(`${MONGODB_RESULT_MARKER}BULK:`)};`,
     `const __storageLimits = ${safeLiteral2(SANDBOX_STORAGE_LIMITS)};`,
@@ -53166,7 +53221,7 @@ function buildMongoBulkScript(request, config, normalizationOptions = {}) {
     MONGODB_SANDBOX_RUNTIME,
     "__bulkMain();"
   ].join("\n");
-  const limit = request.action === "upload" ? MAX_MONGODB_BULK_CHUNK_BYTES + 1024 * 1024 : MAX_BULK_RESULT_BYTES * 2;
+  const limit = request2.action === "upload" ? MAX_MONGODB_BULK_CHUNK_BYTES + 1024 * 1024 : MAX_BULK_RESULT_BYTES * 2;
   if (byteLength2(script) > limit) throw bulkError("MongoDB bulk helper exceeds its bounded transport size", "MONGODB_BULK_SCRIPT_TOO_LARGE", 413);
   return script;
 }
@@ -53289,7 +53344,7 @@ function normalizeActionRequest(input, config) {
     const jobId = String(input.jobId || "").trim();
     if (!JOB_ID_PATTERN.test(jobId) || !HASH_PATTERN.test(String(input.planHash || ""))) throw bulkError("bulk execution identity is invalid", "MONGODB_BULK_PLAN_HASH_INVALID");
     if (input.confirmation !== MONGODB_BULK_CONFIRMATION) throw bulkError(`confirmation must exactly equal ${MONGODB_BULK_CONFIRMATION}`, "MONGODB_BULK_CONFIRMATION_REQUIRED");
-    return { ...input, action: "executeStart", jobId, leaseId: input.leaseId || (0, import_node_crypto5.createHash)("sha256").update((0, import_node_crypto5.randomUUID)()).digest("hex") };
+    return { ...input, action: "executeStart", jobId, leaseId: input.leaseId || (0, import_node_crypto6.createHash)("sha256").update((0, import_node_crypto6.randomUUID)()).digest("hex") };
   }
   throw bulkError("unsupported MongoDB bulk action", "MONGODB_BULK_ACTION_INVALID");
 }
@@ -53298,18 +53353,18 @@ async function runMongoBulk(input = {}, options = {}) {
   const recoveryAction = input.action === "terminate" || input.action === "retire" || input.action === "recoverUpload" || input.action === "get" || input.action === "list" || input.action === "heartbeat" || input.action === "pause" || input.action === "rollbackStart" || input.action === "rollbackBatch" || input.action === "control" && input.command === "pause" || input.action === "dispatch" && input.phase === "rollback" || input.action === "finish" && input.mode === "rollback";
   const management = typeof input.action === "string" && input.action.startsWith("sandbox");
   if (management && rawConfig.enabled === false) throw bulkError("MongoDB sandbox access is disabled for this instance", "SANDBOX_MANAGEMENT_NOT_CONFIGURED", 403);
-  let config, request, script;
+  let config, request2, script;
   try {
     config = normalizeMongoBulkConfig(management ? { ...rawConfig, writeEnabled: true } : rawConfig, { requireBulkEnabled: !recoveryAction && !management });
-    request = normalizeActionRequest(input, config);
+    request2 = normalizeActionRequest(input, config);
     if (typeof options.runSSH !== "function") throw bulkError("MongoDB SSH runner is not configured", "MONGODB_RUNNER_UNAVAILABLE", 500);
   } catch (error2) {
     if (input.action === "upload") error2.dispatchState = "not_dispatched";
     throw error2;
   }
   const operation = options.operation || normalizeOperationEnvelope({ operationId: input.operationId, timeoutMs: options.timeoutMs }, { defaultMs: 6e5, maxMs: 6e5 });
-  request.operationId = operation.operationId;
-  script = buildMongoBulkScript(request, config, { requireBulkEnabled: !recoveryAction && !management });
+  request2.operationId = operation.operationId;
+  script = buildMongoBulkScript(request2, config, { requireBulkEnabled: !recoveryAction && !management });
   let remoteResult;
   try {
     remoteResult = await options.runSSH(MONGODB_REMOTE_COMMAND, {
@@ -53322,13 +53377,13 @@ async function runMongoBulk(input = {}, options = {}) {
       stdin: script
     });
   } catch (error2) {
-    const failure2 = publicBulkFailure(error2, failureContext(request, operation, { layer: error2.layer || "mongodb-bulk", phase: error2.phase || request.action }), bulkMessages);
+    const failure2 = publicBulkFailure(error2, failureContext(request2, operation, { layer: error2.layer || "mongodb-bulk", phase: error2.phase || request2.action }), bulkMessages);
     const wrapped = operationError(failure2.message, {
       code: failure2.code,
       statusCode: error2.statusCode || 502,
       operationId: operation.operationId,
       layer: "mongodb-bulk",
-      phase: request.action,
+      phase: request2.action,
       retriable: error2.retriable === true,
       cause: failure2.cause
     });
@@ -53346,14 +53401,14 @@ async function runMongoBulk(input = {}, options = {}) {
       statusCode: remoteResult && remoteResult.timedOut ? 408 : 409,
       operationId: operation.operationId,
       layer: "mongodb-bulk",
-      phase: request.action,
+      phase: request2.action,
       retriable: remoteResult && remoteResult.timedOut === true
     });
     const diagnostic = remoteResult?.timedOut ? { code: "MONGODB_BULK_TIMEOUT", message: "MongoDB bulk helper timed out", cause: payload.error } : payload.error;
-    error2.failure = publicBulkFailure(diagnostic, failureContext(request, operation, {
+    error2.failure = publicBulkFailure(diagnostic, failureContext(request2, operation, {
       ...diagnostic,
       layer: payload.error?.layer || "mongodb-helper",
-      phase: payload.error?.phase || request.action,
+      phase: payload.error?.phase || request2.action,
       outcome: remoteResult?.timedOut ? "unknown" : payload.error?.outcome
     }), bulkMessages);
     error2.message = error2.failure.message;
@@ -53386,7 +53441,7 @@ var MongoBulkJobRunner = class {
     }
     if (this.active) throw bulkError("another bulk job is already running for this instance", "MONGODB_BULK_INSTANCE_BUSY", 409, { jobId: this.active.jobId });
     const action = mode === "rollback" ? "rollbackStart" : "executeStart";
-    const leaseId = (0, import_node_crypto5.createHash)("sha256").update((0, import_node_crypto5.randomUUID)()).digest("hex");
+    const leaseId = (0, import_node_crypto6.createHash)("sha256").update((0, import_node_crypto6.randomUUID)()).digest("hex");
     const accepted = await this.run({ ...input, action, leaseId }, { priority: "control", timeoutMs: 6e4 });
     this.active = { jobId: input.jobId, planHash: input.planHash, leaseId, mode, source: metadata.source, operationId: metadata.operationId };
     this.attachResourceTask(this.active);
@@ -53412,7 +53467,7 @@ var MongoBulkJobRunner = class {
       this.active.resourceWaitController.abort(Object.assign(new Error("pause_requested"), { code: "pause_requested" }));
     }
     if (input.command === "resume" && !(this.active && this.active.jobId === input.jobId)) {
-      const leaseId = (0, import_node_crypto5.createHash)("sha256").update((0, import_node_crypto5.randomUUID)()).digest("hex");
+      const leaseId = (0, import_node_crypto6.createHash)("sha256").update((0, import_node_crypto6.randomUUID)()).digest("hex");
       const accepted = await this.run({ action: "resume", jobId: input.jobId, planHash: input.planHash, leaseId }, { priority: "control", timeoutMs: 6e4 });
       this.active = { jobId: input.jobId, planHash: input.planHash, leaseId, mode: accepted.mode || "execute", operationId: metadata.operationId };
       this.attachResourceTask(this.active);
@@ -53526,7 +53581,7 @@ var MongoBulkJobRunner = class {
         layer: job.diagnosticPhase === "resource_wait" ? "resource" : "mongodb-bulk",
         phase: job.diagnosticPhase || "runner",
         parentOperationId: job.operationId,
-        fingerprint: (value) => (0, import_node_crypto5.createHash)("sha256").update(value).digest("hex")
+        fingerprint: (value) => (0, import_node_crypto6.createHash)("sha256").update(value).digest("hex")
       }, bulkMessages);
       const reason = job.resourceWaitController?.signal.aborted && ["pause_requested", "MONGODB_BULK_LEASE_LOST"].includes(error2.code) ? "pause_requested" : error2.code || "MONGODB_BULK_FAILED";
       try {
@@ -53610,7 +53665,7 @@ var MongoBulkJobRunner = class {
 };
 
 // mongodb-mutations.js
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto7 = require("node:crypto");
 var import_posix6 = __toESM(require("node:path/posix"), 1);
 var MONGODB_MUTATION_SCHEMA_VERSION = 1;
 var MONGODB_MUTATION_OPERATIONS = Object.freeze([
@@ -53972,9 +54027,9 @@ function assertIndexedMutationGuards(filter, update) {
     }
   }
 }
-function assertIndexedMutationDocument(request, document2) {
-  for (const operator of Object.keys(request.update || {})) {
-    for (const field of Object.keys(request.update[operator])) {
+function assertIndexedMutationDocument(request2, document2) {
+  for (const operator of Object.keys(request2.update || {})) {
+    for (const field of Object.keys(request2.update[operator])) {
       const parts = field.split(".");
       let value = document2;
       for (let position = 0; position < parts.length; position += 1) {
@@ -54013,7 +54068,7 @@ function normalizeCommonMutation(input, config, operationId, kind = "document") 
   );
   return {
     kind,
-    operationId: typeof operationId === "string" && operationId.trim() ? operationId.trim().slice(0, 128) : (0, import_node_crypto6.randomUUID)(),
+    operationId: typeof operationId === "string" && operationId.trim() ? operationId.trim().slice(0, 128) : (0, import_node_crypto7.randomUUID)(),
     purpose: typeof input.purpose === "string" ? clampText(input.purpose.trim(), 500) : void 0,
     database,
     collection,
@@ -54098,7 +54153,7 @@ function normalizeMongoImport(input = {}, config = {}, options = {}) {
       riskLevel: "high"
     };
     const { operationId: _operationId, ...identity2 } = batch2;
-    batch2.mutationId = "import-" + (0, import_node_crypto6.createHash)("sha256").update(JSON.stringify(identity2)).digest("hex");
+    batch2.mutationId = "import-" + (0, import_node_crypto7.createHash)("sha256").update(JSON.stringify(identity2)).digest("hex");
     batches.push(batch2);
     documents = [];
     bytes = 2;
@@ -54145,7 +54200,7 @@ function normalizeMongoTransaction(input = {}, config = {}, options = {}) {
       "MONGODB_TRANSACTION_TOO_LARGE"
     );
   }
-  const operationId = typeof options.operationId === "string" && options.operationId.trim() ? options.operationId.trim().slice(0, 128) : (0, import_node_crypto6.randomUUID)();
+  const operationId = typeof options.operationId === "string" && options.operationId.trim() ? options.operationId.trim().slice(0, 128) : (0, import_node_crypto7.randomUUID)();
   const database = input.database || input.operations[0]?.database || normalizedConfig.database;
   const operations = input.operations.map((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item) || item.kind === "index") {
@@ -54209,9 +54264,9 @@ function normalizeIndexOptions(value = {}) {
   if (Object.prototype.hasOwnProperty.call(value, "expireAfterSeconds")) {
     throw mutationError("business TTL indexes are not supported: index rollback cannot recover automatically deleted documents", "MONGODB_TTL_INDEX_REJECTED", 403);
   }
-  const allowed2 = /* @__PURE__ */ new Set(["unique", "sparse"]);
+  const allowed = /* @__PURE__ */ new Set(["unique", "sparse"]);
   for (const key of Object.keys(value)) {
-    if (!allowed2.has(key)) {
+    if (!allowed.has(key)) {
       throw mutationError(`index option is not allowed: ${key}`, "MONGODB_INDEX_OPTION_REJECTED");
     }
   }
@@ -54278,7 +54333,7 @@ function summarizeMongoMutation(input = {}) {
 function safeLiteral3(value) {
   return JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
-function buildMongoMutationScript(request, config) {
+function buildMongoMutationScript(request2, config) {
   const normalizedConfig = normalizeMongoMutationConfig(config);
   const script = `
 const __fs = require("fs");
@@ -54296,7 +54351,7 @@ const __bulkRoot = ${safeLiteral3(config.bulkRoot || "/var/lib/remote-debug-agen
 const __sandboxDatabase = ${safeLiteral3(config.sandboxDatabase || DEFAULT_SANDBOX_DATABASE)};
 const __bulkReceiptsCollection = ${safeLiteral3(config.bulkReceiptsCollection || "__remote_debug_bulk_receipts")};
 const __importBatchLimit = ${normalizedConfig.maxImportBatchDocuments};
-const __request = ${safeLiteral3(request)};
+const __request = ${safeLiteral3(request2)};
 const __marker = ${safeLiteral3(MONGODB_RESULT_MARKER)};
 const __schemaVersion = ${MONGODB_MUTATION_SCHEMA_VERSION};
 const __maxTimeMs = 15000;
@@ -55710,7 +55765,7 @@ async function __guardedPrepare(recover) {
   }
 })();
 `;
-  const scriptLimit = request.kind === "import_plan" ? MAX_MONGODB_IMPORT_BYTES + 1024 * 1024 : MAX_MONGODB_MUTATION_RESULT_BYTES * 2;
+  const scriptLimit = request2.kind === "import_plan" ? MAX_MONGODB_IMPORT_BYTES + 1024 * 1024 : MAX_MONGODB_MUTATION_RESULT_BYTES * 2;
   if (byteLength3(script) > scriptLimit) {
     throw mutationError("MongoDB mutation helper script is too large", "MONGODB_MUTATION_SCRIPT_TOO_LARGE", 413);
   }
@@ -55737,7 +55792,7 @@ function normalizePlanHash(value) {
 async function runMongoMutation(input = {}, options = {}) {
   const rawConfig = options.config?.mongodb || options.config || {};
   const mode = input.mode || "prepare";
-  let request, config, script;
+  let request2, config, script;
   try {
     config = normalizeMongoMutationConfig(rawConfig);
     const execution2 = input._businessExecution;
@@ -55751,11 +55806,11 @@ async function runMongoMutation(input = {}, options = {}) {
     if (mode === "prepare") {
       const kind = input.kind === "import_plan" ? "import_plan" : input.kind === "bulk_storage" ? "bulk_storage" : input.kind === "collection" ? "collection" : input.kind === "index" ? "index" : input.kind === "transaction" ? "transaction" : "document";
       const mutation2 = kind === "import_plan" ? normalizeMongoImport(input, config, { operationId: options.operation?.operationId }) : kind === "bulk_storage" ? normalizeMongoBulkStorage(input, rawConfig, { operationId: options.operation?.operationId }) : kind === "collection" ? normalizeMongoCollectionCreate(input, config, { operationId: options.operation?.operationId }) : kind === "index" ? normalizeMongoIndexChange(input, config, { operationId: options.operation?.operationId }) : kind === "transaction" ? normalizeMongoTransaction(input, config, { operationId: options.operation?.operationId }) : normalizeMongoMutation(input, config, { operationId: options.operation?.operationId });
-      request = {
+      request2 = {
         mode: "prepare",
         kind,
         operationId: options.operation?.operationId || mutation2.operationId,
-        mutationId: ticket?.mutationId || (0, import_node_crypto6.randomUUID)(),
+        mutationId: ticket?.mutationId || (0, import_node_crypto7.randomUUID)(),
         ...ticket ? { prepare: ticket, database: mutation2.database } : {},
         mutation: mutation2,
         ...kind === "import_plan" && input._businessImport ? { importReceipt: input._businessImport } : {}
@@ -55768,18 +55823,18 @@ async function runMongoMutation(input = {}, options = {}) {
         if (!Array.isArray(batches) || !batches.length || batches.length > 100 || batches.some((b, i) => !/^import-[a-f0-9]{64}$/.test(b.mutationId || "") || b.batchIndex !== i || !Number.isSafeInteger(b.documentCount) || b.documentCount < 1 || b.documentCount > 2e3 || !/^[a-f0-9]{64}$/.test(b.requestDigest || ""))) throw mutationError("invalid import batch identity", "MONGODB_IMPORT_RECEIPT_INVALID");
         return batches;
       };
-      request = { mode, database, importId };
-      if (mode === "import_review") request.batches = validateBatches(input.batches);
-      if (mode === "import_recover") request.importReceipt = input.importReceipt;
+      request2 = { mode, database, importId };
+      if (mode === "import_review") request2.batches = validateBatches(input.batches);
+      if (mode === "import_recover") request2.importReceipt = input.importReceipt;
       if (mode === "import_retire") {
-        request.replacementImportId = normalizeName(input.replacementImportId, "replacementImportId", /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
-        if (request.replacementImportId === importId) throw mutationError("distinct import identity required", "MONGODB_IMPORT_RECEIPT_INVALID");
+        request2.replacementImportId = normalizeName(input.replacementImportId, "replacementImportId", /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
+        if (request2.replacementImportId === importId) throw mutationError("distinct import identity required", "MONGODB_IMPORT_RECEIPT_INVALID");
         for (const field of ["riskPlanId", "dispositionId", "originalRequestDigest", "replacementRequestDigest", "approvalAuditId"]) {
           if (!/^[a-f0-9]{64}$/.test(input[field] || "")) throw mutationError("invalid import review identity", "MONGODB_IMPORT_RECEIPT_INVALID");
-          request[field] = input[field];
+          request2[field] = input[field];
         }
-        request.originalBatches = validateBatches(input.originalBatches);
-        request.replacementBatches = validateBatches(input.replacementBatches);
+        request2.originalBatches = validateBatches(input.originalBatches);
+        request2.replacementBatches = validateBatches(input.replacementBatches);
       }
     } else if (["execution_risk_review", "execution_risk_continue", "execution_risk_verify", "execution_risk_observe"].includes(mode)) {
       const b = input.binding;
@@ -55791,19 +55846,19 @@ async function runMongoMutation(input = {}, options = {}) {
         throw mutationError("exact execution review binding required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
       const database = assertDatabaseAllowed(b.database, config);
       if (!ordinary) assertCollectionAllowed(b.collection, config);
-      request = { mode, binding: b, execution: execution2, database, mutationId: normalizeMutationId(b.mutationId), planHash: normalizePlanHash(b.planHash) };
+      request2 = { mode, binding: b, execution: execution2, database, mutationId: normalizeMutationId(b.mutationId), planHash: normalizePlanHash(b.planHash) };
       if (["execution_risk_continue", "execution_risk_verify", "execution_risk_observe"].includes(mode)) {
         if (![input.proposalDigest, input.approvalAuditId].every((v) => /^[a-f0-9]{64}$/.test(v || "")))
           throw mutationError("approved proposal required", "MONGODB_EXECUTION_REVIEW_CONFLICT");
-        request.proposalDigest = input.proposalDigest;
-        request.approvalAuditId = input.approvalAuditId;
-        if (["retire_replace", "field_replace"].includes(b.strategy) && input.approvedProposal) request.approvedProposal = input.approvedProposal;
+        request2.proposalDigest = input.proposalDigest;
+        request2.approvalAuditId = input.approvalAuditId;
+        if (["retire_replace", "field_replace"].includes(b.strategy) && input.approvedProposal) request2.approvedProposal = input.approvedProposal;
       }
     } else if (mode === "recover_prepare") {
       if (!isPrepareTicket(ticket)) throw mutationError("prepare identity required", "MONGODB_PREPARE_IDENTITY_INVALID");
-      request = { mode, mutationId: ticket.mutationId, prepare: ticket, database: assertDatabaseAllowed(input.database, config) };
+      request2 = { mode, mutationId: ticket.mutationId, prepare: ticket, database: assertDatabaseAllowed(input.database, config) };
     } else if (mode === "recover_execution") {
-      request = {
+      request2 = {
         mode,
         mutationId: normalizeMutationId(input.mutationId),
         planHash: normalizePlanHash(input.planHash),
@@ -55811,14 +55866,14 @@ async function runMongoMutation(input = {}, options = {}) {
         execution: execution2
       };
     } else if (mode === "get") {
-      request = { mode, mutationId: normalizeMutationId(input.mutationId), planHash: normalizePlanHash(input.planHash) };
+      request2 = { mode, mutationId: normalizeMutationId(input.mutationId), planHash: normalizePlanHash(input.planHash) };
     } else if (mode === "commit" || mode === "rollback") {
-      request = {
+      request2 = {
         mode,
         execution: execution2,
         mutationId: normalizeMutationId(input.mutationId),
         planHash: normalizePlanHash(input.planHash),
-        operationId: options.operation?.operationId || (0, import_node_crypto6.randomUUID)()
+        operationId: options.operation?.operationId || (0, import_node_crypto7.randomUUID)()
       };
       const expectedConfirmation = mode === "commit" ? MONGODB_MUTATION_CONFIRMATION : MONGODB_ROLLBACK_CONFIRMATION;
       if (input.confirmation !== expectedConfirmation) {
@@ -55829,11 +55884,11 @@ async function runMongoMutation(input = {}, options = {}) {
         );
       }
     } else if (mode === "list") {
-      request = {
+      request2 = {
         mode: "list",
         status: typeof input.status === "string" ? input.status.trim().slice(0, 64) : void 0,
-        mutationId: (0, import_node_crypto6.randomUUID)(),
-        operationId: options.operation?.operationId || (0, import_node_crypto6.randomUUID)()
+        mutationId: (0, import_node_crypto7.randomUUID)(),
+        operationId: options.operation?.operationId || (0, import_node_crypto7.randomUUID)()
       };
     } else {
       throw mutationError("unsupported MongoDB mutation mode", "MONGODB_MUTATION_MODE_INVALID");
@@ -55841,7 +55896,7 @@ async function runMongoMutation(input = {}, options = {}) {
     if (typeof options.runSSH !== "function") {
       throw mutationError("MongoDB SSH runner is not configured", "MONGODB_RUNNER_UNAVAILABLE", 500);
     }
-    script = buildMongoMutationScript(request, config);
+    script = buildMongoMutationScript(request2, config);
   } catch (error2) {
     if (mode === "prepare") error2.dispatchState = "not_dispatched";
     throw error2;
@@ -56055,7 +56110,7 @@ var SECURITY_POLICY = {
     "mongosh --version"
   ]
 };
-var SECURITY_POLICY_VERSION = (0, import_node_crypto7.createHash)("sha256").update(JSON.stringify(SECURITY_POLICY)).digest("hex");
+var SECURITY_POLICY_VERSION = (0, import_node_crypto8.createHash)("sha256").update(JSON.stringify(SECURITY_POLICY)).digest("hex");
 var ALLOWED_COMMANDS = new Set(SECURITY_POLICY.allowedExecutables);
 var DENIED_COMMANDS = new Set(SECURITY_POLICY.deniedExecutables);
 var SHELL_CONTROL_PATTERN = /[;&|`$<>(){}[\]\\\n\r\0]/;
@@ -56817,15 +56872,15 @@ function normalizeBaseUrl(value) {
   return parsed.toString().replace(/\/$/, "");
 }
 function defaultCodexHome(env = process.env) {
-  return import_node_path.default.resolve(
-    env.CODEX_HOME || import_node_path.default.join(env.USERPROFILE || env.HOME || import_node_os.default.homedir(), ".codex")
+  return import_node_path2.default.resolve(
+    env.CODEX_HOME || import_node_path2.default.join(env.USERPROFILE || env.HOME || import_node_os.default.homedir(), ".codex")
   );
 }
 function defaultCodexCommand() {
   return process.platform === "win32" ? "codex.exe" : "codex";
 }
 function readCodexConnection(configPath, options = {}) {
-  const fsImpl = options.fs || import_node_fs.default;
+  const fsImpl = options.fs || import_node_fs2.default;
   if (!fsImpl.existsSync(configPath)) {
     throw new CommandReviewError(
       `Codex config was not found: ${configPath}`,
@@ -56881,7 +56936,7 @@ function normalizeSnapshot(value, options = {}) {
   const provider = assertSafeProvider(codex.provider);
   const model2 = assertSafeModel(codex.model);
   const baseUrl = normalizeBaseUrl(codex.baseUrl);
-  const codexHome = import_node_path.default.resolve(String(codex.codexHome || options.codexHome || defaultCodexHome()));
+  const codexHome = import_node_path2.default.resolve(String(codex.codexHome || options.codexHome || defaultCodexHome()));
   return {
     version: COMMAND_REVIEW_CONFIG_VERSION,
     codex: {
@@ -56897,10 +56952,10 @@ function normalizeSnapshot(value, options = {}) {
     }
   };
 }
-function writeJsonAtomically(filePath, value, fsImpl = import_node_fs.default) {
-  const directory = import_node_path.default.dirname(filePath);
+function writeJsonAtomically(filePath, value, fsImpl = import_node_fs2.default) {
+  const directory = import_node_path2.default.dirname(filePath);
   fsImpl.mkdirSync(directory, { recursive: true });
-  const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto8.randomUUID)()}.tmp`;
+  const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.${(0, import_node_crypto9.randomUUID)()}.tmp`;
   try {
     fsImpl.writeFileSync(temporaryPath, `${JSON.stringify(value, null, 2)}
 `, "utf8");
@@ -56925,11 +56980,11 @@ function buildSnapshotFromCodex(configPath, options = {}) {
 }
 function resolveCommandReviewConfig(options = {}) {
   const env = options.env || process.env;
-  const fsImpl = options.fs || import_node_fs.default;
+  const fsImpl = options.fs || import_node_fs2.default;
   const cwd = options.cwd || process.cwd();
-  const configPath = import_node_path.default.resolve(
+  const configPath = import_node_path2.default.resolve(
     cwd,
-    options.configPath || env.REMOTE_DEBUG_COMMAND_REVIEW_CONFIG_PATH || import_node_path.default.join(".remote-debug", "command-review.json")
+    options.configPath || env.REMOTE_DEBUG_COMMAND_REVIEW_CONFIG_PATH || import_node_path2.default.join(".remote-debug", "command-review.json")
   );
   const refresh = parseBooleanFlag(
     options.refresh === void 0 ? env.REMOTE_DEBUG_COMMAND_REVIEW_REFRESH : options.refresh
@@ -56937,9 +56992,9 @@ function resolveCommandReviewConfig(options = {}) {
   const autoExecuteEnabled = parseBooleanFlag(
     options.autoExecuteEnabled === void 0 ? env.REMOTE_DEBUG_COMMAND_REVIEW_AUTO_EXECUTE : options.autoExecuteEnabled
   );
-  const codexConfigPath = import_node_path.default.resolve(
+  const codexConfigPath = import_node_path2.default.resolve(
     cwd,
-    options.codexConfigPath || import_node_path.default.join(options.codexHome || defaultCodexHome(env), "config.toml")
+    options.codexConfigPath || import_node_path2.default.join(options.codexHome || defaultCodexHome(env), "config.toml")
   );
   const configExists = fsImpl.existsSync(configPath);
   if (!refresh && !autoExecuteEnabled && !configExists) {
@@ -57149,7 +57204,7 @@ function buildCodexArgs(config, schemaPath, outputPath) {
   return args;
 }
 function buildCommandReviewPrompt({ purpose, commands, staticReview }) {
-  const request = {
+  const request2 = {
     purpose: typeof purpose === "string" ? purpose : "未说明",
     commands,
     localPolicy: {
@@ -57164,7 +57219,7 @@ function buildCommandReviewPrompt({ purpose, commands, staticReview }) {
       staticReviewManualOnly: Boolean(staticReview?.manualOnly)
     }
   };
-  const serialized = JSON.stringify(request, null, 2);
+  const serialized = JSON.stringify(request2, null, 2);
   const prompt = [
     "You are the safety reviewer for a remote Linux command draft.",
     "Return only the JSON object required by the supplied output schema.",
@@ -57373,7 +57428,7 @@ function runCodexProcess({ command, args, prompt, cwd, env, timeoutMs, spawnImpl
     }
   });
 }
-function readModelOutput(outputPath, stdout, fsImpl = import_node_fs.default) {
+function readModelOutput(outputPath, stdout, fsImpl = import_node_fs2.default) {
   let text2 = "";
   let outputAvailable = false;
   try {
@@ -57422,11 +57477,11 @@ function readModelOutput(outputPath, stdout, fsImpl = import_node_fs.default) {
   }
 }
 async function runCodexReviewOnce({ draft: draft2, config, prompt, timeoutMs, signal, options = {} }) {
-  const fsImpl = options.fs || import_node_fs.default;
-  const tempRoot = options.tempRoot || fsImpl.mkdtempSync(import_node_path.default.join(import_node_os.default.tmpdir(), "remote-debug-command-review-"));
+  const fsImpl = options.fs || import_node_fs2.default;
+  const tempRoot = options.tempRoot || fsImpl.mkdtempSync(import_node_path2.default.join(import_node_os.default.tmpdir(), "remote-debug-command-review-"));
   const ownsTempRoot = !options.tempRoot;
-  const schemaPath = import_node_path.default.join(tempRoot, "review-schema.json");
-  const outputPath = import_node_path.default.join(tempRoot, "review-output.json");
+  const schemaPath = import_node_path2.default.join(tempRoot, "review-schema.json");
+  const outputPath = import_node_path2.default.join(tempRoot, "review-output.json");
   try {
     fsImpl.writeFileSync(schemaPath, `${JSON.stringify(MODEL_REVIEW_SCHEMA, null, 2)}
 `, "utf8");
@@ -57601,18 +57656,18 @@ function parseEnvFile(contents) {
 }
 function candidateEnvPaths(cwd) {
   const paths = [
-    import_node_path2.default.resolve(cwd, "..", ".env"),
-    import_node_path2.default.resolve(cwd, ".env")
+    import_node_path3.default.resolve(cwd, "..", ".env"),
+    import_node_path3.default.resolve(cwd, ".env")
   ];
   return [...new Set(paths)];
 }
 function loadDotEnv(cwd = process.cwd()) {
   const loaded = {};
   for (const envPath of candidateEnvPaths(cwd)) {
-    if (!import_node_fs2.default.existsSync(envPath)) {
+    if (!import_node_fs3.default.existsSync(envPath)) {
       continue;
     }
-    Object.assign(loaded, parseEnvFile(import_node_fs2.default.readFileSync(envPath, "utf8")));
+    Object.assign(loaded, parseEnvFile(import_node_fs3.default.readFileSync(envPath, "utf8")));
   }
   return loaded;
 }
@@ -57783,14 +57838,14 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
   const sourceRoots = normalizeSourceRoots(mergedEnv.REMOTE_DEBUG_SOURCE_ROOTS);
   return {
     output: {
-      directory: import_node_path2.default.resolve(cwd, mergedEnv.REMOTE_DEBUG_OUTPUT_DIR || (import_node_path2.default.basename(cwd) === "agent" && import_node_fs2.default.existsSync(import_node_path2.default.resolve(cwd, "..", "plugins", "remote-debug-agent", "package.json")) ? "../output" : "output"))
+      directory: import_node_path3.default.resolve(cwd, mergedEnv.REMOTE_DEBUG_OUTPUT_DIR || (import_node_path3.default.basename(cwd) === "agent" && import_node_fs3.default.existsSync(import_node_path3.default.resolve(cwd, "..", "plugins", "remote-debug-agent", "package.json")) ? "../output" : "output"))
     },
     agent: {
       host: "127.0.0.1",
       port: agentPort
     },
     auth: {
-      filePath: import_node_path2.default.resolve(mergedEnv.REMOTE_DEBUG_DATA_DIR || mergedEnv.REMOTE_DEBUG_PROJECT_ROOT || cwd, mergedEnv.REMOTE_DEBUG_AUTH_FILE || import_node_path2.default.join(".runtime", "http-auth.json"))
+      filePath: import_node_path3.default.resolve(mergedEnv.REMOTE_DEBUG_DATA_DIR || mergedEnv.REMOTE_DEBUG_PROJECT_ROOT || cwd, mergedEnv.REMOTE_DEBUG_AUTH_FILE || import_node_path3.default.join(".runtime", "http-auth.json"))
     },
     ssh: {
       host: mergedEnv.REMOTE_DEBUG_HOST || "",
@@ -57838,10 +57893,10 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
       env: mergedEnv
     }),
     audit: {
-      logPath: mergedEnv.REMOTE_DEBUG_AUDIT_LOG || import_node_path2.default.resolve(cwd, "audit", "remote-debug-agent.jsonl")
+      logPath: mergedEnv.REMOTE_DEBUG_AUDIT_LOG || import_node_path3.default.resolve(cwd, "audit", "remote-debug-agent.jsonl")
     },
     runtime: {
-      statePath: mergedEnv.REMOTE_DEBUG_RUNTIME_STATE_PATH || import_node_path2.default.resolve(cwd, ".runtime", "agent-state.json"),
+      statePath: mergedEnv.REMOTE_DEBUG_RUNTIME_STATE_PATH || import_node_path3.default.resolve(cwd, ".runtime", "agent-state.json"),
       runtimeId: mergedEnv.REMOTE_DEBUG_RUNTIME_ID || "development"
     },
     lifecycle: {
@@ -57964,7 +58019,7 @@ function fingerprintConfig(config) {
   };
 }
 function configFingerprint(config) {
-  return (0, import_node_crypto9.createHash)("sha256").update(JSON.stringify(fingerprintConfig(config))).digest("hex");
+  return (0, import_node_crypto10.createHash)("sha256").update(JSON.stringify(fingerprintConfig(config))).digest("hex");
 }
 function assertSshConfig(config) {
   const missing = [];
@@ -58537,22 +58592,22 @@ function exactJson(raw) {
 function normalizeExactImportReview(raw, target2, config, requestField) {
   const incoming = exactJson(raw);
   if (!isImportRequest(incoming) || Object.keys(incoming).some((key) => !FIELDS.has(key)) || incoming.instanceId !== target2.id || incoming.database !== target2.database) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-  const { operationId, deadlineAt, timeoutMs, ...request } = incoming;
+  const { operationId, deadlineAt, timeoutMs, ...request2 } = incoming;
   try {
-    const plan = normalizeMongoImport(request, config, { historicalReviewOnly: requestField === "originalRequest" });
-    if (plan.importId !== request.importId || plan.database !== request.database || plan.collection !== request.collection) throw privacyError("BUSINESS_DISPOSITION_INPUT_INVALID");
+    const plan = normalizeMongoImport(request2, config, { historicalReviewOnly: requestField === "originalRequest" });
+    if (plan.importId !== request2.importId || plan.database !== request2.database || plan.collection !== request2.collection) throw privacyError("BUSINESS_DISPOSITION_INPUT_INVALID");
   } catch (error2) {
     const rejected = privacyError("BUSINESS_DISPOSITION_INPUT_INVALID");
     rejected.inputDiagnostic = importReviewDiagnostic({ requestField, code: error2.code });
     throw rejected;
   }
-  if (prepareRequestDigest(incoming) !== prepareRequestDigest(request)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-  return request;
+  if (prepareRequestDigest(incoming) !== prepareRequestDigest(request2)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
+  return request2;
 }
 
 // privacy-service.js
 var import_node_worker_threads = require("node:worker_threads");
-var import_node_path4 = __toESM(require("node:path"), 1);
+var import_node_path5 = __toESM(require("node:path"), 1);
 var import_node_url = require("node:url");
 
 // ../plugins/remote-debug-agent/business-privacy.js
@@ -58596,8 +58651,8 @@ function validateImportLookup(input) {
 
 // mongodb-bulk-history.js
 var import_promises = __toESM(require("node:fs/promises"), 1);
-var import_node_path3 = __toESM(require("node:path"), 1);
-var import_node_crypto10 = require("node:crypto");
+var import_node_path4 = __toESM(require("node:path"), 1);
+var import_node_crypto11 = require("node:crypto");
 var import_node_readline = require("node:readline");
 var MAX_BYTES3 = 64 * 1024 * 1024;
 var MAX_LINE_BYTES = 64 * 1024;
@@ -58606,7 +58661,7 @@ async function scan(filename, select) {
   let file;
   const result = { status: "unavailable", complete: false, matches: [] };
   try {
-    for (let parent = import_node_path3.default.dirname(filename); parent !== import_node_path3.default.dirname(parent); parent = import_node_path3.default.dirname(parent)) {
+    for (let parent = import_node_path4.default.dirname(filename); parent !== import_node_path4.default.dirname(parent); parent = import_node_path4.default.dirname(parent)) {
       const stat = await import_promises.default.lstat(parent);
       if (stat.isSymbolicLink() && !(process.platform === "darwin" && ["/var", "/tmp"].includes(parent))) {
         result.status = "unsafe";
@@ -58647,7 +58702,7 @@ async function scan(filename, select) {
               result.status = "budget_exceeded";
               return result;
             }
-            result.matches.push({ ...value, line: lineNumber, sha256: (0, import_node_crypto10.createHash)("sha256").update(line).digest("hex") });
+            result.matches.push({ ...value, line: lineNumber, sha256: (0, import_node_crypto11.createHash)("sha256").update(line).digest("hex") });
           }
         }
       } finally {
@@ -58677,7 +58732,7 @@ function createBulkHistoryReader({ dataDirectory, instance: instance2 } = {}) {
   return async ({ record, target: target2 }) => {
     const current = instance2(target2.id), identity2 = record.identity || {};
     const inWindow = (row) => Number.isFinite(record.started) && Date.parse(row.time) >= record.started - 1e4 && Date.parse(row.time) <= record.started + 9e5;
-    const mcp = await scan(import_node_path3.default.join(dataDirectory, "logs", "mcp-error.log"), (row) => {
+    const mcp = await scan(import_node_path4.default.join(dataDirectory, "logs", "mcp-error.log"), (row) => {
       if (!inWindow(row) || row.toolName !== "remote_debug_mongodb_prepare_bulk" || !/^[A-Za-z0-9._:-]{1,128}$/.test(row.operationId || "")) return;
       if (row.code === "MCP_TOOLS_CALL_STARTED" && row.arguments?.instanceId === target2.id && row.arguments.jobId === identity2.jobId && row.arguments.chunkIndex === identity2.chunkIndex) {
         return { operationId: row.operationId, kind: "mcp_started", code: row.code };
@@ -58686,7 +58741,7 @@ function createBulkHistoryReader({ dataDirectory, instance: instance2 } = {}) {
     });
     const ids = new Set(mcp.matches.filter((row) => row.kind === "mcp_started").map((row) => row.operationId));
     mcp.matches = mcp.matches.filter((row) => ids.has(row.operationId));
-    const worker = await scan(current?.auditLog || import_node_path3.default.join(dataDirectory, ".remote-debug", "instances", target2.id, "audit.jsonl"), (row) => {
+    const worker = await scan(current?.auditLog || import_node_path4.default.join(dataDirectory, ".remote-debug", "instances", target2.id, "audit.jsonl"), (row) => {
       if (!inWindow(row) || row.tool !== "mongodb-bulk-upload" || !ids.has(row.operationId)) return;
       return {
         operationId: row.operationId,
@@ -58766,8 +58821,8 @@ async function humanJobTerminationRequest(service, action, input, { instance: in
   const approved = await service.call("human_job_termination_approve", { ...bound, observations: result ? observations(result) : void 0 });
   if (approved.state === "terminated_unknown") return approved;
   try {
-    const request = await service.call("human_job_termination_dispatch", bound);
-    await dispatch(input.instanceId, "/mongodb/bulk/terminate", request);
+    const request2 = await service.call("human_job_termination_dispatch", bound);
+    await dispatch(input.instanceId, "/mongodb/bulk/terminate", request2);
     const receipt = await dispatch(input.instanceId, "/mongodb/bulk/job", { jobId: context.jobId });
     return await service.call("human_job_termination_record", { ...bound, result: receipt });
   } catch (error2) {
@@ -58803,8 +58858,8 @@ async function historicalBulkRequest(service, input, record, target2, { instance
   if (record.identity?.instanceId !== target2.id) throw privacyError("BUSINESS_OPERATION_DENIED");
   const raw = input.originalRequest;
   if (raw !== void 0 && (!raw || raw.instanceId !== target2.id || raw.database !== target2.database)) throw privacyError("BUSINESS_OPERATION_DENIED");
-  const { operationId, deadlineAt, timeoutMs, ...request } = raw ? createOutputGuard().sanitize(raw).value : {};
-  const binding = await service.call("historical_bulk_identity", { ...input, request: raw ? request : void 0 });
+  const { operationId, deadlineAt, timeoutMs, ...request2 } = raw ? createOutputGuard().sanitize(raw).value : {};
+  const binding = await service.call("historical_bulk_identity", { ...input, request: raw ? request2 : void 0 });
   let diagnostics;
   try {
     diagnostics = historicalEvidence ? await historicalEvidence({ record, target: target2 }) : { trust: "diagnostic_only", scanStatus: "not_configured" };
@@ -58817,7 +58872,7 @@ async function historicalBulkRequest(service, input, record, target2, { instance
     if (record.state !== "uncertain") throw privacyError("BUSINESS_OPERATION_DENIED");
     return { ...view(record, "historical_request_mismatch"), history };
   }
-  if (JSON.stringify(raw).includes("[REDACTED]") || prepareRequestDigest(raw) !== prepareRequestDigest(request)) {
+  if (JSON.stringify(raw).includes("[REDACTED]") || prepareRequestDigest(raw) !== prepareRequestDigest(request2)) {
     return { ...view(record, "historical_original_bytes_unbound"), history };
   }
   if (record.state !== "uncertain") return { ...view(record), history: { ...history, evidence: record.historicalRecovery?.evidence } };
@@ -58832,7 +58887,7 @@ async function historicalBulkRequest(service, input, record, target2, { instance
       timeoutMs: input.timeoutMs,
       deadlineAt: input.deadlineAt
     })).value;
-    const saved = await service.call("historical_bulk_result", { ...input, request, requestDigest: prepareRequestDigest(raw), chunk: identity2, result });
+    const saved = await service.call("historical_bulk_result", { ...input, request: request2, requestDigest: prepareRequestDigest(raw), chunk: identity2, result });
     return { ...view(saved), history: { ...history, evidence: "exact_remote_chunk" } };
   } catch (error2) {
     return { ...view(record, "historical_dispatch_evidence_required"), history: {
@@ -58858,11 +58913,11 @@ async function bulkPrepareRequest(service, input, record, target2, { instance: i
         deadlineAt: input.deadlineAt
       });
     } else {
-      const { instanceId: instanceId2, ...request } = input.request || {};
-      if (instanceId2 !== target2.id || request.database !== target2.database) throw privacyError("BUSINESS_OPERATION_DENIED");
+      const { instanceId: instanceId2, ...request2 } = input.request || {};
+      if (instanceId2 !== target2.id || request2.database !== target2.database) throw privacyError("BUSINESS_OPERATION_DENIED");
       let chunk, preflightError;
       try {
-        chunk = normalizeMongoBulkChunk(request, instance2(target2.id).mongodb);
+        chunk = normalizeMongoBulkChunk(request2, instance2(target2.id).mongodb);
       } catch (error2) {
         preflightError = error2;
       }
@@ -58879,7 +58934,7 @@ async function bulkPrepareRequest(service, input, record, target2, { instance: i
         throw preflightError;
       }
       result = await dispatch(target2.id, record.route, {
-        ...request,
+        ...request2,
         operationId: input.operationId,
         timeoutMs: input.timeoutMs,
         deadlineAt: input.deadlineAt
@@ -58929,21 +58984,21 @@ async function importPrepareRequest(service, input, record, target2, { instance:
         deadlineAt: input.deadlineAt
       });
     } else {
-      const request = input.request;
-      if (request?.instanceId !== target2.id || request.database !== target2.database) throw privacyError("BUSINESS_OPERATION_DENIED");
+      const request2 = input.request;
+      if (request2?.instanceId !== target2.id || request2.database !== target2.database) throw privacyError("BUSINESS_OPERATION_DENIED");
       let plan;
       try {
-        plan = normalizeMongoImport(request, instance2(target2.id).mongodb);
+        plan = normalizeMongoImport(request2, instance2(target2.id).mongodb);
         await preflight?.(target2.id);
       } catch (error2) {
         unclaimed = true;
         throw error2;
       }
       const batches = importBatchIdentity(plan);
-      await service.call("claim_import_prepare", { ...input, dispatchDigest: prepareRequestDigest(request), importBatches: batches });
+      await service.call("claim_import_prepare", { ...input, dispatchDigest: prepareRequestDigest(request2), importBatches: batches });
       claimed = true;
       result = await dispatch(target2.id, IMPORT_PREPARE_ROUTE, {
-        ...request,
+        ...request2,
         _businessImport: { ...record.importPrepare, batchesDigest: prepareRequestDigest({ batches }), ...record.riskPlanId ? { riskPlanId: record.riskPlanId } : {} },
         operationId: input.operationId,
         timeoutMs: input.timeoutMs,
@@ -59000,14 +59055,14 @@ async function observeImportPreparation(input, record, target2, { dispatch }) {
     return unresolved("remote_evidence_unavailable");
   }
 }
-var here = typeof __dirname === "string" ? __dirname : import_node_path4.default.dirname((0, import_node_url.fileURLToPath)(void 0));
+var here = typeof __dirname === "string" ? __dirname : import_node_path5.default.dirname((0, import_node_url.fileURLToPath)(void 0));
 var PrivacyService = class {
   constructor({ directory, key, maxQueue = 32, workerPath, fenceAuthority } = {}) {
     this.options = { directory, key, fenceAuthority };
     this.maxQueue = maxQueue;
     this.pending = /* @__PURE__ */ new Map();
     this.sequence = 0;
-    this.workerPath = workerPath || import_node_path4.default.join(here, typeof __filename === "string" ? "privacy-worker.cjs" : "privacy-worker.js");
+    this.workerPath = workerPath || import_node_path5.default.join(here, typeof __filename === "string" ? "privacy-worker.cjs" : "privacy-worker.js");
   }
   start() {
     if (this.ready) return this.ready;
@@ -59104,8 +59159,8 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
   };
   if (!["create", "attach", "cleanup"].includes(input.action)) validate2(input.scope);
   if (input.action === "resolve_import") {
-    const allowed2 = ["action", "auth", "scope", "originalOperationId", "importId", "requestDigest", "operationId", "timeoutMs", "deadlineAt"];
-    if (Object.keys(input).some((key) => !allowed2.includes(key))) throw privacyError("BUSINESS_OPERATION_LOOKUP_INVALID");
+    const allowed = ["action", "auth", "scope", "originalOperationId", "importId", "requestDigest", "operationId", "timeoutMs", "deadlineAt"];
+    if (Object.keys(input).some((key) => !allowed.includes(key))) throw privacyError("BUSINESS_OPERATION_LOOKUP_INVALID");
     validateImportLookup(input);
     const found = await service.call("resolve_import_operation", input);
     if (found.state !== "resolved") return { ok: true, readOnly: true, ...found };
@@ -59198,17 +59253,17 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
       for (const name2 of ["originalRequest", "replacementRequest"]) {
         const raw = input[name2];
         if (!raw || raw.instanceId !== target2.id || raw.database !== target2.database || JSON.stringify(raw).includes("[REDACTED]")) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-        const { operationId, deadlineAt, timeoutMs, ...request } = createOutputGuard().sanitize(raw).value;
-        if (prepareRequestDigest(raw) !== prepareRequestDigest(request)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-        const { instanceId: instanceId2, ...chunk } = request;
+        const { operationId, deadlineAt, timeoutMs, ...request2 } = createOutputGuard().sanitize(raw).value;
+        if (prepareRequestDigest(raw) !== prepareRequestDigest(request2)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
+        const { instanceId: instanceId2, ...chunk } = request2;
         try {
-          if (isImportRequest(request)) normalizeMongoImport(chunk, instance2(target2.id).mongodb);
+          if (isImportRequest(request2)) normalizeMongoImport(chunk, instance2(target2.id).mongodb);
           else normalizeMongoBulkChunk(chunk, { ...instance2(target2.id).mongodb, bulkEnabled: true });
         } catch (error2) {
           if (["mongodb-bulk", "mongodb-mutation"].includes(error2.layer) && error2.phase === "validation") throw privacyError("BUSINESS_DISPOSITION_INPUT_INVALID");
           throw error2;
         }
-        requests[name2] = request;
+        requests[name2] = request2;
       }
       if (input.reviewMemo !== void 0 && (typeof input.reviewMemo !== "string" || input.reviewMemo.length > 4e3)) throw privacyError("BUSINESS_DISPOSITION_DENIED");
       const reviewMemo = input.reviewMemo === void 0 ? "" : createOutputGuard().sanitize({ reviewMemo: input.reviewMemo }).value.reviewMemo;
@@ -59283,9 +59338,9 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
     if (input.mode === "prepare") {
       const raw = input.originalRequest;
       if (!raw || JSON.stringify(raw).includes("[REDACTED]")) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-      const { operationId, deadlineAt, timeoutMs, ...request } = createOutputGuard().sanitize(raw).value;
-      if (prepareRequestDigest(raw) !== prepareRequestDigest(request)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
-      return service.call("prepare_disposition", { ...input, request, requestDigest: prepareRequestDigest(raw) });
+      const { operationId, deadlineAt, timeoutMs, ...request2 } = createOutputGuard().sanitize(raw).value;
+      if (prepareRequestDigest(raw) !== prepareRequestDigest(request2)) throw privacyError("BUSINESS_DISPOSITION_ORIGINAL_BYTES_REQUIRED");
+      return service.call("prepare_disposition", { ...input, request: request2, requestDigest: prepareRequestDigest(raw) });
     }
     return service.call({ inspect: "inspect_disposition", quarantine: "quarantine_disposition", admit_replacement: "admit_disposition" }[input.mode], input);
   }
@@ -59364,12 +59419,12 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
     const recovering = input.action === "recover_operation";
     let result, notDispatched = false, fenced = false;
     try {
-      const { instanceId: instanceId2, ...request } = input.request || {};
+      const { instanceId: instanceId2, ...request2 } = input.request || {};
       result = await dispatch(
         target2.id,
         recovering ? "/mongodb/mutations/recover-prepare" : record.route,
         {
-          ...recovering ? { database: target2.database } : request,
+          ...recovering ? { database: target2.database } : request2,
           _businessPrepare: record.prepare,
           operationId: input.operationId,
           timeoutMs: input.timeoutMs,
@@ -59413,11 +59468,11 @@ async function privacyRequest(service, input, { instance: instance2, origin, dis
 function installPrivacyRoutes(app, { directory, registry, service, dispatch, preflight, dataDirectory, historicalEvidence } = {}) {
   const storage = service || new PrivacyService({ directory });
   app.locals.privacyService = storage;
-  app.post("/api/private/business-storage", async (request, response) => {
+  app.post("/api/private/business-storage", async (request2, response) => {
     try {
-      const result = await privacyRequest(storage, request.body, {
+      const result = await privacyRequest(storage, request2.body, {
         instance: (id) => registry.getInternal(id),
-        origin: new URL(`http://${request.headers.host}`).origin,
+        origin: new URL(`http://${request2.headers.host}`).origin,
         dispatch,
         preflight,
         historicalEvidence: historicalEvidence || (dataDirectory ? createBulkHistoryReader({ dataDirectory, instance: (id) => registry.getInternal(id) }) : void 0)
@@ -59433,8 +59488,8 @@ function installPrivacyRoutes(app, { directory, registry, service, dispatch, pre
     }
   });
 }
-async function assertMongoDispatchAdmission(service, instanceId2, route3, request, defaultDatabase, trustedPrivacyDispatch = false) {
-  if (isMongoAdmissionRoute(route3)) await service.call("assert_instance_admission", { instanceId: instanceId2, route: route3, ...trustedPrivacyDispatch ? { orphanIntentId: request._businessImport?.binding } : {}, request: route3.startsWith("/mongodb/imports/") ? { ...request, database: request.database || defaultDatabase } : request });
+async function assertMongoDispatchAdmission(service, instanceId2, route3, request2, defaultDatabase, trustedPrivacyDispatch = false) {
+  if (isMongoAdmissionRoute(route3)) await service.call("assert_instance_admission", { instanceId: instanceId2, route: route3, ...trustedPrivacyDispatch ? { orphanIntentId: request2._businessImport?.binding } : {}, request: route3.startsWith("/mongodb/imports/") ? { ...request2, database: request2.database || defaultDatabase } : request2 });
 }
 async function humanRiskRequest(service, action, input, instance2) {
   const context = await service.call(action.startsWith("human_orphan_risk_") ? "human_orphan_risk_context" : action.startsWith("human_execution_risk_") ? "human_execution_risk_context" : "human_risk_context", input);
@@ -59444,7 +59499,7 @@ async function humanRiskRequest(service, action, input, instance2) {
 }
 
 // service-start-runtime.js
-async function serviceStartRuntime(request, profile, dependencies) {
+async function serviceStartRuntime(request2, profile, dependencies) {
   const fs17 = dependencies?.fs || require("fs");
   const path24 = require("path").posix;
   const execFile2 = dependencies?.execFile || require("child_process").execFile;
@@ -59456,7 +59511,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
   const started = [], attempted = [], verified = [];
   let phase = "preflight", locked = false, cwd, script, interpreter;
   const lock = path24.join(profile.pm2Home, ".remote-debug-service-start.lock");
-  const deadline = Math.min(request.deadlineAt, now() + profile.startupTimeoutMs);
+  const deadline = Math.min(request2.deadlineAt, now() + profile.startupTimeoutMs);
   const fail5 = (code) => {
     throw Object.assign(new Error(code), { serviceCode: code });
   };
@@ -59517,7 +59572,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
   };
   const approved = (file) => {
     const resolved = real(file);
-    if (!request.allowedRoots.some((root) => resolved === root || inside(resolved, root))) fail5("SERVICE_CANONICAL_PATH_DENIED");
+    if (!request2.allowedRoots.some((root) => resolved === root || inside(resolved, root))) fail5("SERVICE_CANONICAL_PATH_DENIED");
     return resolved;
   };
   const find = (entries, proc) => {
@@ -59648,7 +59703,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
     phase = "pm2-daemon";
     const daemon = Number(bounded2(path24.join(profile.pm2Home, "pm2.pid"), 32).trim());
     if (!Number.isSafeInteger(daemon) || daemon < 1 || !bounded2(`/proc/${daemon}/cmdline`).includes("PM2")) fail5("SERVICE_PM2_DAEMON_UNAVAILABLE");
-    if (request.action === "start") {
+    if (request2.action === "start") {
       phase = "lock";
       try {
         fs17.mkdirSync(lock, { mode: 448 });
@@ -59683,7 +59738,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
         missing.push(proc);
       }
     }
-    if (request.action === "inspect" && missing.length) return output("missing", { missing: missing.map((proc) => proc.name) });
+    if (request2.action === "inspect" && missing.length) return output("missing", { missing: missing.map((proc) => proc.name) });
     phase = "start";
     for (const proc of missing) {
       remaining();
@@ -59769,7 +59824,7 @@ async function serviceStartRuntime(request, profile, dependencies) {
       await sleep3(Math.min(500, remaining()));
     }
     phase = "complete";
-    if (request.action === "start" && started.length && profile.persist) {
+    if (request2.action === "start" && started.length && profile.persist) {
       if (entries.some((entry2) => entry2.pm2_env?.status !== "online")) return output("healthy", { persistenceWarning: "SERVICE_PM2_SAVE_SKIPPED_UNHEALTHY_NAMESPACE" });
       phase = "persist";
       await pm2(["save"]);
@@ -59880,13 +59935,13 @@ function safeReceipt(payload, profile) {
   return result;
 }
 function validateServiceRequest(input, action) {
-  const allowed2 = ["serviceId", "profileHash", "operationId", "deadlineAt", "timeoutMs", ...action === "start" ? ["confirmation"] : []];
-  if (!["start", "inspect"].includes(action) || !input || Object.keys(input).some((key) => !allowed2.includes(key))) throw serviceError("SERVICE_INPUT_INVALID", "Only a saved serviceId and current profileHash are accepted");
+  const allowed = ["serviceId", "profileHash", "operationId", "deadlineAt", "timeoutMs", ...action === "start" ? ["confirmation"] : []];
+  if (!["start", "inspect"].includes(action) || !input || Object.keys(input).some((key) => !allowed.includes(key))) throw serviceError("SERVICE_INPUT_INVALID", "Only a saved serviceId and current profileHash are accepted");
   if (action === "start" && input.confirmation !== SERVICE_START_CONFIRMATION) throw serviceError("SERVICE_START_AUTHORIZATION_REQUIRED", "An explicit user request to start this instance service is required");
 }
 function buildServiceScript(action, profile, deadlineAt, allowedRoots) {
-  const request = { action, deadlineAt, allowedRoots };
-  return `(${serviceStartRuntime.toString()})(${JSON.stringify(request)}, ${JSON.stringify(profile)}).then(result => console.log(${JSON.stringify(SERVICE_RESULT_MARKER)} + JSON.stringify(result))).catch(() => { process.exitCode = 1; });`;
+  const request2 = { action, deadlineAt, allowedRoots };
+  return `(${serviceStartRuntime.toString()})(${JSON.stringify(request2)}, ${JSON.stringify(profile)}).then(result => console.log(${JSON.stringify(SERVICE_RESULT_MARKER)} + JSON.stringify(result))).catch(() => { process.exitCode = 1; });`;
 }
 async function runService(input, { action, config, operation, runSSH: runSSH2 }) {
   validateServiceRequest(input, action);
@@ -59922,7 +59977,7 @@ var import_express = __toESM(require_express2(), 1);
 
 // audit.js
 var import_promises2 = __toESM(require("node:fs/promises"), 1);
-var import_node_path5 = __toESM(require("node:path"), 1);
+var import_node_path6 = __toESM(require("node:path"), 1);
 function safeLength(value) {
   return typeof value === "string" ? Buffer.byteLength(value, "utf8") : 0;
 }
@@ -60007,7 +60062,7 @@ function buildAuditEntry(event2, now = () => /* @__PURE__ */ new Date()) {
 }
 async function writeAuditLog(logPath, event2, now) {
   const entry2 = buildAuditEntry(event2, now);
-  await import_promises2.default.mkdir(import_node_path5.default.dirname(logPath), { recursive: true });
+  await import_promises2.default.mkdir(import_node_path6.default.dirname(logPath), { recursive: true });
   await import_promises2.default.appendFile(logPath, `${JSON.stringify(entry2)}
 `, "utf8");
   return entry2;
@@ -60769,16 +60824,16 @@ var REMOTE_RESOURCE_RUNTIME_SOURCE = 'const createRemoteResourceRuntime = functi
 var REMOTE_RESOURCE_PROBE_SOURCE = 'const readRemoteResources = function remoteResourceProbe() {\n  var _a;\n  const fs = require("fs"), os = require("os"), path = require("path").posix;\n  const read = (file) => {\n    try {\n      return fs.readFileSync(file, "utf8").slice(0, 32768);\n    } catch {\n      return "";\n    }\n  };\n  const cpu = read("/proc/stat").split("\\n")[0].trim().split(/\\s+/).slice(1).map(Number);\n  const mem = read("/proc/meminfo"), getMem = (name) => {\n    var _a2;\n    return Number(((_a2 = new RegExp("^" + name + ":\\\\s+(\\\\d+)", "m").exec(mem)) == null ? void 0 : _a2[1]) || 0) * 1024;\n  };\n  let cpuCores = os.cpus().length || 1, totalMemoryBytes = getMem("MemTotal") || os.totalmem();\n  let memoryAvailableBytes = getMem("MemAvailable") || getMem("MemFree"), scope = "host", cgroupCpuUsageUs;\n  const group = /^0::([^\\n]+)$/m.exec(read("/proc/self/cgroup"));\n  if (group && !group[1].split("/").includes("..")) {\n    let directory = path.join("/sys/fs/cgroup", group[1]);\n    for (let depth = 0; depth < 16 && directory.startsWith("/sys/fs/cgroup"); depth++) {\n      const quota = read(path.join(directory, "cpu.max")).trim().split(/\\s+/).map(Number);\n      if (quota[0] > 0 && quota[1] > 0 && quota[0] / quota[1] < cpuCores) {\n        cpuCores = quota[0] / quota[1];\n        scope = "cgroup";\n        cgroupCpuUsageUs = Number((_a = /^usage_usec\\s+(\\d+)/m.exec(read(path.join(directory, "cpu.stat")))) == null ? void 0 : _a[1]);\n      }\n      const limit = Number(read(path.join(directory, "memory.max")).trim()), used = Number(read(path.join(directory, "memory.current")).trim());\n      if (limit > 0 && limit < totalMemoryBytes && Number.isFinite(used)) {\n        totalMemoryBytes = limit;\n        memoryAvailableBytes = Math.min(memoryAvailableBytes, Math.max(0, limit - used));\n      }\n      if (directory === "/sys/fs/cgroup") break;\n      directory = path.dirname(directory);\n    }\n  }\n  return {\n    ticksTotal: cpu.reduce((a, b) => a + b, 0),\n    ticksIdle: (cpu[3] || 0) + (cpu[4] || 0),\n    ticksIoWait: cpu[4] || 0,\n    cpuCores,\n    totalMemoryBytes,\n    memoryAvailableBytes,\n    load1: os.loadavg()[0],\n    scope,\n    cgroupCpuUsageUs\n  };\n};\nconsole.log(JSON.stringify(readRemoteResources()));\n';
 
 // order-export-contract.js
-var import_node_crypto11 = __toESM(require("node:crypto"), 1);
+var import_node_crypto12 = __toESM(require("node:crypto"), 1);
 function createOrderContract(crypto2) {
-  return function orderContract2(request, result) {
+  return function orderContract2(request2, result) {
     function check(condition) {
       if (!condition) throw new Error("EXPORT_INVALID");
     }
     const exact = (obj, keys) => obj && typeof obj === "object" && !Array.isArray(obj) && JSON.stringify(Object.keys(obj).sort()) === JSON.stringify(keys.split(" "));
     const hash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
     const number = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
-    const discover = request && request.type === "order-scenarios-discover";
+    const discover = request2 && request2.type === "order-scenarios-discover";
     const validZone = (value) => {
       if (typeof value !== "string" || value.length > 64 || !/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z_+-]+)+)$/.test(value)) return false;
       try {
@@ -60796,17 +60851,17 @@ function createOrderContract(crypto2) {
         last = pair[0];
       }
     }
-    check(request && request.schema === 4 && Buffer.byteLength(JSON.stringify(request)) <= 98304);
-    if (discover) check(exact(request, "schema type"));
+    check(request2 && request2.schema === 4 && Buffer.byteLength(JSON.stringify(request2)) <= 98304);
+    if (discover) check(exact(request2, "schema type"));
     else {
-      check(exact(request, "after batch digest policy schema through type version") && ["order-scenarios-export", "order-scenarios-preflight"].includes(request.type) && hash(request.batch) && number(request.after, 1, Date.now()) && number(request.through, request.after + 1, Math.min(Date.now(), request.after + 31 * 864e5)) && number(request.version, 1, Number.MAX_SAFE_INTEGER));
-      const p = request.policy;
+      check(exact(request2, "after batch digest policy schema through type version") && ["order-scenarios-export", "order-scenarios-preflight"].includes(request2.type) && hash(request2.batch) && number(request2.after, 1, Date.now()) && number(request2.through, request2.after + 1, Math.min(Date.now(), request2.after + 31 * 864e5)) && number(request2.version, 1, Number.MAX_SAFE_INTEGER));
+      const p = request2.policy;
       check(exact(p, "clock currency entries scope") && p.clock === "wall-iso/date-utc" && p.currency === "EUR" && hash(p.scope));
       entries(p.entries, false);
-      check(p.entries.length && request.digest === crypto2.createHash("sha256").update(JSON.stringify([4, request.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
+      check(p.entries.length && request2.digest === crypto2.createHash("sha256").update(JSON.stringify([4, request2.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
     }
     if (arguments.length === 1) return;
-    check(result && result.schema === 4 && result.type === request.type && hash(result.scope));
+    check(result && result.schema === 4 && result.type === request2.type && hash(result.scope));
     const stats = result.stores;
     check(exact(stats, "currentOnly fallback historyOnly missing orphan paired registered") && Object.values(stats).every((n) => number(n, 0, 1024)) && stats.registered <= 512 && stats.paired + stats.historyOnly + stats.currentOnly + stats.missing === stats.registered && stats.fallback <= 2 * stats.paired);
     if (discover) {
@@ -60815,11 +60870,11 @@ function createOrderContract(crypto2) {
       check(result.candidates.length === stats.paired);
       return;
     }
-    check(exact(result, "after batch complete count digest rows schema scope stores through type version") && Object.keys(request).every((key) => key === "policy" || request[key] === result[key]) && result.complete === true && result.scope === request.policy.scope && stats.paired === request.policy.entries.length && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
-    if (request.type === "order-scenarios-preflight") check(result.count === 0);
+    check(exact(result, "after batch complete count digest rows schema scope stores through type version") && Object.keys(request2).every((key) => key === "policy" || request2[key] === result[key]) && result.complete === true && result.scope === request2.policy.scope && stats.paired === request2.policy.entries.length && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
+    if (request2.type === "order-scenarios-preflight") check(result.count === 0);
     const tokens = /* @__PURE__ */ new Set();
     for (const row of result.rows) {
-      check(row && row.success === true && hash(row.token) && !tokens.has(row.token) && number(row.created, request.after + 1, request.through));
+      check(row && row.success === true && hash(row.token) && !tokens.has(row.token) && number(row.created, request2.after + 1, request2.through));
       tokens.add(row.token);
       if (exact(row, "created success token unavailable")) {
         check(["origin", "fulfillment", "payment", "items", "adjustments", "amount"].includes(row.unavailable));
@@ -60831,7 +60886,7 @@ function createOrderContract(crypto2) {
     }
   };
 }
-var orderContract = createOrderContract(import_node_crypto11.default);
+var orderContract = createOrderContract(import_node_crypto12.default);
 var exportErrors = Object.freeze({
   EXPORT_DISCOVERY_DENIED: 403,
   EXPORT_GRANT: 403,
@@ -60856,7 +60911,7 @@ function safeExportCode(code) {
 }
 
 // order-export-remote.js
-async function remoteOrders(request, config, validate2, checkpoint, budget) {
+async function remoteOrders(request2, config, validate2, checkpoint, budget) {
   const fs17 = require("fs");
   const crypto2 = require("crypto");
   const stop = (code) => {
@@ -60865,8 +60920,8 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
   const requireScope = (ok) => {
     if (!ok) stop("EXPORT_SCOPE");
   };
-  validate2(request);
-  const discover = request.type === "order-scenarios-discover";
+  validate2(request2);
+  const discover = request2.type === "order-scenarios-discover";
   function readPolicy() {
     try {
       const fd = fs17.openSync("/etc/remote-debug-agent/order-scenarios.json", fs17.constants.O_RDONLY | fs17.constants.O_NOFOLLOW);
@@ -60944,13 +60999,13 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
       return delta;
     }
     const offsets = /* @__PURE__ */ new Set();
-    for (let t = request.after - 2 * 864e5; t <= request.through + 2 * 864e5; t += 36e5) {
+    for (let t = request2.after - 2 * 864e5; t <= request2.through + 2 * 864e5; t += 36e5) {
       offsets.add(offset(t));
     }
     const iso = (ms) => new Date(ms).toISOString();
     return {
-      low: iso(request.after + Math.min(...offsets)),
-      high: iso(request.through + Math.max(...offsets)),
+      low: iso(request2.after + Math.min(...offsets)),
+      high: iso(request2.through + Math.max(...offsets)),
       resolve(text2) {
         const ms = Date.parse(text2);
         if (!Number.isSafeInteger(ms) || iso(ms) !== text2) stop("EXPORT_CLOCK");
@@ -61188,7 +61243,7 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
     const history = policy.historicalZones;
     const legacy2 = empty && history && typeof history === "object" && !Array.isArray(history) && !Object.keys(history).length ? void 0 : history;
     if (legacy2 !== void 0 && (!legacy2 || typeof legacy2 !== "object" || Array.isArray(legacy2) || Object.keys(legacy2).length !== ids.length)) stop("EXPORT_CLOCK");
-    const candidates = [], approved = new Map(discover ? [] : request.policy.entries);
+    const candidates = [], approved = new Map(discover ? [] : request2.policy.entries);
     for (const id of ids) {
       const ref = mac("restaurant:v4:" + database + ":" + id);
       let zone = current.get(id);
@@ -61231,7 +61286,7 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
       targets.clear();
       targets.add("Restaurant");
     } else {
-      requireScope(approved.size === ids.length && request.policy.scope === scope2);
+      requireScope(approved.size === ids.length && request2.policy.scope === scope2);
       if (config.grant !== null && config.grant !== scope2) stop("EXPORT_SCOPE");
       if (policy.restaurants === void 0 && config.grant !== scope2) stop("EXPORT_GRANT");
       requireScope(readPolicy() === original);
@@ -61261,9 +61316,9 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
     budget(Math.max(5e3, Date.now() - indexStart + 1500));
     phase = "EXPORT_INCOMPLETE";
     const success = { status: "4", payment_status: { $in: ["0", "1"] } };
-    const dateRange = { $gt: new Date(request.after), $lte: new Date(request.through) };
+    const dateRange = { $gt: new Date(request2.after), $lte: new Date(request2.through) };
     const inside = (range) => ({ $and: [{ $gt: ["$create_time", range.$gt] }, { $lte: ["$create_time", range.$lte] }] });
-    for (const [name2, restaurant] of request.type === "order-scenarios-preflight" ? [] : names) {
+    for (const [name2, restaurant] of request2.type === "order-scenarios-preflight" ? [] : names) {
       const clock = clocks.get(zones[restaurant]);
       const wallRange = { $gt: clock.low, $lte: clock.high };
       const cap = Math.min(remaining, 2e5);
@@ -61321,7 +61376,7 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
         last = position;
         tokens.add(token);
         const created = iso ? clock.resolve(doc.create_time) : doc.create_time.getTime();
-        if (created <= request.after || created > request.through) return;
+        if (created <= request2.after || created > request2.through) return;
         const row = sanitize(doc, { token, created, success: true });
         bytes += Buffer.byteLength(JSON.stringify(row)) + 1;
         if (bytes > 24 * 1024 * 1024) stop("EXPORT_LIMIT");
@@ -61335,9 +61390,9 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
     if (!aborted || unsafe || expected !== aggregates) stop("EXPORT_SNAPSHOT");
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
-    const { policy: ignored, ...header } = request;
+    const { policy: ignored, ...header } = request2;
     const result = discover ? { ...header, scope: scope2, stores, candidates } : { ...header, complete: true, scope: scope2, stores, count: rows.length, rows };
-    validate2(request, result);
+    validate2(request2, result);
     requireScope(readPolicy() === original);
     budget();
     return result;
@@ -61363,48 +61418,6 @@ async function remoteOrders(request, config, validate2, checkpoint, budget) {
   }
 }
 
-// od-execution-budget.js
-var import_node_crypto12 = require("node:crypto");
-var import_node_fs3 = __toESM(require("node:fs"), 1);
-var import_node_path6 = __toESM(require("node:path"), 1);
-var odRoute = "/mongodb/source-export/od-release-test";
-var allowed = /* @__PURE__ */ new Set(["order-scenarios-preflight"]);
-function odBudgetPolicy(tool) {
-  if (!allowed.has(tool)) return null;
-  return { incrementMs: 1e4, maxExtensions: 3 };
-}
-function ticketPath(directory, nonce, request) {
-  const digest4 = (0, import_node_crypto12.createHash)("sha256").update(nonce).update(JSON.stringify(request)).digest("hex");
-  return import_node_path6.default.join(directory, "od-preflight-" + digest4);
-}
-function consumeOdTicket(directory, nonce, request) {
-  if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce)) return false;
-  try {
-    const file = ticketPath(directory, nonce, request);
-    const stat = import_node_fs3.default.lstatSync(file);
-    if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 0 || Date.now() - stat.mtimeMs > 3e4) return false;
-    import_node_fs3.default.unlinkSync(file);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function createExecutionBudget(policy) {
-  let deadline = Date.now() + 45e3;
-  let extensions = 0;
-  function requestExtension() {
-    if (!policy || extensions >= policy.maxExtensions) throw Error("EXPORT_BUDGET");
-    extensions++;
-    deadline += policy.incrementMs;
-  }
-  function remaining(reserve = 0) {
-    const now = Date.now();
-    while (deadline - now <= reserve) requestExtension();
-    return Math.min(deadline - now - reserve, 1e4);
-  }
-  return { remaining, used: () => extensions };
-}
-
 // source-export.js
 var route = "/mongodb/source-export";
 var maximum = 24 * 1024 * 1024;
@@ -61426,7 +61439,7 @@ function authorize(def, mongo) {
 async function runSource(remote, validate2, runtime2, errors, maximum2, createBudget, policy) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
-  const timer = setTimeout(() => process.exit(1), 55e3 + (policy ? policy.incrementMs * policy.maxExtensions : 0));
+  const timer = setTimeout(() => process.exit(1), policy ? policy.watchdogMs : 55e3);
   const input = require("readline").createInterface({ input: process.stdin });
   const lines = input[Symbol.asyncIterator]();
   let budget;
@@ -61436,7 +61449,7 @@ async function runSource(remote, validate2, runtime2, errors, maximum2, createBu
   try {
     const frame = (await lines.next()).value;
     if (Buffer.byteLength(frame) > 131072) throw Error("EXPORT_LIMIT");
-    const { request, mongo } = JSON.parse(frame);
+    const { request: request2, mongo } = JSON.parse(frame);
     let revision = 0, permits = 0, until = 0, pending = 0;
     budget = createBudget(policy);
     const meter = runtime2({ cpuPercent: 30, rssLimitBytes: 256 * 1048576 });
@@ -61460,12 +61473,12 @@ async function runSource(remote, validate2, runtime2, errors, maximum2, createBu
         throw Error("EXPORT_BUDGET");
       }
     }
-    const result = await remote(request, mongo, validate2, checkpoint, budget.remaining);
+    const result = await remote(request2, mongo, validate2, checkpoint, budget.remaining);
     await checkpoint(0, true);
     const json2 = JSON.stringify(result);
     if (Buffer.byteLength(json2) > maximum2) throw Error("EXPORT_LIMIT");
     budget.remaining();
-    if (policy) deliver(result);
+    if (policy) emit('{"extensions":' + budget.used() + ',"value":' + json2 + "}");
     else emit(json2);
   } catch (e) {
     deliver({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" });
@@ -61488,12 +61501,15 @@ function localGrant(config) {
     fail2("EXPORT_DENIED");
   }
 }
-async function execute(def, request, config, operation, runSSH2, resources, policy, audit2) {
+async function execute(def, request2, config, operation, runSSH2, resources, policy, audit2) {
   if (config.instanceId !== def.instance) fail2("EXPORT_DENIED");
   const mongo = authorize(def, config.mongodb);
   mongo.grant = localGrant(config);
   if (!resources) fail2("EXPORT_BUDGET");
-  const taskId = resources.register({ type: "mongo_export", label: "订单场景只读采集" });
+  const taskId = resources.register({
+    type: "mongo_export",
+    label: policy?.route === odCollectionRoute ? "OD 历史订单采集（长任务）" : "订单场景只读采集"
+  });
   let status = "failed";
   const controller = new AbortController();
   const signal = AbortSignal.any([operation.signal, controller.signal]);
@@ -61524,7 +61540,7 @@ async function execute(def, request, config, operation, runSSH2, resources, poli
       waiting = false;
       channel.write(JSON.stringify(budget) + "\n");
     }
-    const stdin = JSON.stringify({ request, mongo }) + "\n";
+    const stdin = JSON.stringify({ request: request2, mongo }) + "\n";
     if (Buffer.byteLength(stdin) > 131072) fail2("EXPORT_LIMIT");
     const output = await runSSH2(command, {
       config,
@@ -61544,7 +61560,7 @@ async function execute(def, request, config, operation, runSSH2, resources, poli
           return;
         }
         bytes += chunk.length;
-        if (bytes > maximum) fail2("EXPORT_LIMIT");
+        if (bytes > maximum + (policy ? 32 : 0)) fail2("EXPORT_LIMIT");
         chunks.push(chunk);
       }
     });
@@ -61560,12 +61576,13 @@ async function execute(def, request, config, operation, runSSH2, resources, poli
       if (!Number.isInteger(data?.extensions) || data.extensions < 0 || data.extensions > policy.maxExtensions) fail2("EXPORT_INVALID");
       audit2.budgetExtensions = data.extensions;
       data = data.value;
+      if (!data || Buffer.byteLength(JSON.stringify(data)) > maximum) fail2("EXPORT_LIMIT");
     }
     if (data?.code) fail2(safeExportCode(data.code));
     if (!batches) fail2("EXPORT_BUDGET");
     if (localGrant(config) !== mongo.grant) fail2("EXPORT_SCOPE");
     try {
-      def.validate(request, data);
+      def.validate(request2, data);
     } catch {
       fail2("EXPORT_INVALID");
     }
@@ -61584,7 +61601,7 @@ function installExportParser(app) {
 }
 function installSourceExports(app, { config, registry, workerManager, resourceClient, runSSH: runSSH2, createRequestOperation: createRequestOperation2 }) {
   let busy = false;
-  app.post([route, odRoute], async (req, res) => {
+  app.post([route, odRoute, odCollectionRoute], async (req, res) => {
     const start = Date.now();
     const def = definitions.get(req.body?.type);
     const audit2 = { tool: def ? req.body.type : "source-export", phase: registry ? "manager" : "worker" };
@@ -61596,22 +61613,22 @@ function installSourceExports(app, { config, registry, workerManager, resourceCl
       } catch {
         fail2("EXPORT_INVALID");
       }
-      const od = req.path === odRoute;
+      const od = req.path === odRoute || req.path === odCollectionRoute;
       const policy = od ? odBudgetPolicy(req.body.type) : null;
-      if (od && (!policy || registry && !consumeOdTicket(
+      if (od && (policy?.route !== req.path || registry && !consumeOdTicket(
         import_node_path7.default.dirname(config.runtime.statePath),
-        req.get("X-OD-Preflight"),
+        req.get(policy.header),
         req.body
       ))) fail2("EXPORT_DENIED");
       if (busy) fail2("EXPORT_LIMIT");
       acquired = busy = true;
-      const operation = createRequestOperation2(req, res, route, config, audit2.phase);
+      const operation = createRequestOperation2(req, res, policy?.route === odCollectionRoute ? odCollectionRoute : route, config, audit2.phase);
       let result;
       if (registry) {
         const instance2 = registry.getInternal(def.instance);
         if (!instance2?.enabled || instance2.id !== def.instance) fail2("EXPORT_DENIED");
         authorize(def, instance2.mongodb);
-        const response = await workerManager.callInstance(def.instance, od ? odRoute : route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
+        const response = await workerManager.callInstance(def.instance, policy?.route ?? route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
         if (response.ok !== true || response.instanceId !== def.instance) fail2("EXPORT_INCOMPLETE");
         result = response.result;
       } else {
@@ -61640,11 +61657,11 @@ function installSourceExports(app, { config, registry, workerManager, resourceCl
 var import_node_path8 = __toESM(require("node:path"), 1);
 var import_local_auth = __toESM(require_local_auth(), 1);
 var PUBLIC_ASSETS = /* @__PURE__ */ new Set(["/", "/favicon.ico", "/dashboard.html", "/dashboard.css", "/ui.css", "/ui.js", "/workspace.js", "/dashboard.js", "/instance-tasks.js", "/final-results.js", "/output-preview.js", "/environment-report.js", "/admin-registration.js"]);
-function publicHealth(request, token, identity2) {
-  const nonce = request.headers["x-remote-debug-challenge"];
+function publicHealth(request2, token, identity2) {
+  const nonce = request2.headers["x-remote-debug-challenge"];
   return {
     ...identity2,
-    .../^[a-f0-9]{64}$/.test(nonce || "") ? { authProof: import_local_auth.default.healthProof(token, nonce, new URL(`http://${request.headers.host}`).origin) } : {}
+    .../^[a-f0-9]{64}$/.test(nonce || "") ? { authProof: import_local_auth.default.healthProof(token, nonce, new URL(`http://${request2.headers.host}`).origin) } : {}
   };
 }
 function installHttpAuth(app, config, options = {}) {
@@ -61653,25 +61670,25 @@ function installHttpAuth(app, config, options = {}) {
   const token = options.authToken || (options.initializeAuth ? import_local_auth.default.ensureAuthToken(filePath) : import_local_auth.default.readAuthToken(filePath));
   if (!/^[a-f0-9]{64}$/.test(token)) throw import_local_auth.default.authError("valid HTTP authentication credentials are required");
   app.locals.authToken = token;
-  app.use((request, response, next) => {
+  app.use((request2, response, next) => {
     response.set("Cache-Control", "no-store");
     response.set("X-Content-Type-Options", "nosniff");
     response.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     const fail5 = (status, code, message) => response.status(status).json({ ok: false, error: { code, message, retriable: false } });
-    const port = request.socket.localPort;
-    const host = request.headers.host;
+    const port = request2.socket.localPort;
+    const host = request2.headers.host;
     const listener = config.agent.host || "127.0.0.1";
     const allowedHosts = [`${listener.includes(":") ? `[${listener}]` : listener}:${port}`, `127.0.0.1:${port}`, `localhost:${port}`];
     if (port === 80) allowedHosts.push(listener.includes(":") ? `[${listener}]` : listener, "127.0.0.1", "localhost");
     if (!allowedHosts.includes(host)) {
       return fail5(403, "LOCAL_ORIGIN_REJECTED", "request Host does not match the local listener");
     }
-    const origin = request.headers.origin;
+    const origin = request2.headers.origin;
     if (origin !== void 0 && origin !== new URL(`http://${host}`).origin) {
       return fail5(403, "LOCAL_ORIGIN_REJECTED", "request Origin must match the local listener");
     }
-    if ((request.method === "GET" || request.method === "HEAD") && (request.path === "/health" || PUBLIC_ASSETS.has(request.path))) return next();
-    const header = request.headers.authorization;
+    if ((request2.method === "GET" || request2.method === "HEAD") && (request2.path === "/health" || PUBLIC_ASSETS.has(request2.path))) return next();
+    const header = request2.headers.authorization;
     if (!header) return fail5(401, "LOCAL_AUTH_REQUIRED", "local access token is required");
     if (!import_local_auth.default.tokenMatches(header.startsWith("Bearer ") ? header.slice(7) : "", token)) {
       return fail5(401, "LOCAL_AUTH_INVALID", "local access token is invalid");
@@ -62797,8 +62814,8 @@ function manualMongoRemote(config, shellFingerprint) {
     if (!hasMore) await closeCursor();
     return result;
   }
-  async function run(request) {
-    if (request.operation === "connect") {
+  async function run(request2) {
+    if (request2.operation === "connect") {
       if (connected) fail5("MANUAL_DB_ALREADY_CONNECTED");
       target2 = connection();
       let driver;
@@ -62847,16 +62864,16 @@ function manualMongoRemote(config, shellFingerprint) {
     }
     if (!connected) fail5("MANUAL_DB_NOT_CONNECTED");
     if (connection().fingerprint !== target2.fingerprint) fail5("MANUAL_DB_TARGET_CHANGED");
-    if (request.operation === "check") return {};
-    if (request.operation === "next") {
-      if (!cursor || request.cursor !== cursorKey) fail5("MANUAL_DB_CURSOR_EXPIRED");
+    if (request2.operation === "check") return {};
+    if (request2.operation === "next") {
+      if (!cursor || request2.cursor !== cursorKey) fail5("MANUAL_DB_CURSOR_EXPIRED");
       return page2();
     }
-    if (request.operation === "replaceOne") {
+    if (request2.operation === "replaceOne") {
       await closeCursor();
-      const original = decode(request.original), replacement = decode(request.replacement);
+      const original = decode(request2.original), replacement = decode(request2.replacement);
       if (!original || !replacement || !Object.prototype.hasOwnProperty.call(original, "_id") || EJSON.stringify(original._id, { relaxed: false }) !== EJSON.stringify(replacement._id, { relaxed: false })) fail5("MANUAL_DB_ID_IMMUTABLE");
-      const result = await client.db(request.database).collection(request.collection).replaceOne({
+      const result = await client.db(request2.database).collection(request2.collection).replaceOne({
         _id: original._id,
         $expr: { $eq: [{ $objectToArray: "$$ROOT" }, { $literal: Object.keys(original).map((key) => ({ k: key, v: original[key] })) }] }
       }, replacement, { upsert: false, maxTimeMS: 1e4 });
@@ -62865,15 +62882,15 @@ function manualMongoRemote(config, shellFingerprint) {
       return { matchedCount: Number(result.matchedCount), modifiedCount: Number(result.modifiedCount) };
     }
     await closeCursor();
-    cursorPageSize = request.pageSize;
+    cursorPageSize = request2.pageSize;
     cursorKey = crypto2.randomBytes(24).toString("hex");
-    cursorKind = request.operation;
-    cursorDatabase = request.database;
-    cursorCollection = request.collection;
-    if (request.operation === "databases") {
+    cursorKind = request2.operation;
+    cursorDatabase = request2.database;
+    cursorCollection = request2.collection;
+    if (request2.operation === "databases") {
       const listed = await client.db("admin").admin().listDatabases({ nameOnly: true, authorizedDatabases: true, maxTimeMS: 1e4 });
-      const names = listed.databases.filter((item) => item.name > (request.after || "")).sort((a, b) => a.name < b.name ? -1 : 1);
-      const data = [], limit = request.pageSize;
+      const names = listed.databases.filter((item) => item.name > (request2.after || "")).sort((a, b) => a.name < b.name ? -1 : 1);
+      const data = [], limit = request2.pageSize;
       let bytes = 0;
       for (const item of names) {
         if (data.length >= limit) break;
@@ -62883,16 +62900,16 @@ function manualMongoRemote(config, shellFingerprint) {
       }
       return { data, hasMore: names.length > data.length, after: data.length ? data[data.length - 1].name : null };
     }
-    if (request.operation === "collections") {
-      cursor = client.db(request.database).listCollections({}, { nameOnly: true, authorizedCollections: true, batchSize: request.pageSize, maxTimeMS: 1e4 });
-    } else if (request.operation === "indexes") {
-      cursor = client.db(request.database).collection(request.collection).listIndexes({ batchSize: request.pageSize, maxTimeMS: 1e4 });
-    } else if (request.operation === "find") {
-      const sort = Object.assign({}, request.sort);
+    if (request2.operation === "collections") {
+      cursor = client.db(request2.database).listCollections({}, { nameOnly: true, authorizedCollections: true, batchSize: request2.pageSize, maxTimeMS: 1e4 });
+    } else if (request2.operation === "indexes") {
+      cursor = client.db(request2.database).collection(request2.collection).listIndexes({ batchSize: request2.pageSize, maxTimeMS: 1e4 });
+    } else if (request2.operation === "find") {
+      const sort = Object.assign({}, request2.sort);
       if (!Object.prototype.hasOwnProperty.call(sort, "_id")) sort._id = 1;
-      cursor = client.db(request.database).collection(request.collection).find(decode(request.filter), {
+      cursor = client.db(request2.database).collection(request2.collection).find(decode(request2.filter), {
         sort,
-        batchSize: request.pageSize,
+        batchSize: request2.pageSize,
         maxTimeMS: 1e4,
         allowDiskUse: false
       });
@@ -62907,15 +62924,15 @@ function manualMongoRemote(config, shellFingerprint) {
       return;
     }
     sequence = sequence.then(async () => {
-      let request;
+      let request2;
       try {
-        request = JSON.parse(line);
+        request2 = JSON.parse(line);
         touch();
-        const result = await run(request);
-        emit({ id: request.id, ok: true, result });
+        const result = await run(request2);
+        emit({ id: request2.id, ok: true, result });
       } catch (error2) {
         const code = error2 && /^MANUAL_DB_/.test(error2.code) ? error2.code : error2 && Number(error2.code) === 13 ? "MANUAL_DB_PERMISSION_DENIED" : error2 && Number(error2.code) === 18 ? "MANUAL_DB_AUTH_FAILED" : error2 && /BSON|EJSON/.test(error2.name) ? "MANUAL_DB_BSON_INVALID" : "MANUAL_DB_REMOTE_FAILED";
-        emit({ id: request && request.id, ok: false, error: { code, serverCode: Number.isInteger(Number(error2.code)) ? Number(error2.code) : void 0 } });
+        emit({ id: request2 && request2.id, ok: false, error: { code, serverCode: Number.isInteger(Number(error2.code)) ? Number(error2.code) : void 0 } });
         if (!connected || code === "MANUAL_DB_TARGET_CHANGED") {
           await close();
           process.exitCode = 1;
@@ -62970,8 +62987,8 @@ function name(value, database = false) {
   return value;
 }
 function normalizeManualQuery(body) {
-  const allowed2 = ["operation", "connectionId", "database", "collection", "filter", "sort", "pageSize", "cursor", "after"];
-  if (!object2(body) || Object.keys(body).some((key) => !allowed2.includes(key)) || !["databases", "collections", "indexes", "find", "next"].includes(body.operation)) throw databaseError("MANUAL_DB_REQUEST_INVALID");
+  const allowed = ["operation", "connectionId", "database", "collection", "filter", "sort", "pageSize", "cursor", "after"];
+  if (!object2(body) || Object.keys(body).some((key) => !allowed.includes(key)) || !["databases", "collections", "indexes", "find", "next"].includes(body.operation)) throw databaseError("MANUAL_DB_REQUEST_INVALID");
   const result = { operation: body.operation, pageSize: body.pageSize ?? 30 };
   if (!Number.isInteger(result.pageSize) || result.pageSize < 1 || result.pageSize > 100) throw databaseError("MANUAL_DB_REQUEST_INVALID");
   if (body.operation === "next") {
@@ -63090,7 +63107,7 @@ function openManualDatabase(instance2, { ClientClass = import_ssh22.Client } = {
     get closed() {
       return closed;
     },
-    async request(request) {
+    async request(request2) {
       await ready;
       if (closed) throw databaseError("MANUAL_DB_CLOSED", 409);
       if (pending) throw databaseError("MANUAL_DB_BUSY", 409);
@@ -63102,7 +63119,7 @@ function openManualDatabase(instance2, { ClientClass = import_ssh22.Client } = {
           callback(value);
         };
         pending = { id: requestId, resolve: done(resolve), reject: done(reject) };
-        stream.write(JSON.stringify({ ...request, id: requestId }) + "\n");
+        stream.write(JSON.stringify({ ...request2, id: requestId }) + "\n");
       });
     }
   };
@@ -63208,13 +63225,13 @@ function digest2(instance2) {
 function target(instance2) {
   return { id: instance2.id, name: instance2.name, host: instance2.host, port: instance2.port, username: instance2.username };
 }
-function assertFields(body, allowed2) {
-  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !allowed2.includes(key))) {
+function assertFields(body, allowed) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !allowed.includes(key))) {
     throw manualError("MANUAL_REQUEST_INVALID", "请求包含不支持的字段。");
   }
 }
 function route2(action) {
-  return (request, response, next) => Promise.resolve().then(() => action(request, response)).catch(next);
+  return (request2, response, next) => Promise.resolve().then(() => action(request2, response)).catch(next);
 }
 function sendError(error2, _request, response, _next) {
   if (error2.type === "entity.too.large") error2 = manualError("MANUAL_REQUEST_LIMIT", "请求超过大小上限，请减少文档内容或使用数据库 shell。", 413);
@@ -63419,11 +63436,11 @@ var ManualWorkbench = class {
     if (session.databaseCheckTimer) clearInterval(session.databaseCheckTimer);
     session.databaseCheckTimer = null;
   }
-  async databaseRequest(token, connectionId, request) {
+  async databaseRequest(token, connectionId, request2) {
     const session = this.getSession(token), database = this.requireDatabase(session, connectionId);
     session.lastInputAt = this.now();
     try {
-      const result = await database.request(request);
+      const result = await database.request(request2);
       this.getSession(token);
       if (session.database !== database) throw databaseError("MANUAL_DB_TARGET_CHANGED", 409);
       return result;
@@ -63444,7 +63461,7 @@ var ManualWorkbench = class {
   async listen() {
     const app = (0, import_express2.default)();
     app.disable("x-powered-by");
-    app.use((request, response, next) => {
+    app.use((request2, response, next) => {
       response.set({
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
@@ -63453,7 +63470,7 @@ var ManualWorkbench = class {
         "Cross-Origin-Resource-Policy": "same-origin",
         "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
       });
-      if (request.headers.host !== this.authority || request.headers.origin !== void 0 && request.headers.origin !== this.origin || ["POST", "PUT", "DELETE"].includes(request.method) && request.headers.origin !== this.origin) {
+      if (request2.headers.host !== this.authority || request2.headers.origin !== void 0 && request2.headers.origin !== this.origin || ["POST", "PUT", "DELETE"].includes(request2.method) && request2.headers.origin !== this.origin) {
         return response.status(403).json({ ok: false, error: { code: "MANUAL_ORIGIN_REJECTED", message: "请求来源无效。" } });
       }
       next();
@@ -63462,37 +63479,37 @@ var ManualWorkbench = class {
     app.use(import_express2.default.json({ limit: "8kb", strict: true }));
     const publicDirectory = import_node_path12.default.join(moduleDirectory2, "public");
     app.get("/", (_request, response) => response.sendFile("manual.html", { root: publicDirectory }));
-    app.get("/assets/{*asset}", (request, response) => {
-      const asset = request.params.asset.join("/");
+    app.get("/assets/{*asset}", (request2, response) => {
+      const asset = request2.params.asset.join("/");
       if (!ASSETS.has(asset)) return response.sendStatus(404);
       response.sendFile(asset, { root: publicDirectory });
     });
-    app.post("/api/login", route2(async (request, response) => response.json(await this.login(request.body))));
-    const authorize2 = (request) => this.getSession(this.bearer(request));
-    app.use("/api/database", (request, _response, next) => {
+    app.post("/api/login", route2(async (request2, response) => response.json(await this.login(request2.body))));
+    const authorize2 = (request2) => this.getSession(this.bearer(request2));
+    app.use("/api/database", (request2, _response, next) => {
       try {
-        authorize2(request);
+        authorize2(request2);
         next();
       } catch (error2) {
         next(error2);
       }
     });
-    app.get("/api/session", route2((request, response) => {
-      const session = authorize2(request);
+    app.get("/api/session", route2((request2, response) => {
+      const session = authorize2(request2);
       response.json({ ok: true, target: target(this.instance(session.instanceId)), databaseConnectionId: session.database?.closed ? null : session.database?.id || null });
     }));
-    app.post("/api/logout", route2((request, response) => {
-      authorize2(request);
-      this.revoke(this.bearer(request));
+    app.post("/api/logout", route2((request2, response) => {
+      authorize2(request2);
+      this.revoke(this.bearer(request2));
       response.json({ ok: true });
     }));
-    app.post("/api/terminal-ticket", route2((request, response) => response.json(this.issueTicket(this.bearer(request)))));
-    app.post("/api/risk-replacement/review", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId"]);
-      const session = authorize2(request);
+    app.post("/api/terminal-ticket", route2((request2, response) => response.json(this.issueTicket(this.bearer(request2)))));
+    app.post("/api/risk-replacement/review", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId"]);
+      const session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
-      const result = await this.riskReview("human_risk_view", { riskPlanId: request.body.riskPlanId, instanceId: session.instanceId });
-      this.getSession(this.bearer(request));
+      const result = await this.riskReview("human_risk_view", { riskPlanId: request2.body.riskPlanId, instanceId: session.instanceId });
+      this.getSession(this.bearer(request2));
       session.riskReview = {
         riskPlanId: result.riskPlanId,
         reviewHash: result.reviewHash,
@@ -63503,12 +63520,12 @@ var ManualWorkbench = class {
       session.lastInputAt = this.now();
       response.json(result);
     }));
-    app.post("/api/risk-replacement/approve", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId", "reviewHash", "confirmation"]);
-      const token = this.bearer(request), session = authorize2(request);
+    app.post("/api/risk-replacement/approve", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId", "reviewHash", "confirmation"]);
+      const token = this.bearer(request2), session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
       const review2 = session.riskReview;
-      if (!review2?.canApprove || review2.riskPlanId !== request.body.riskPlanId || review2.reviewHash !== request.body.reviewHash || review2.confirmation !== request.body.confirmation || review2.expiresAt <= this.now() || session.riskApprovalPending) {
+      if (!review2?.canApprove || review2.riskPlanId !== request2.body.riskPlanId || review2.reviewHash !== request2.body.reviewHash || review2.confirmation !== request2.body.confirmation || review2.expiresAt <= this.now() || session.riskApprovalPending) {
         throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "请在当前管理员会话中重新读取并确认具体风险计划。", 409);
       }
       session.riskApprovalPending = true;
@@ -63518,7 +63535,7 @@ var ManualWorkbench = class {
         if (session.riskReview !== review2) throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "审阅计划已变化，请重新核对。", 409);
         session.riskReview = null;
         const result = await this.riskReview("human_risk_approve", {
-          ...request.body,
+          ...request2.body,
           instanceId: session.instanceId,
           actor: { username: session.username, sessionId: session.id, verifiedAt: Date.now() }
         });
@@ -63528,12 +63545,12 @@ var ManualWorkbench = class {
         session.riskApprovalPending = false;
       }
     }));
-    app.post("/api/execution-risk/review", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId"]);
-      const session = authorize2(request);
+    app.post("/api/execution-risk/review", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId"]);
+      const session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
-      const result = await this.riskReview("human_execution_risk_view", { riskPlanId: request.body.riskPlanId, instanceId: session.instanceId });
-      this.getSession(this.bearer(request));
+      const result = await this.riskReview("human_execution_risk_view", { riskPlanId: request2.body.riskPlanId, instanceId: session.instanceId });
+      this.getSession(this.bearer(request2));
       session.executionRiskReview = {
         riskPlanId: result.riskPlanId,
         reviewHash: result.reviewHash,
@@ -63544,12 +63561,12 @@ var ManualWorkbench = class {
       session.lastInputAt = this.now();
       response.json(result);
     }));
-    app.post("/api/execution-risk/approve", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId", "reviewHash", "confirmation"]);
-      const token = this.bearer(request), session = authorize2(request);
+    app.post("/api/execution-risk/approve", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId", "reviewHash", "confirmation"]);
+      const token = this.bearer(request2), session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
       const review2 = session.executionRiskReview;
-      if (!review2?.canApprove || review2.riskPlanId !== request.body.riskPlanId || review2.reviewHash !== request.body.reviewHash || review2.confirmation !== request.body.confirmation || review2.expiresAt <= this.now() || session.executionRiskApprovalPending) {
+      if (!review2?.canApprove || review2.riskPlanId !== request2.body.riskPlanId || review2.reviewHash !== request2.body.reviewHash || review2.confirmation !== request2.body.confirmation || review2.expiresAt <= this.now() || session.executionRiskApprovalPending) {
         throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "请在当前管理员会话中重新读取并确认具体风险计划。", 409);
       }
       session.executionRiskApprovalPending = true;
@@ -63559,7 +63576,7 @@ var ManualWorkbench = class {
         if (session.executionRiskReview !== review2 || review2.expiresAt <= this.now()) throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "审阅计划已变化，请重新核对。", 409);
         session.executionRiskReview = null;
         const result = await this.riskReview("human_execution_risk_approve", {
-          ...request.body,
+          ...request2.body,
           instanceId: session.instanceId,
           actor: { username: session.username, sessionId: session.id, verifiedAt: Date.now() }
         });
@@ -63569,12 +63586,12 @@ var ManualWorkbench = class {
         session.executionRiskApprovalPending = false;
       }
     }));
-    app.post("/api/orphan-risk/review", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId"]);
-      const session = authorize2(request);
+    app.post("/api/orphan-risk/review", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId"]);
+      const session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
-      const result = await this.riskReview("human_orphan_risk_view", { riskPlanId: request.body.riskPlanId, instanceId: session.instanceId });
-      this.getSession(this.bearer(request));
+      const result = await this.riskReview("human_orphan_risk_view", { riskPlanId: request2.body.riskPlanId, instanceId: session.instanceId });
+      this.getSession(this.bearer(request2));
       session.orphanRiskReview = {
         riskPlanId: result.riskPlanId,
         reviewHash: result.reviewHash,
@@ -63585,12 +63602,12 @@ var ManualWorkbench = class {
       session.lastInputAt = this.now();
       response.json(result);
     }));
-    app.post("/api/orphan-risk/approve", route2(async (request, response) => {
-      assertFields(request.body, ["riskPlanId", "reviewHash", "confirmation"]);
-      const token = this.bearer(request), session = authorize2(request);
+    app.post("/api/orphan-risk/approve", route2(async (request2, response) => {
+      assertFields(request2.body, ["riskPlanId", "reviewHash", "confirmation"]);
+      const token = this.bearer(request2), session = authorize2(request2);
       if (!this.riskReview) throw manualError("MANUAL_RISK_REVIEW_UNAVAILABLE", "此版本没有接入风险处置审阅。", 503);
       const review2 = session.orphanRiskReview;
-      if (!review2?.canApprove || review2.riskPlanId !== request.body.riskPlanId || review2.reviewHash !== request.body.reviewHash || review2.confirmation !== request.body.confirmation || review2.expiresAt <= this.now() || session.orphanRiskApprovalPending) {
+      if (!review2?.canApprove || review2.riskPlanId !== request2.body.riskPlanId || review2.reviewHash !== request2.body.reviewHash || review2.confirmation !== request2.body.confirmation || review2.expiresAt <= this.now() || session.orphanRiskApprovalPending) {
         throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "请在当前管理员会话中重新读取并确认具体风险计划。", 409);
       }
       session.orphanRiskApprovalPending = true;
@@ -63600,7 +63617,7 @@ var ManualWorkbench = class {
         if (session.orphanRiskReview !== review2 || review2.expiresAt <= this.now()) throw manualError("MANUAL_RISK_REVIEW_REQUIRED", "审阅计划已变化，请重新核对。", 409);
         session.orphanRiskReview = null;
         const result = await this.riskReview("human_orphan_risk_approve", {
-          ...request.body,
+          ...request2.body,
           instanceId: session.instanceId,
           actor: { username: session.username, sessionId: session.id, verifiedAt: Date.now() }
         });
@@ -63610,12 +63627,12 @@ var ManualWorkbench = class {
         session.orphanRiskApprovalPending = false;
       }
     }));
-    app.post("/api/job-termination/review", route2(async (request, response) => {
-      assertFields(request.body, ["database", "jobId", "planHash", "reason"]);
-      const token = this.bearer(request), session = authorize2(request);
+    app.post("/api/job-termination/review", route2(async (request2, response) => {
+      assertFields(request2.body, ["database", "jobId", "planHash", "reason"]);
+      const token = this.bearer(request2), session = authorize2(request2);
       session.jobTerminationReview = null;
       if (!this.jobTermination) throw manualError("MANUAL_TERMINATION_UNAVAILABLE", "当前版本未接入任务终止审核。", 503);
-      const result = await this.jobTermination("review", { ...request.body, instanceId: session.instanceId });
+      const result = await this.jobTermination("review", { ...request2.body, instanceId: session.instanceId });
       this.getSession(token);
       session.jobTerminationReview = {
         terminationId: result.terminationId,
@@ -63627,10 +63644,10 @@ var ManualWorkbench = class {
       session.lastInputAt = this.now();
       response.json(result);
     }));
-    app.post("/api/job-termination/approve", route2(async (request, response) => {
-      assertFields(request.body, ["terminationId", "reviewHash", "confirmation"]);
-      const token = this.bearer(request), session = authorize2(request), review2 = session.jobTerminationReview;
-      if (!this.jobTermination || !review2?.canApprove || review2.terminationId !== request.body.terminationId || review2.reviewHash !== request.body.reviewHash || review2.confirmation !== request.body.confirmation || this.now() >= review2.expiresAt || session.jobTerminationPending) {
+    app.post("/api/job-termination/approve", route2(async (request2, response) => {
+      assertFields(request2.body, ["terminationId", "reviewHash", "confirmation"]);
+      const token = this.bearer(request2), session = authorize2(request2), review2 = session.jobTerminationReview;
+      if (!this.jobTermination || !review2?.canApprove || review2.terminationId !== request2.body.terminationId || review2.reviewHash !== request2.body.reviewHash || review2.confirmation !== request2.body.confirmation || this.now() >= review2.expiresAt || session.jobTerminationPending) {
         throw manualError("MANUAL_TERMINATION_REVIEW_REQUIRED", "请先在当前管理员会话核对具体终止计划。", 409);
       }
       session.jobTerminationPending = true;
@@ -63640,7 +63657,7 @@ var ManualWorkbench = class {
         if (session.jobTerminationReview !== review2) throw manualError("MANUAL_TERMINATION_REVIEW_REQUIRED", "审核已变化，请重新读取。", 409);
         session.jobTerminationReview = null;
         const result = await this.jobTermination("approve", {
-          ...request.body,
+          ...request2.body,
           instanceId: session.instanceId,
           actor: { username: session.username, sessionId: session.id, verifiedAt: this.now() }
         });
@@ -63657,13 +63674,13 @@ var ManualWorkbench = class {
         session.jobTerminationPending = false;
       }
     }));
-    app.get("/api/database/config", route2((request, response) => {
-      const session = authorize2(request), instance2 = this.instance(session.instanceId);
+    app.get("/api/database/config", route2((request2, response) => {
+      const session = authorize2(request2), instance2 = this.instance(session.instanceId);
       response.json({ ok: true, config: instance2.manualMongo || { enabled: false } });
     }));
-    app.post("/api/database/connect", route2(async (request, response) => {
-      assertFields(request.body, []);
-      const token = this.bearer(request), session = this.getSession(token);
+    app.post("/api/database/connect", route2(async (request2, response) => {
+      assertFields(request2.body, []);
+      const token = this.bearer(request2), session = this.getSession(token);
       this.closeDatabase(session);
       session.lastInputAt = this.now();
       const database = this.openDatabase(this.instance(session.instanceId));
@@ -63695,44 +63712,44 @@ var ManualWorkbench = class {
         throw error2;
       }
     }));
-    app.post("/api/database/activity", route2((request, response) => {
-      assertFields(request.body, ["connectionId"]);
-      const session = authorize2(request);
-      this.requireDatabase(session, request.body.connectionId);
+    app.post("/api/database/activity", route2((request2, response) => {
+      assertFields(request2.body, ["connectionId"]);
+      const session = authorize2(request2);
+      this.requireDatabase(session, request2.body.connectionId);
       session.lastInputAt = this.now();
       response.json({ ok: true });
     }));
-    app.post("/api/database/disconnect", route2((request, response) => {
-      assertFields(request.body, ["connectionId"]);
-      const session = authorize2(request);
-      this.requireDatabase(session, request.body.connectionId);
+    app.post("/api/database/disconnect", route2((request2, response) => {
+      assertFields(request2.body, ["connectionId"]);
+      const session = authorize2(request2);
+      this.requireDatabase(session, request2.body.connectionId);
       this.closeDatabase(session);
       response.json({ ok: true });
     }));
-    app.post("/api/database/query", route2(async (request, response) => {
-      const query = normalizeManualQuery(request.body);
-      const result = await this.databaseRequest(this.bearer(request), request.body.connectionId, query);
+    app.post("/api/database/query", route2(async (request2, response) => {
+      const query = normalizeManualQuery(request2.body);
+      const result = await this.databaseRequest(this.bearer(request2), request2.body.connectionId, query);
       response.json({ ok: true, ...result });
     }));
-    app.post("/api/database/prepare", route2(async (request, response) => {
-      const input = validateReplacement(request.body);
-      const token = this.bearer(request), session = this.getSession(token);
-      await this.databaseRequest(token, request.body.connectionId, { operation: "check" });
+    app.post("/api/database/prepare", route2(async (request2, response) => {
+      const input = validateReplacement(request2.body);
+      const token = this.bearer(request2), session = this.getSession(token);
+      await this.databaseRequest(token, request2.body.connectionId, { operation: "check" });
       const planId = (0, import_node_crypto17.randomBytes)(32).toString("hex");
       session.databasePlan = { ...input, planId, connectionId: session.database.id, expiresAt: this.now() + 6e4 };
       this.audit("database-write-prepared", session, { database: input.database, collection: input.collection, connectionId: session.database.id, action: "replaceOne" });
       response.json({ ok: true, planId, target: this.databaseTarget(session), database: input.database, collection: input.collection, action: "replaceOne", confirmation: "确认替换此文档", expiresInMs: 6e4 });
     }));
-    app.post("/api/database/execute", route2(async (request, response) => {
-      assertFields(request.body, ["connectionId", "planId", "confirmation"]);
-      const token = this.bearer(request), session = this.getSession(token);
-      this.requireDatabase(session, request.body.connectionId);
+    app.post("/api/database/execute", route2(async (request2, response) => {
+      assertFields(request2.body, ["connectionId", "planId", "confirmation"]);
+      const token = this.bearer(request2), session = this.getSession(token);
+      this.requireDatabase(session, request2.body.connectionId);
       const plan = session.databasePlan;
-      if (!plan || request.body.planId !== plan.planId || plan.connectionId !== request.body.connectionId || plan.expiresAt <= this.now() || request.body.confirmation !== "确认替换此文档") throw databaseError("MANUAL_DB_PLAN_INVALID", 409);
+      if (!plan || request2.body.planId !== plan.planId || plan.connectionId !== request2.body.connectionId || plan.expiresAt <= this.now() || request2.body.confirmation !== "确认替换此文档") throw databaseError("MANUAL_DB_PLAN_INVALID", 409);
       session.databasePlan = null;
       this.audit("database-write-dispatched", session, { database: plan.database, collection: plan.collection, connectionId: plan.connectionId, action: "replaceOne" });
       try {
-        const result = await this.databaseRequest(token, request.body.connectionId, { operation: "replaceOne", database: plan.database, collection: plan.collection, original: plan.original, replacement: plan.replacement });
+        const result = await this.databaseRequest(token, request2.body.connectionId, { operation: "replaceOne", database: plan.database, collection: plan.collection, original: plan.original, replacement: plan.replacement });
         this.audit("database-write-completed", session, { database: plan.database, collection: plan.collection, connectionId: plan.connectionId, action: "replaceOne" });
         response.json({ ok: true, ...result });
       } catch (error2) {
@@ -63740,22 +63757,22 @@ var ManualWorkbench = class {
         throw error2;
       }
     }));
-    app.post("/api/database/shell-ticket", route2(async (request, response) => {
-      assertFields(request.body, ["connectionId"]);
-      const token = this.bearer(request);
-      await this.databaseRequest(token, request.body.connectionId, { operation: "check" });
+    app.post("/api/database/shell-ticket", route2(async (request2, response) => {
+      assertFields(request2.body, ["connectionId"]);
+      const token = this.bearer(request2);
+      await this.databaseRequest(token, request2.body.connectionId, { operation: "check" });
       response.json(this.issueTicket(token, "database"));
     }));
     app.use((_request, response) => response.sendStatus(404));
     app.use(sendError);
     this.server = import_node_http.default.createServer(app);
     this.wss = new import_websocket_server.default({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
-    this.server.on("upgrade", (request, socket, head) => {
-      if (!["/terminal", "/database-terminal"].includes(request.url) || request.headers.host !== this.authority || request.headers.origin !== this.origin || this.wss.clients.size >= 16) {
+    this.server.on("upgrade", (request2, socket, head) => {
+      if (!["/terminal", "/database-terminal"].includes(request2.url) || request2.headers.host !== this.authority || request2.headers.origin !== this.origin || this.wss.clients.size >= 16) {
         socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
         return;
       }
-      this.wss.handleUpgrade(request, socket, head, (ws) => this.attachTerminal(ws, request.url === "/database-terminal" ? "database" : "ssh"));
+      this.wss.handleUpgrade(request2, socket, head, (ws) => this.attachTerminal(ws, request2.url === "/database-terminal" ? "database" : "ssh"));
     });
     await new Promise((resolve, reject) => {
       this.server.once("error", reject);
@@ -63767,8 +63784,8 @@ var ManualWorkbench = class {
     this.timer.unref();
     return this.origin;
   }
-  bearer(request) {
-    const header = request.headers.authorization;
+  bearer(request2) {
+    const header = request2.headers.authorization;
     return typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : "";
   }
   attachTerminal(ws, kind = "ssh") {
@@ -63912,19 +63929,19 @@ var ManualWorkbench = class {
 };
 function installManualManagerRoutes(app, workbench) {
   app.get("/api/manual/status", route2((_request, response) => response.json(workbench.status())));
-  app.post("/api/manual/prepare-owner", route2(async (request, response) => {
-    assertFields(request.body, []);
+  app.post("/api/manual/prepare-owner", route2(async (request2, response) => {
+    assertFields(request2.body, []);
     if (workbench.closing) throw manualError("MANUAL_STOPPING", "工作台正在关闭。", 503);
     if (workbench.registering) throw manualError("ADMIN_REGISTRATION_BUSY", "管理员身份验证正在进行中，请稍后重试。", 409);
     const verification = workbench.ownerVerification;
     const result = verification.prepare ? await verification.prepare() : verification.status();
     response.json({ ok: true, ownerVerification: result });
   }));
-  app.post("/api/manual/register", route2(async (request, response) => response.status(201).json(await workbench.register(request.body))));
-  app.post("/api/manual/reset", route2(async (request, response) => response.json(await workbench.resetAdmin(request.body))));
-  app.post("/api/manual/open", route2(async (request, response) => {
-    assertFields(request.body, ["instanceId"]);
-    response.json(await workbench.open(request.body.instanceId));
+  app.post("/api/manual/register", route2(async (request2, response) => response.status(201).json(await workbench.register(request2.body))));
+  app.post("/api/manual/reset", route2(async (request2, response) => response.json(await workbench.resetAdmin(request2.body))));
+  app.post("/api/manual/open", route2(async (request2, response) => {
+    assertFields(request2.body, ["instanceId"]);
+    response.json(await workbench.open(request2.body.instanceId));
   }));
   app.use("/api/manual", sendError);
 }
@@ -64096,7 +64113,7 @@ function createOutputPreviewStore({ maxInstanceBytes = 10 * 1024 * 1024, maxByte
     for (const [id, entry2] of records) if (entry2.summary.instanceId === instanceId2) evict(id);
     for (const listener of listeners) listener(snapshot());
   }
-  function stream(request, response) {
+  function stream(request2, response) {
     if (listeners.size >= 16) return response.status(429).json({ ok: false, error: { code: "OUTPUT_PREVIEW_STREAM_LIMIT", message: "Too many preview connections" } });
     response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "Connection": "keep-alive", "X-Accel-Buffering": "no" });
     response.flushHeaders?.();
@@ -64109,7 +64126,7 @@ data: ${JSON.stringify(event2)}
       if (response.writableLength > 1024 * 1024) response.destroy();
     };
     listeners.add(write);
-    write(snapshot(request.query.cursor));
+    write(snapshot(request2.query.cursor));
     const heartbeat = setInterval(() => response.write(": keepalive\n\n"), 15e3);
     heartbeat.unref?.();
     response.on("close", () => {
@@ -64120,9 +64137,9 @@ data: ${JSON.stringify(event2)}
   return { publish, snapshot, get, stream, removeInstance };
 }
 function installOutputPreviewRoutes(app, store, registry) {
-  app.post("/api/output-preview/records", (request, response) => {
+  app.post("/api/output-preview/records", (request2, response) => {
     try {
-      const input = request.body;
+      const input = request2.body;
       if (typeof input?.instanceId === "string" && INSTANCE.test(input.instanceId) && !registry.getInternal(input.instanceId)) input.instanceId = null;
       const record = store.publish(input);
       response.status(202).json({ ok: true, id: record.id });
@@ -64130,10 +64147,10 @@ function installOutputPreviewRoutes(app, store, registry) {
       response.status(400).json({ ok: false, error: { code: "OUTPUT_PREVIEW_INVALID", message: "Invalid output preview record" } });
     }
   });
-  app.get("/api/output-preview/records", (request, response) => response.json({ ok: true, ...store.snapshot(request.query.cursor) }));
-  app.get("/api/output-preview/events", (request, response) => store.stream(request, response));
-  app.get("/api/output-preview/records/:id", (request, response) => {
-    const record = store.get(request.params.id);
+  app.get("/api/output-preview/records", (request2, response) => response.json({ ok: true, ...store.snapshot(request2.query.cursor) }));
+  app.get("/api/output-preview/events", (request2, response) => store.stream(request2, response));
+  app.get("/api/output-preview/records/:id", (request2, response) => {
+    const record = store.get(request2.params.id);
     if (!record) return response.status(410).json({ ok: false, error: { code: "OUTPUT_PREVIEW_EXPIRED", message: "Preview record has expired from memory" } });
     response.json({ ok: true, record });
   });
@@ -64550,13 +64567,13 @@ var FinalResultStore = class {
 
 // final-result-routes.js
 var invalid4 = () => Object.assign(new Error("FINAL_RESULT_INVALID"), { code: "FINAL_RESULT_INVALID", statusCode: 400 });
-function scope(request) {
-  if (request.query.scope === "manager" && request.query.instanceId === void 0) return null;
-  if (request.query.scope !== void 0 || typeof request.query.instanceId !== "string") throw invalid4();
-  return request.query.instanceId;
+function scope(request2) {
+  if (request2.query.scope === "manager" && request2.query.instanceId === void 0) return null;
+  if (request2.query.scope !== void 0 || typeof request2.query.instanceId !== "string") throw invalid4();
+  return request2.query.instanceId;
 }
 function asyncRoute(handler) {
-  return (request, response) => Promise.resolve().then(() => handler(request, response)).catch((error2) => {
+  return (request2, response) => Promise.resolve().then(() => handler(request2, response)).catch((error2) => {
     const code = /^FINAL_RESULT_[A-Z_]+$/.test(error2.code || "") ? error2.code : error2.code === "ENOSPC" ? "FINAL_RESULT_DISK_FULL" : "FINAL_RESULT_STORAGE_FAILED";
     response.status(error2.statusCode || (code === "FINAL_RESULT_DISK_FULL" ? 507 : 500)).json({ ok: false, error: { code, message: code, retriable: false } });
   });
@@ -64573,24 +64590,24 @@ function installFinalResultRoutes(app, { root, registry, store } = {}) {
   }
   const results = store || new FinalResultStore({ root, sanitize });
   app.locals.finalResults = results;
-  app.post("/api/final-results", asyncRoute(async (request, response) => {
-    const { operationId: _operationId, deadlineAt: _deadlineAt, ...input } = request.body || {};
+  app.post("/api/final-results", asyncRoute(async (request2, response) => {
+    const { operationId: _operationId, deadlineAt: _deadlineAt, ...input } = request2.body || {};
     if (input.instanceId !== null && !registry.getInternal(input.instanceId)) throw Object.assign(invalid4(), { code: "FINAL_RESULT_INSTANCE_NOT_FOUND", statusCode: 404 });
     const published = await results.publishFinalResult(input);
     response.status(published.duplicate ? 200 : 201).json({ ok: true, ...published });
   }));
-  app.get("/api/final-results", asyncRoute(async (request, response) => {
-    response.json({ ok: true, ...await results.listFinalResults({ instanceId: scope(request), offset: Number(request.query.offset || 0), limit: Number(request.query.limit || 20) }) });
+  app.get("/api/final-results", asyncRoute(async (request2, response) => {
+    response.json({ ok: true, ...await results.listFinalResults({ instanceId: scope(request2), offset: Number(request2.query.offset || 0), limit: Number(request2.query.limit || 20) }) });
   }));
-  app.get("/api/final-results/:taskId", asyncRoute(async (request, response) => {
-    response.json({ ok: true, result: await results.getFinalResult(scope(request), request.params.taskId) });
+  app.get("/api/final-results/:taskId", asyncRoute(async (request2, response) => {
+    response.json({ ok: true, result: await results.getFinalResult(scope(request2), request2.params.taskId) });
   }));
-  app.delete("/api/final-results/:taskId", asyncRoute(async (request, response) => {
-    response.json({ ok: true, ...await results.cleanupFinalResult(scope(request), request.params.taskId) });
+  app.delete("/api/final-results/:taskId", asyncRoute(async (request2, response) => {
+    response.json({ ok: true, ...await results.cleanupFinalResult(scope(request2), request2.params.taskId) });
   }));
-  app.get("/api/final-results/:taskId/artifacts/:artifactId", asyncRoute(async (request, response) => {
-    const { file, content } = await results.openArtifact(scope(request), request.params.taskId, request.params.artifactId);
-    if (request.query.download === "1") {
+  app.get("/api/final-results/:taskId/artifacts/:artifactId", asyncRoute(async (request2, response) => {
+    const { file, content } = await results.openArtifact(scope(request2), request2.params.taskId, request2.params.artifactId);
+    if (request2.query.download === "1") {
       response.attachment(file.format === "binary" ? file.name : `${file.name}.${{ markdown: "md", text: "txt" }[file.format] || file.format}`);
       response.type("application/octet-stream").send(content);
       return;
@@ -64599,7 +64616,7 @@ function installFinalResultRoutes(app, { root, registry, store } = {}) {
       response.json({ ok: true, file, content: "该附件请下载后查看。", truncated: false, previewAvailable: false });
       return;
     }
-    const maxBytes = request.query.maxBytes === void 0 ? 65536 : Number(request.query.maxBytes);
+    const maxBytes = request2.query.maxBytes === void 0 ? 65536 : Number(request2.query.maxBytes);
     if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 262144) throw invalid4();
     response.json({ ok: true, file, content: content.subarray(0, maxBytes).toString("utf8"), truncated: content.length > maxBytes });
   }));
@@ -64660,7 +64677,7 @@ function createActivityLog(options = {}) {
   function list() {
     return events.slice();
   }
-  function stream(request, response) {
+  function stream(request2, response) {
     response.writeHead(200, {
       "Cache-Control": "no-cache, no-transform",
       "Connection": "keep-alive",
@@ -64677,7 +64694,7 @@ function createActivityLog(options = {}) {
     const keepAlive = setInterval(() => {
       response.write(": keepalive\n\n");
     }, 15e3);
-    request.on("close", () => {
+    request2.on("close", () => {
       clearInterval(keepAlive);
       emitter.off("activity", onActivity);
     });
@@ -64693,7 +64710,7 @@ function createActivityLog(options = {}) {
 var import_node_crypto21 = require("node:crypto");
 
 // mongodb-sandbox-access-runtime.js
-async function sandboxAccessRuntime(request, config, marker) {
+async function sandboxAccessRuntime(request2, config, marker) {
   const fs17 = require("fs"), path24 = require("path"), crypto2 = require("crypto");
   const URLSearchParams = require("url").URLSearchParams;
   const collection = "__remote_debug_bulk_receipts";
@@ -64895,7 +64912,7 @@ async function sandboxAccessRuntime(request, config, marker) {
       profileExists: !!saved,
       passwordChanged,
       profileNeedsUpdate: !saved || credential(uriParts(saved.url)).password !== config.managementPassword,
-      passwordConfigHash: textHash(request.setupId + ":" + config.managementPassword),
+      passwordConfigHash: textHash(request2.setupId + ":" + config.managementPassword),
       environment,
       executorGranted: grants.some(function(role) {
         return role.role === executorRole && role.db === config.sandboxDatabase;
@@ -64939,20 +64956,20 @@ async function sandboxAccessRuntime(request, config, marker) {
   try {
     directory(path24.dirname(config.journalRoot));
     directory(config.journalRoot);
-    const planFile = path24.join(config.journalRoot, request.setupId + ".json");
-    if (request.action === "prepare") {
+    const planFile = path24.join(config.journalRoot, request2.setupId + ".json");
+    if (request2.action === "prepare") {
       const state = await preflight();
-      plan = { version: 1, setupId: request.setupId, expiresAt: new Date(Date.now() + 30 * 60 * 1e3).toISOString(), snapshot: state.snapshot };
+      plan = { version: 1, setupId: request2.setupId, expiresAt: new Date(Date.now() + 30 * 60 * 1e3).toISOString(), snapshot: state.snapshot };
       plan.planHash = hash(plan);
       plan.status = "prepared";
       if (fs17.existsSync(planFile)) fail5("SANDBOX_SETUP_PLAN_EXISTS");
       fs17.writeFileSync(planFile, JSON.stringify(plan), { flag: "wx", mode: 384 });
     } else {
-      if (request.confirmation !== "确认配置沙盒") fail5("SANDBOX_SETUP_CONFIRMATION_REQUIRED");
+      if (request2.confirmation !== "确认配置沙盒") fail5("SANDBOX_SETUP_CONFIRMATION_REQUIRED");
       regular2(planFile, true);
       plan = JSON.parse(fs17.readFileSync(planFile, "utf8"));
       const body = { version: plan.version, setupId: plan.setupId, expiresAt: plan.expiresAt, snapshot: plan.snapshot };
-      if (plan.version !== 1 || plan.setupId !== request.setupId || plan.planHash !== request.planHash || hash(body) !== request.planHash || plan.snapshot.scope !== scope2 || plan.snapshot.passwordConfigHash !== textHash(request.setupId + ":" + config.managementPassword)) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
+      if (plan.version !== 1 || plan.setupId !== request2.setupId || plan.planHash !== request2.planHash || hash(body) !== request2.planHash || plan.snapshot.scope !== scope2 || plan.snapshot.passwordConfigHash !== textHash(request2.setupId + ":" + config.managementPassword)) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
       if (plan.status !== "completed") {
         if (plan.status !== "prepared") fail5("SANDBOX_SETUP_INSPECT_PARTIAL_CHANGES");
         if (!(Date.parse(plan.expiresAt) > Date.now())) fail5("SANDBOX_SETUP_PLAN_EXPIRED");
@@ -64991,7 +65008,7 @@ async function sandboxAccessRuntime(request, config, marker) {
         if (state.snapshot.profileNeedsUpdate) {
           phase = "write-config";
           if (textHash(fs17.readFileSync(config.configPath, "utf8")) !== plan.snapshot.configHash) fail5("SANDBOX_SETUP_PLAN_CONFLICT");
-          const backup = config.configPath + ".before-rda-sandbox-" + request.setupId;
+          const backup = config.configPath + ".before-rda-sandbox-" + request2.setupId;
           fs17.writeFileSync(backup, state.original, { flag: "wx", mode: 384 });
           state.fileConfig[config.managementProfile] = { url: uri };
           atomic(config.configPath, state.fileConfig, state.stat);
@@ -65015,7 +65032,7 @@ async function sandboxAccessRuntime(request, config, marker) {
       plan.status = "partial";
       plan.errorDiagnostic = diagnostic;
       try {
-        atomic(path24.join(config.journalRoot, request.setupId + ".json"), plan);
+        atomic(path24.join(config.journalRoot, request2.setupId + ".json"), plan);
       } catch (_) {
       }
     }
@@ -65076,22 +65093,22 @@ function accessSettings(rawConfig, instanceId2) {
 function sandboxSettingsHash(rawConfig, instanceId2) {
   return (0, import_node_crypto21.createHash)("sha256").update(JSON.stringify(accessSettings(rawConfig, instanceId2))).digest("hex");
 }
-function buildSandboxAccessScript(request, rawConfig, instanceId2) {
-  return `(${sandboxAccessRuntime.toString()})(${JSON.stringify(request)}, ${JSON.stringify(accessSettings(rawConfig, instanceId2))}, ${JSON.stringify(MONGODB_RESULT_MARKER)});`;
+function buildSandboxAccessScript(request2, rawConfig, instanceId2) {
+  return `(${sandboxAccessRuntime.toString()})(${JSON.stringify(request2)}, ${JSON.stringify(accessSettings(rawConfig, instanceId2))}, ${JSON.stringify(MONGODB_RESULT_MARKER)});`;
 }
 async function runSandboxAccess(input = {}, options = {}) {
   const action = options.action;
   const rawConfig = options.config?.mongodb || options.config || {};
   const instanceId2 = options.instanceId || process.env.REMOTE_DEBUG_INSTANCE_ID || "standalone";
   if (options.expectedSettingsHash && options.expectedSettingsHash !== sandboxSettingsHash(rawConfig, instanceId2)) throw fail4("SANDBOX_SETUP_CONFIG_STALE", "Reload this instance's configuration before preparing or applying sandbox setup");
-  const allowed2 = action === "prepare" ? ["purpose", "operationId", "timeoutMs", "deadlineAt"] : ["setupId", "planHash", "confirmation", "operationId", "timeoutMs", "deadlineAt"];
-  if (Object.keys(input).some((key) => !allowed2.includes(key))) throw fail4("SANDBOX_SETUP_INPUT_INVALID");
+  const allowed = action === "prepare" ? ["purpose", "operationId", "timeoutMs", "deadlineAt"] : ["setupId", "planHash", "confirmation", "operationId", "timeoutMs", "deadlineAt"];
+  if (Object.keys(input).some((key) => !allowed.includes(key))) throw fail4("SANDBOX_SETUP_INPUT_INVALID");
   if (!["prepare", "execute"].includes(action)) throw fail4("SANDBOX_SETUP_ACTION_INVALID");
   if (action === "execute" && (!/^[a-f0-9-]{36}$/.test(input.setupId || "") || !/^[a-f0-9]{64}$/.test(input.planHash || "") || input.confirmation !== "确认配置沙盒")) {
     throw fail4("SANDBOX_SETUP_CONFIRMATION_REQUIRED");
   }
-  const request = action === "prepare" ? { action, setupId: (0, import_node_crypto21.randomUUID)() } : { action, setupId: input.setupId, planHash: input.planHash, confirmation: input.confirmation };
-  const script = buildSandboxAccessScript(request, rawConfig, instanceId2);
+  const request2 = action === "prepare" ? { action, setupId: (0, import_node_crypto21.randomUUID)() } : { action, setupId: input.setupId, planHash: input.planHash, confirmation: input.confirmation };
+  const script = buildSandboxAccessScript(request2, rawConfig, instanceId2);
   if (typeof options.runSSH !== "function") throw fail4("MONGODB_RUNNER_UNAVAILABLE");
   let remote;
   try {
@@ -67686,10 +67703,10 @@ var terminal = /* @__PURE__ */ new Set(["completed", "partial", "stopped", "fail
 var fault = (message, code, statusCode = 400) => operationError(message, { code, statusCode, layer: "logs", phase: "job" });
 var contextFields = ["instanceId", "operationId", "timeoutMs", "deadlineAt"];
 var startFields = ["projectId", "path", "mode", "date", "dateFrom", "dateTo", "fileContains", "memberPath", "memberContains", "contains", "caseSensitive", "route", "method", "level", "fromTime", "toTime", "limit", "maxBytes", "jobTimeoutMs", "cpuPercent", "readBytesPerSecond", "processBytesPerSecond", "batchScanBytes", "stopAfterFile", "_logProjects"];
-function validateFields(input, allowed2) {
+function validateFields(input, allowed) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw logInputError("log task arguments must be an object", "INVALID_LOG_JOB");
   for (const [key, value] of Object.entries(input)) {
-    if (!allowed2.includes(key) && !contextFields.includes(key)) throw logInputError(`unknown log task parameter: ${key}`, "INVALID_LOG_JOB");
+    if (!allowed.includes(key) && !contextFields.includes(key)) throw logInputError(`unknown log task parameter: ${key}`, "INVALID_LOG_JOB");
     if (value === null || value === void 0) throw logInputError(`invalid ${key}`, "INVALID_LOG_JOB");
     if (key === "caseSensitive" && typeof value !== "boolean") throw logInputError("caseSensitive must be boolean", "INVALID_LOG_JOB");
     if (["projectId", "path", "mode", "date", "dateFrom", "dateTo", "fileContains", "memberPath", "memberContains", "contains", "route", "method", "level", "fromTime", "toTime", "stopAfterFile", "jobId", "action"].includes(key) && (typeof value !== "string" || !value.trim() || value.includes("\0"))) throw logInputError(`invalid ${key}`, "INVALID_LOG_JOB");
@@ -68230,8 +68247,8 @@ var RemoteResourceManager = class extends import_node_events3.EventEmitter {
     if (resumed) resumed.handoverManual = false;
     const usage = Object.fromEntries(Object.entries(task.usage || {}).filter(([key, v]) => ["rssBytes", "peakRssBytes", "cpuMs", "elapsedMs", "readBytes", "processedBytes", "transferBytes"].includes(key) && numeric(v)));
     const progress = Object.fromEntries(Object.entries(task.progress || {}).filter(([key, v]) => ["scannedBytes", "expandedBytes", "matchedLines", "completedFiles", "totalFiles", "batchCount", "nextBatch", "nextVerifyBatch", "committedBatchCount", "verifiedBatchCount", "operationCount"].includes(key) && numeric(v)));
-    const request = {};
-    for (const key of ["cpuMilliCores", "readBytesPerSecond", "processBytesPerSecond", "rssLimitBytes", "parallelism", "maxCpuMilliCores", "maxReadBytesPerSecond", "maxProcessBytesPerSecond"]) if (numeric(task.requested?.[key])) request[key] = task.requested[key];
+    const request2 = {};
+    for (const key of ["cpuMilliCores", "readBytesPerSecond", "processBytesPerSecond", "rssLimitBytes", "parallelism", "maxCpuMilliCores", "maxReadBytesPerSecond", "maxProcessBytesPerSecond"]) if (numeric(task.requested?.[key])) request2[key] = task.requested[key];
     const statuses = ["queued", "starting", "running", "paused", "cancelling", "stopping", ...RESOURCE_TERMINAL];
     if (!statuses.includes(task.status)) return;
     const entry2 = {
@@ -68251,7 +68268,7 @@ var RemoteResourceManager = class extends import_node_events3.EventEmitter {
       updatedAt: this.now(),
       usage,
       progress,
-      requested: request,
+      requested: request2,
       inFlight: task.inFlight === true,
       appliedRevision: Number.isInteger(task.appliedRevision) ? task.appliedRevision : previous?.appliedRevision || 0,
       capabilities: (Array.isArray(task.capabilities) ? task.capabilities : []).filter((v) => ["pause", "resume", "cancel", "stop_after_file", "detail"].includes(v)),
@@ -68437,6 +68454,41 @@ var RemoteResourceManager = class extends import_node_events3.EventEmitter {
 
 // worker-manager.js
 var import_node_child_process3 = require("node:child_process");
+
+// od-collection-http.js
+var import_node_http2 = require("node:http");
+function postOdCollection(url, { headers, body, signal }) {
+  const target2 = new URL(url);
+  if (target2.protocol !== "http:" || target2.hostname !== "127.0.0.1" || target2.pathname !== odCollectionRoute || target2.search || target2.username || target2.password || !signal) throw Error("EXPORT_DENIED");
+  return new Promise((resolve, reject) => {
+    const req = (0, import_node_http2.request)(target2, { method: "POST", headers, signal, agent: false }, (res) => {
+      const length = Number(res.headers["content-length"]);
+      if (!Number.isSafeInteger(length) || length <= 0 || length > 25 * 1024 * 1024) {
+        res.destroy();
+        reject(Error("EXPORT_LIMIT"));
+        return;
+      }
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () => {
+        if (!res.complete) return reject(Error("EXPORT_INCOMPLETE"));
+        const content = Buffer.concat(chunks).toString("utf8");
+        resolve({
+          status: res.statusCode,
+          ok: res.statusCode === 200,
+          headers: new Headers({ "content-length": String(length) }),
+          text: async () => content,
+          json: async () => JSON.parse(content)
+        });
+      });
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+// worker-manager.js
 var import_node_crypto25 = require("node:crypto");
 var import_promises8 = __toESM(require("node:fs/promises"), 1);
 var import_node_net = __toESM(require("node:net"), 1);
@@ -70152,7 +70204,8 @@ var WorkerManager = class {
     let response;
     let parsed;
     try {
-      response = await this.fetchImpl(url, {
+      const send2 = pathName === odCollectionRoute ? postOdCollection : this.fetchImpl.bind(this);
+      response = await send2(url, {
         method: "POST",
         redirect: "error",
         headers: {
@@ -70584,8 +70637,8 @@ function installInstanceTransferRoutes(app, { registry, workerManager, cwd }) {
     const known = MESSAGES2[error2.code];
     response.status(known ? error2.statusCode || 400 : 500).json({ ok: false, error: { code: known ? error2.code : "TRANSFER_STORAGE_UNSAFE", message: known || MESSAGES2.TRANSFER_STORAGE_UNSAFE } });
   };
-  const handler = (action) => (request, response) => {
-    Promise.resolve().then(() => action(request, response)).catch((error2) => sendError2(response, error2));
+  const handler = (action) => (request2, response) => {
+    Promise.resolve().then(() => action(request2, response)).catch((error2) => sendError2(response, error2));
   };
   const routes = ["/api/instances/import", "/api/instances/:id/export"];
   app.use(routes, import_express3.default.json({ limit: "12mb" }));
@@ -70593,17 +70646,17 @@ function installInstanceTransferRoutes(app, { registry, workerManager, cwd }) {
     response,
     failure(error2.type === "entity.too.large" ? "TRANSFER_TOO_LARGE" : "TRANSFER_INVALID", error2.type === "entity.too.large" ? 413 : 400)
   ));
-  app.post("/api/instances/:id/export", handler(async (request, response) => {
-    const bundle = await transfer.export(request.params.id, request.body?.password);
-    const filename = `instance-${request.params.id.replace(/[^A-Za-z0-9_-]/g, "_")}.rda-instance.json`;
+  app.post("/api/instances/:id/export", handler(async (request2, response) => {
+    const bundle = await transfer.export(request2.params.id, request2.body?.password);
+    const filename = `instance-${request2.params.id.replace(/[^A-Za-z0-9_-]/g, "_")}.rda-instance.json`;
     response.set("Content-Disposition", `attachment; filename="${filename}"`).json(bundle);
   }));
-  app.post("/api/instances/import/preview", handler(async (request, response) => {
-    const body = request.body || {};
+  app.post("/api/instances/import/preview", handler(async (request2, response) => {
+    const body = request2.body || {};
     response.json({ ok: true, preview: await transfer.preview(body.bundle, body.password) });
   }));
-  app.post("/api/instances/import", handler(async (request, response) => {
-    const body = request.body || {};
+  app.post("/api/instances/import", handler(async (request2, response) => {
+    const body = request2.body || {};
     const instance2 = await transfer.import(body.bundle, body.password, body.id, body.name);
     response.status(201).json({ ok: true, instance: instance2, runtime: workerManager.runtimeFor(instance2.id) });
   }));
@@ -70692,22 +70745,22 @@ function requestText(value, maxChars = 256) {
   }
   return previewText(value, maxChars);
 }
-function sourceFrom(request) {
-  return requestText(request.get("x-remote-debug-source"), 80) || "http-api";
+function sourceFrom(request2) {
+  return requestText(request2.get("x-remote-debug-source"), 80) || "http-api";
 }
-function createOperation(request, config, tool, requestPayload) {
+function createOperation(request2, config, tool, requestPayload) {
   return {
     type: "interaction",
-    operationId: requestPayload?.operationId || request.body?.operationId || (0, import_node_crypto27.randomUUID)(),
+    operationId: requestPayload?.operationId || request2.body?.operationId || (0, import_node_crypto27.randomUUID)(),
     tool,
-    source: sourceFrom(request),
+    source: sourceFrom(request2),
     target: publicTarget(config),
     request: requestPayload
   };
 }
-function createRequestOperation(request, response, pathName, config, layer = "worker") {
+function createRequestOperation(request2, response, pathName, config, layer = "worker") {
   const envelope = normalizeOperationEnvelope(
-    request.body || {},
+    request2.body || {},
     operationPolicy(pathName, config)
   );
   const upstream = new AbortController();
@@ -70731,11 +70784,11 @@ function createRequestOperation(request, response, pathName, config, layer = "wo
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
-    request.off("aborted", abortUpstream);
+    request2.off("aborted", abortUpstream);
     response.off("close", abortUpstream);
     linked.cleanup();
   };
-  request.once("aborted", abortUpstream);
+  request2.once("aborted", abortUpstream);
   response.once("close", abortUpstream);
   response.once("finish", cleanup);
   response.once("close", cleanup);
@@ -71001,9 +71054,9 @@ function createApp(options = {}) {
   app.use("/mongodb/bulk/prepare", import_express4.default.json({ limit: "5mb" }));
   installExportParser(app);
   app.use(import_express4.default.json({ limit: "512kb" }));
-  app.post("/tasks/control", async (request, response) => {
+  app.post("/tasks/control", async (request2, response) => {
     try {
-      const { taskId, action } = request.body || {};
+      const { taskId, action } = request2.body || {};
       if (typeof taskId !== "string" || !["pause", "resume", "cancel", "stop_after_file"].includes(action)) throw Object.assign(new Error("invalid task control"), { code: "TASK_CONTROL_INVALID", statusCode: 400 });
       if (!options.resourceClient) throw Object.assign(new Error("task controller unavailable"), { code: "TASK_CONTROL_UNAVAILABLE", statusCode: 409 });
       await options.resourceClient.control(taskId, action);
@@ -71020,8 +71073,8 @@ function createApp(options = {}) {
     response.status(204).end();
   });
   app.use(import_express4.default.static(publicDir, { index: false, maxAge: 0 }));
-  app.get("/health", (request, response) => {
-    response.json(publicHealth(request, app.locals.authToken, { ok: true, name: "remote-debug-agent", apiVersion: API_VERSION, localAuthentication: true }));
+  app.get("/health", (request2, response) => {
+    response.json(publicHealth(request2, app.locals.authToken, { ok: true, name: "remote-debug-agent", apiVersion: API_VERSION, localAuthentication: true }));
   });
   app.get("/api/capabilities", (_request, response) => {
     response.json({ ok: true, capabilities: securityCapabilities(config) });
@@ -71037,14 +71090,14 @@ function createApp(options = {}) {
       recentEvents: activity.list().slice(-20)
     });
   });
-  app.get("/events", (request, response) => {
-    activity.stream(request, response);
+  app.get("/events", (request2, response) => {
+    activity.stream(request2, response);
   });
   for (const action of ["inspect", "start"]) {
     const route3 = `/services/${action}`;
-    app.post(route3, async (request, response) => {
-      const operation = createRequestOperation(request, response, route3, config);
-      const { _serviceTargetHash, ...input } = request.body || {};
+    app.post(route3, async (request2, response) => {
+      const operation = createRequestOperation(request2, response, route3, config);
+      const { _serviceTargetHash, ...input } = request2.body || {};
       try {
         if (_serviceTargetHash && _serviceTargetHash !== serviceTargetHash(config.ssh, config.security.allowedPaths)) throw serviceError("SERVICE_TARGET_STALE", "Refresh this instance worker after SSH trust or approved path changes");
         const result = await runService(input, { action, config, operation, runSSH: runSSH2 });
@@ -71067,11 +71120,11 @@ function createApp(options = {}) {
       }
     });
   }
-  app.post("/run", async (request, response) => {
+  app.post("/run", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawCmd = request.body?.cmd;
-    const requestOperation = createRequestOperation(request, response, "/run", config);
-    const operation = createOperation(request, config, "run", {
+    const rawCmd = request2.body?.cmd;
+    const requestOperation = createRequestOperation(request2, response, "/run", config);
+    const operation = createOperation(request2, config, "run", {
       operationId: requestOperation.operationId,
       cmd: requestText(rawCmd),
       timeoutMs: requestOperation.timeoutMs
@@ -71158,11 +71211,11 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/approved-command-drafts", async (request, response) => {
+  app.post("/approved-command-drafts", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawPurpose = request.body?.purpose;
-    const rawCommands = request.body?.commands;
-    const operation = createOperation(request, config, "approved-command-draft", {
+    const rawPurpose = request2.body?.purpose;
+    const rawCommands = request2.body?.commands;
+    const operation = createOperation(request2, config, "approved-command-draft", {
       purpose: requestText(rawPurpose),
       commandCount: Array.isArray(rawCommands) ? rawCommands.length : void 0
     });
@@ -71210,10 +71263,10 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/approved-command-drafts/get", async (request, response) => {
+  app.post("/approved-command-drafts/get", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawDraftId = request.body?.draftId;
-    const operation = createOperation(request, config, "approved-command-draft", {
+    const rawDraftId = request2.body?.draftId;
+    const operation = createOperation(request2, config, "approved-command-draft", {
       draftId: requestText(rawDraftId)
     });
     publishStage(activity, operation, "started");
@@ -71241,17 +71294,17 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/approved-command-drafts/execute", async (request, response) => {
+  app.post("/approved-command-drafts/execute", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawDraftId = request.body?.draftId;
-    const rawCommandHash = request.body?.commandHash;
+    const rawDraftId = request2.body?.draftId;
+    const rawCommandHash = request2.body?.commandHash;
     const requestOperation = createRequestOperation(
-      request,
+      request2,
       response,
       "/approved-command-drafts/execute",
       config
     );
-    const operation = createOperation(request, config, "approved-command-execute", {
+    const operation = createOperation(request2, config, "approved-command-execute", {
       operationId: requestOperation.operationId,
       draftId: requestText(rawDraftId),
       commandHash: requestText(rawCommandHash),
@@ -71265,7 +71318,7 @@ function createApp(options = {}) {
       claimedDraft = commandDraftStore.claimDraft({
         draftId: rawDraftId,
         commandHash: rawCommandHash,
-        confirmation: request.body?.confirmation
+        confirmation: request2.body?.confirmation
       });
       operation.request = {
         draftId: claimedDraft.draftId,
@@ -71286,7 +71339,7 @@ function createApp(options = {}) {
       });
       let stopped;
       for (const [index, command] of claimedDraft.commands.entries()) {
-        const validation = request.body?.automatic === true ? validateCommand(command, config.security) : void 0;
+        const validation = request2.body?.automatic === true ? validateCommand(command, config.security) : void 0;
         publishStage(activity, operation, "command-started", {
           commandIndex: index,
           commandPreview: redactCommand(command)
@@ -71412,20 +71465,20 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/read-file", async (request, response) => {
+  app.post("/read-file", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawPath = request.body?.path;
-    const requestOperation = createRequestOperation(request, response, "/read-file", config);
-    const operation = createOperation(request, config, "read-file", {
+    const rawPath = request2.body?.path;
+    const requestOperation = createRequestOperation(request2, response, "/read-file", config);
+    const operation = createOperation(request2, config, "read-file", {
       operationId: requestOperation.operationId,
       path: requestText(rawPath),
-      maxBytes: request.body?.maxBytes,
+      maxBytes: request2.body?.maxBytes,
       timeoutMs: requestOperation.timeoutMs
     });
     publishStage(activity, operation, "started");
     try {
       const requestedPath = assertPathAllowed(rawPath, config.security.allowedPaths);
-      const maxBytes = normalizeMaxBytes(request.body?.maxBytes, config.security);
+      const maxBytes = normalizeMaxBytes(request2.body?.maxBytes, config.security);
       operation.request = {
         path: requestedPath,
         maxBytes,
@@ -71486,11 +71539,11 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/list-dir", async (request, response) => {
+  app.post("/list-dir", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawPath = request.body?.path;
-    const requestOperation = createRequestOperation(request, response, "/list-dir", config);
-    const operation = createOperation(request, config, "list-dir", {
+    const rawPath = request2.body?.path;
+    const requestOperation = createRequestOperation(request2, response, "/list-dir", config);
+    const operation = createOperation(request2, config, "list-dir", {
       operationId: requestOperation.operationId,
       path: requestText(rawPath),
       timeoutMs: requestOperation.timeoutMs
@@ -71555,19 +71608,19 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/logs/list", async (request, response) => {
+  app.post("/logs/list", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const requestOperation = createRequestOperation(request, response, "/logs/list", config);
-    const operation = createOperation(request, config, "logs-list", {
+    const requestOperation = createRequestOperation(request2, response, "/logs/list", config);
+    const operation = createOperation(request2, config, "logs-list", {
       operationId: requestOperation.operationId,
-      category: requestText(request.body?.category),
-      limit: request.body?.limit,
-      cursor: requestText(request.body?.cursor, 128),
+      category: requestText(request2.body?.category),
+      limit: request2.body?.limit,
+      cursor: requestText(request2.body?.cursor, 128),
       timeoutMs: requestOperation.timeoutMs
     });
     publishStage(activity, operation, "started");
     try {
-      const normalized = normalizeLogListOptions(request.body || {});
+      const normalized = normalizeLogListOptions(request2.body || {});
       operation.request = {
         ...normalized,
         timeoutMs: requestOperation.timeoutMs,
@@ -71612,7 +71665,7 @@ function createApp(options = {}) {
       const durationMs = durationSince(startedAt);
       await audit(config, {
         tool: "logs-list",
-        category: requestText(request.body?.category),
+        category: requestText(request2.body?.category),
         ok: false,
         durationMs,
         errorCode: payload.error.code,
@@ -71630,25 +71683,25 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  app.post("/logs/archive-members", async (request, response) => {
+  app.post("/logs/archive-members", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
     const requestOperation = createRequestOperation(
-      request,
+      request2,
       response,
       "/logs/archive-members",
       config
     );
-    const operation = createOperation(request, config, "logs-archive-members", {
+    const operation = createOperation(request2, config, "logs-archive-members", {
       operationId: requestOperation.operationId,
-      path: requestText(request.body?.path),
-      prefix: requestText(request.body?.prefix, 128),
-      limit: request.body?.limit,
-      cursor: requestText(request.body?.cursor, 128),
+      path: requestText(request2.body?.path),
+      prefix: requestText(request2.body?.prefix, 128),
+      limit: request2.body?.limit,
+      cursor: requestText(request2.body?.cursor, 128),
       timeoutMs: requestOperation.timeoutMs
     });
     publishStage(activity, operation, "started");
     try {
-      const normalized = normalizeArchiveMemberListOptions(request.body || {});
+      const normalized = normalizeArchiveMemberListOptions(request2.body || {});
       operation.request = {
         ...normalized,
         timeoutMs: requestOperation.timeoutMs,
@@ -71691,7 +71744,7 @@ function createApp(options = {}) {
       const durationMs = durationSince(startedAt);
       await audit(config, {
         tool: "logs-archive-members",
-        path: requestText(request.body?.path),
+        path: requestText(request2.body?.path),
         ok: false,
         durationMs,
         errorCode: payload.error.code,
@@ -71710,10 +71763,10 @@ function createApp(options = {}) {
     }
   });
   for (const action of ["start", "get", "control"]) {
-    app.post(`/logs/jobs/${action}`, async (request, response) => {
+    app.post(`/logs/jobs/${action}`, async (request2, response) => {
       try {
-        const input = request.body || {};
-        const result = await (action === "start" ? logJobRunner.start(input, { source: sourceFrom(request) }) : action === "get" ? logJobRunner.get(input) : logJobRunner.control(input));
+        const input = request2.body || {};
+        const result = await (action === "start" ? logJobRunner.start(input, { source: sourceFrom(request2) }) : action === "get" ? logJobRunner.get(input) : logJobRunner.control(input));
         await audit(config, {
           tool: `logs-job-${action}`,
           jobId: result.jobId,
@@ -71728,11 +71781,11 @@ function createApp(options = {}) {
       }
     });
   }
-  app.post("/logs/query", async (request, response) => {
+  app.post("/logs/query", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const operation = createRequestOperation(request, response, "/logs/query", config);
+    const operation = createRequestOperation(request2, response, "/logs/query", config);
     try {
-      const input = request.body || {};
+      const input = request2.body || {};
       normalizeLogQuery(input, { ...config, logs: { projects: input._logProjects || config.logs?.projects || {} } });
       const result = await queryLogs2(input, operation);
       const durationMs = durationSince(startedAt);
@@ -71764,22 +71817,22 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json(payload);
     }
   });
-  app.post("/logs/read", async (request, response) => {
+  app.post("/logs/read", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const requestOperation = createRequestOperation(request, response, "/logs/read", config);
-    const operation = createOperation(request, config, "logs-read", {
+    const requestOperation = createRequestOperation(request2, response, "/logs/read", config);
+    const operation = createOperation(request2, config, "logs-read", {
       operationId: requestOperation.operationId,
-      path: requestText(request.body?.path),
-      memberPath: requestText(request.body?.memberPath, 128),
-      tailLines: request.body?.tailLines,
-      maxBytes: request.body?.maxBytes,
-      contains: requestText(request.body?.contains, 128),
-      caseSensitive: request.body?.caseSensitive === true,
+      path: requestText(request2.body?.path),
+      memberPath: requestText(request2.body?.memberPath, 128),
+      tailLines: request2.body?.tailLines,
+      maxBytes: request2.body?.maxBytes,
+      contains: requestText(request2.body?.contains, 128),
+      caseSensitive: request2.body?.caseSensitive === true,
       timeoutMs: requestOperation.timeoutMs
     });
     publishStage(activity, operation, "started");
     try {
-      const normalized = normalizeLogReadOptions(request.body || {});
+      const normalized = normalizeLogReadOptions(request2.body || {});
       operation.request = {
         ...normalized,
         timeoutMs: requestOperation.timeoutMs,
@@ -71826,8 +71879,8 @@ function createApp(options = {}) {
       const durationMs = durationSince(startedAt);
       await audit(config, {
         tool: "logs-read",
-        path: requestText(request.body?.path),
-        memberPath: requestText(request.body?.memberPath, 128),
+        path: requestText(request2.body?.path),
+        memberPath: requestText(request2.body?.memberPath, 128),
         ok: false,
         durationMs,
         errorCode: payload.error.code,
@@ -71846,11 +71899,11 @@ function createApp(options = {}) {
     }
   });
   installSourceExports(app, { config, resourceClient: options.resourceClient, runSSH: runSSH2, createRequestOperation });
-  app.post("/mongodb/query", async (request, response) => {
+  app.post("/mongodb/query", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawQuery = request.body || {};
-    const requestOperation = createRequestOperation(request, response, "/mongodb/query", config);
-    const operation = createOperation(request, config, "mongodb-query", {
+    const rawQuery = request2.body || {};
+    const requestOperation = createRequestOperation(request2, response, "/mongodb/query", config);
+    const operation = createOperation(request2, config, "mongodb-query", {
       operationId: requestOperation.operationId,
       ...summarizeMongoQuery(rawQuery),
       timeoutMs: requestOperation.timeoutMs
@@ -71922,11 +71975,11 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   });
-  async function handleMongoMutation(request, response, mode, pathName) {
+  async function handleMongoMutation(request2, response, mode, pathName) {
     const startedAt = import_node_perf_hooks.performance.now();
-    const raw = request.body || {};
-    const requestOperation = createRequestOperation(request, response, pathName, config);
-    const operation = createOperation(request, config, `mongodb-mutation-${mode}`, {
+    const raw = request2.body || {};
+    const requestOperation = createRequestOperation(request2, response, pathName, config);
+    const operation = createOperation(request2, config, `mongodb-mutation-${mode}`, {
       operationId: requestOperation.operationId,
       ...summarizeMongoMutation(raw),
       mutationId: requestText(raw.mutationId),
@@ -71989,11 +72042,11 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   }
-  async function handleMongoBulk(request, response, action, pathName) {
+  async function handleMongoBulk(request2, response, action, pathName) {
     const startedAt = import_node_perf_hooks.performance.now();
-    const raw = request.body || {};
-    const requestOperation = createRequestOperation(request, response, pathName, config);
-    const operation = createOperation(request, config, `mongodb-bulk-${action}`, {
+    const raw = request2.body || {};
+    const requestOperation = createRequestOperation(request2, response, pathName, config);
+    const operation = createOperation(request2, config, `mongodb-bulk-${action}`, {
       operationId: requestOperation.operationId,
       jobId: requestText(raw.jobId),
       chunkIndex: Number.isInteger(raw.chunkIndex) ? raw.chunkIndex : void 0,
@@ -72014,9 +72067,9 @@ function createApp(options = {}) {
       } else if (action.startsWith("sandbox")) {
         result = await runMongoBulk2({ ...raw, action }, { operation: requestOperation, priority: "background" });
       } else if (action === "execute") {
-        result = await getMongoBulkJobRunner().start(raw, "execute", { source: sourceFrom(request), operationId: requestOperation.operationId });
+        result = await getMongoBulkJobRunner().start(raw, "execute", { source: sourceFrom(request2), operationId: requestOperation.operationId });
       } else if (action === "rollback") {
-        result = await getMongoBulkJobRunner().start(raw, "rollback", { source: sourceFrom(request), operationId: requestOperation.operationId });
+        result = await getMongoBulkJobRunner().start(raw, "rollback", { source: sourceFrom(request2), operationId: requestOperation.operationId });
       } else if (action === "control") {
         if (raw.command === "resume") result = await getMongoBulkJobRunner().control(raw, { operationId: requestOperation.operationId });
         else if (mongoBulkJobRunner) result = await mongoBulkJobRunner.control(raw, { operationId: requestOperation.operationId });
@@ -72073,13 +72126,13 @@ function createApp(options = {}) {
       response.status(errorStatus(error2)).json({ ...payload, durationMs });
     }
   }
-  app.post("/mongodb/bulk/storage/prepare", (request, response) => handleMongoMutation(request, response, "prepare", "/mongodb/bulk/storage/prepare"));
+  app.post("/mongodb/bulk/storage/prepare", (request2, response) => handleMongoMutation(request2, response, "prepare", "/mongodb/bulk/storage/prepare"));
   for (const action of ["prepare", "execute"]) {
     const route3 = `/mongodb/sandbox/access/${action}`;
-    app.post(route3, async (request, response) => {
-      const operation = createRequestOperation(request, response, route3, config);
+    app.post(route3, async (request2, response) => {
+      const operation = createRequestOperation(request2, response, route3, config);
       try {
-        const { _sandboxSettingsHash, ...input } = request.body || {};
+        const { _sandboxSettingsHash, ...input } = request2.body || {};
         const result = await runSandboxAccessImpl(input, { action, config, runSSH: runSSH2, operation, expectedSettingsHash: _sandboxSettingsHash });
         await audit(config, { tool: `sandbox-access-${action}`, setupId: result.setupId, planHash: result.planHash, sandboxDatabase: result.sandboxDatabase, status: result.status, ok: true });
         response.json({ ok: true, ...result, operationId: operation.operationId });
@@ -72090,28 +72143,28 @@ function createApp(options = {}) {
     });
   }
   for (const [route3, action] of [["status", "sandboxStatus"], ["export", "sandboxExport"], ["prepare-cleanup", "sandboxPrepareCleanup"], ["cleanup", "sandboxCleanup"]]) {
-    app.post(`/sandbox/${route3}`, (request, response) => handleMongoBulk(request, response, action, `/sandbox/${route3}`));
+    app.post(`/sandbox/${route3}`, (request2, response) => handleMongoBulk(request2, response, action, `/sandbox/${route3}`));
   }
-  app.post("/mongodb/imports/prepare", (request, response) => handleMongoMutation(request, response, "prepare", "/mongodb/imports/prepare"));
+  app.post("/mongodb/imports/prepare", (request2, response) => handleMongoMutation(request2, response, "prepare", "/mongodb/imports/prepare"));
   for (const [suffix, mode] of [["review", "import_review"], ["retire", "import_retire"], ["recover-prepare", "import_recover"], ["execution-review", "execution_risk_review"], ["execution-continue", "execution_risk_continue"], ["execution-verify", "execution_risk_verify"], ["execution-observe", "execution_risk_observe"]]) {
-    app.post(`/mongodb/imports/${suffix}`, (request, response) => handleMongoMutation(request, response, mode, `/mongodb/imports/${suffix}`));
+    app.post(`/mongodb/imports/${suffix}`, (request2, response) => handleMongoMutation(request2, response, mode, `/mongodb/imports/${suffix}`));
   }
-  app.post("/mongodb/mutations/prepare", (request, response) => handleMongoMutation(request, response, "prepare", "/mongodb/mutations/prepare"));
-  app.post("/mongodb/mutations/execute", (request, response) => handleMongoMutation(request, response, "commit", "/mongodb/mutations/execute"));
-  app.post("/mongodb/mutations/rollback", (request, response) => handleMongoMutation(request, response, "rollback", "/mongodb/mutations/rollback"));
-  app.post("/mongodb/mutations/list", (request, response) => handleMongoMutation(request, response, "list", "/mongodb/mutations/list"));
-  app.post("/mongodb/mutations/recover-prepare", (request, response) => handleMongoMutation(request, response, "recover_prepare", "/mongodb/mutations/recover-prepare"));
-  app.post("/mongodb/mutations/get", (request, response) => handleMongoMutation(request, response, "get", "/mongodb/mutations/get"));
-  app.post("/mongodb/mutations/recover-execution", (request, response) => handleMongoMutation(request, response, "recover_execution", "/mongodb/mutations/recover-execution"));
-  app.post("/mongodb/bulk/retire", (request, response) => handleMongoBulk(request, response, "retire", "/mongodb/bulk/retire"));
-  app.post("/mongodb/bulk/terminate", (request, response) => handleMongoBulk(request, response, "terminate", "/mongodb/bulk/terminate"));
-  app.post("/mongodb/bulk/prepare", (request, response) => handleMongoBulk(request, response, "upload", "/mongodb/bulk/prepare"));
-  app.post("/mongodb/bulk/recover-prepare", (request, response) => handleMongoBulk(request, response, "recoverUpload", "/mongodb/bulk/recover-prepare"));
-  app.post("/mongodb/bulk/execute", (request, response) => handleMongoBulk(request, response, "execute", "/mongodb/bulk/execute"));
-  app.post("/mongodb/bulk/job", (request, response) => handleMongoBulk(request, response, "get", "/mongodb/bulk/job"));
-  app.post("/mongodb/bulk/jobs", (request, response) => handleMongoBulk(request, response, "list", "/mongodb/bulk/jobs"));
-  app.post("/mongodb/bulk/control", (request, response) => handleMongoBulk(request, response, "control", "/mongodb/bulk/control"));
-  app.post("/mongodb/bulk/rollback", (request, response) => handleMongoBulk(request, response, "rollback", "/mongodb/bulk/rollback"));
+  app.post("/mongodb/mutations/prepare", (request2, response) => handleMongoMutation(request2, response, "prepare", "/mongodb/mutations/prepare"));
+  app.post("/mongodb/mutations/execute", (request2, response) => handleMongoMutation(request2, response, "commit", "/mongodb/mutations/execute"));
+  app.post("/mongodb/mutations/rollback", (request2, response) => handleMongoMutation(request2, response, "rollback", "/mongodb/mutations/rollback"));
+  app.post("/mongodb/mutations/list", (request2, response) => handleMongoMutation(request2, response, "list", "/mongodb/mutations/list"));
+  app.post("/mongodb/mutations/recover-prepare", (request2, response) => handleMongoMutation(request2, response, "recover_prepare", "/mongodb/mutations/recover-prepare"));
+  app.post("/mongodb/mutations/get", (request2, response) => handleMongoMutation(request2, response, "get", "/mongodb/mutations/get"));
+  app.post("/mongodb/mutations/recover-execution", (request2, response) => handleMongoMutation(request2, response, "recover_execution", "/mongodb/mutations/recover-execution"));
+  app.post("/mongodb/bulk/retire", (request2, response) => handleMongoBulk(request2, response, "retire", "/mongodb/bulk/retire"));
+  app.post("/mongodb/bulk/terminate", (request2, response) => handleMongoBulk(request2, response, "terminate", "/mongodb/bulk/terminate"));
+  app.post("/mongodb/bulk/prepare", (request2, response) => handleMongoBulk(request2, response, "upload", "/mongodb/bulk/prepare"));
+  app.post("/mongodb/bulk/recover-prepare", (request2, response) => handleMongoBulk(request2, response, "recoverUpload", "/mongodb/bulk/recover-prepare"));
+  app.post("/mongodb/bulk/execute", (request2, response) => handleMongoBulk(request2, response, "execute", "/mongodb/bulk/execute"));
+  app.post("/mongodb/bulk/job", (request2, response) => handleMongoBulk(request2, response, "get", "/mongodb/bulk/job"));
+  app.post("/mongodb/bulk/jobs", (request2, response) => handleMongoBulk(request2, response, "list", "/mongodb/bulk/jobs"));
+  app.post("/mongodb/bulk/control", (request2, response) => handleMongoBulk(request2, response, "control", "/mongodb/bulk/control"));
+  app.post("/mongodb/bulk/rollback", (request2, response) => handleMongoBulk(request2, response, "rollback", "/mongodb/bulk/rollback"));
   app.locals.mongoBulkJobRunner = getMongoBulkJobRunner;
   app.locals.pauseMongoBulkJobRunner = () => mongoBulkJobRunner ? mongoBulkJobRunner.pauseForShutdown() : Promise.resolve();
   app.locals.logJobRunner = logJobRunner;
@@ -72323,8 +72376,8 @@ function managerPathCapabilities(config, registry) {
   return capabilities;
 }
 function managerAsync(handler) {
-  return (request, response) => {
-    Promise.resolve(handler(request, response)).catch((error2) => {
+  return (request2, response) => {
+    Promise.resolve(handler(request2, response)).catch((error2) => {
       respondManagerError(response, error2);
     });
   };
@@ -72440,8 +72493,8 @@ function createManagerApp(options = {}) {
     response.status(204).end();
   });
   app.use(import_express4.default.static(publicDir, { index: false, maxAge: 0 }));
-  app.get("/health", (request, response) => {
-    response.json(publicHealth(request, app.locals.authToken, {
+  app.get("/health", (request2, response) => {
+    response.json(publicHealth(request2, app.locals.authToken, {
       ok: true,
       name: "remote-debug-agent",
       apiVersion: API_VERSION,
@@ -72455,8 +72508,8 @@ function createManagerApp(options = {}) {
       recentEvents: activity.list().slice(-20)
     });
   });
-  app.get("/events", (request, response) => {
-    activity.stream(request, response);
+  app.get("/events", (request2, response) => {
+    activity.stream(request2, response);
   });
   app.get("/api/instances", (_request, response) => {
     response.json({
@@ -72467,28 +72520,28 @@ function createManagerApp(options = {}) {
       instances: workerManager.publicInstances()
     });
   });
-  app.get("/api/instances/:id/tasks", managerAsync(async (request, response) => {
-    const id = registry.resolveId(request.params.id);
-    const offset = Number(request.query.offset || 0), limit = Number(request.query.limit || 50);
+  app.get("/api/instances/:id/tasks", managerAsync(async (request2, response) => {
+    const id = registry.resolveId(request2.params.id);
+    const offset = Number(request2.query.offset || 0), limit = Number(request2.query.limit || 50);
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) throw managerRouteError("无效分页参数", "TASK_PAGE_INVALID", 400);
     response.json({ ok: true, ...resourceManager.list(id, { offset, limit }) });
   }));
-  app.post("/api/instances/:id/tasks/:taskId/resource-mode", managerAsync(async (request, response) => {
-    const id = registry.resolveId(request.params.id);
-    const input = request.body || {};
+  app.post("/api/instances/:id/tasks/:taskId/resource-mode", managerAsync(async (request2, response) => {
+    const id = registry.resolveId(request2.params.id);
+    const input = request2.body || {};
     if (Object.keys(input).some((key) => !["mode", "expectedRevision"].includes(key))) throw managerRouteError("无效调度参数", "TASK_MODE_INVALID", 400);
-    const task = resourceManager.setMode(id, request.params.taskId, input.mode, input.expectedRevision);
-    await audit(config, { tool: "task-resource-mode", instanceId: id, taskId: task.taskId, mode: input.mode, source: sourceFrom(request), ok: true });
+    const task = resourceManager.setMode(id, request2.params.taskId, input.mode, input.expectedRevision);
+    await audit(config, { tool: "task-resource-mode", instanceId: id, taskId: task.taskId, mode: input.mode, source: sourceFrom(request2), ok: true });
     response.json({ ok: true, task });
   }));
-  app.post("/api/instances/:id/tasks/:taskId/control", managerAsync(async (request, response) => {
-    const id = registry.resolveId(request.params.id);
-    if (Object.keys(request.body || {}).some((key) => key !== "action")) throw managerRouteError("无效任务控制参数", "TASK_CONTROL_INVALID", 400);
-    const task = resourceManager.tasks.get(request.params.taskId);
+  app.post("/api/instances/:id/tasks/:taskId/control", managerAsync(async (request2, response) => {
+    const id = registry.resolveId(request2.params.id);
+    if (Object.keys(request2.body || {}).some((key) => key !== "action")) throw managerRouteError("无效任务控制参数", "TASK_CONTROL_INVALID", 400);
+    const task = resourceManager.tasks.get(request2.params.taskId);
     if (!task || task.instanceId !== id) throw managerRouteError("任务不存在", "TASK_NOT_FOUND", 404);
-    if (!task.capabilities.includes(request.body?.action)) throw managerRouteError("任务不支持此操作", "TASK_CONTROL_INVALID", 400);
-    const result = await workerManager.callInstance(id, "/tasks/control", { taskId: task.taskId, action: request.body.action }, request.headers);
-    await audit(config, { tool: "task-control", instanceId: id, taskId: task.taskId, action: request.body.action, ok: true });
+    if (!task.capabilities.includes(request2.body?.action)) throw managerRouteError("任务不支持此操作", "TASK_CONTROL_INVALID", 400);
+    const result = await workerManager.callInstance(id, "/tasks/control", { taskId: task.taskId, action: request2.body.action }, request2.headers);
+    await audit(config, { tool: "task-control", instanceId: id, taskId: task.taskId, action: request2.body.action, ok: true });
     response.json(result);
   }));
   function scheduleRestoreInstancesAfterLease(lease) {
@@ -72528,8 +72581,8 @@ function createManagerApp(options = {}) {
       });
     });
   }
-  app.post("/api/leases", managerAsync(async (request, response) => {
-    const lease = lifecycle.registerLease(request.body || {});
+  app.post("/api/leases", managerAsync(async (request2, response) => {
+    const lease = lifecycle.registerLease(request2.body || {});
     activity.publish({ type: "lifecycle", stage: "lease-renewed", clientId: lease.clientId });
     scheduleRestoreInstancesAfterLease(lease);
     response.json({
@@ -72538,12 +72591,12 @@ function createManagerApp(options = {}) {
       lifecycle: lifecycle.publicStatus()
     });
   }));
-  app.delete("/api/leases/:clientId", managerAsync(async (request, response) => {
-    const released = lifecycle.releaseLease(request.params.clientId);
+  app.delete("/api/leases/:clientId", managerAsync(async (request2, response) => {
+    const released = lifecycle.releaseLease(request2.params.clientId);
     activity.publish({
       type: "lifecycle",
       stage: released ? "lease-released" : "lease-missing",
-      clientId: request.params.clientId
+      clientId: request2.params.clientId
     });
     response.json({
       ok: true,
@@ -72566,8 +72619,8 @@ function createManagerApp(options = {}) {
       });
     });
   }));
-  app.post("/api/instances", managerAsync(async (request, response) => {
-    const instance2 = registry.create(request.body || {});
+  app.post("/api/instances", managerAsync(async (request2, response) => {
+    const instance2 = registry.create(request2.body || {});
     activity.publish({ type: "instance", stage: "created", instanceId: instance2.id });
     response.status(201).json({
       ok: true,
@@ -72575,8 +72628,8 @@ function createManagerApp(options = {}) {
       runtime: workerManager.runtimeFor(instance2.id)
     });
   }));
-  app.put("/api/instances/:id", managerAsync(async (request, response) => {
-    const instance2 = registry.update(request.params.id, request.body || {});
+  app.put("/api/instances/:id", managerAsync(async (request2, response) => {
+    const instance2 = registry.update(request2.params.id, request2.body || {});
     manualWorkbench.invalidateInstance(instance2.id);
     activity.publish({ type: "instance", stage: "updated", instanceId: instance2.id });
     response.json({
@@ -72596,8 +72649,8 @@ function createManagerApp(options = {}) {
       }))
     })) });
   }));
-  app.post("/api/service-profiles", managerAsync(async (request, response) => {
-    const input = request.body || {};
+  app.post("/api/service-profiles", managerAsync(async (request2, response) => {
+    const input = request2.body || {};
     try {
       if (input.remove !== void 0 && typeof input.remove !== "boolean" || input.remove === true && input.profile !== void 0) throw serviceError("SERVICE_INPUT_INVALID");
       if (Object.keys(input).some((key) => !["instanceId", "serviceId", "profile", "remove", "operationId", "timeoutMs", "deadlineAt"].includes(key)) || typeof input.instanceId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(input.instanceId)) throw serviceError("SERVICE_INPUT_INVALID");
@@ -72626,49 +72679,49 @@ function createManagerApp(options = {}) {
       projects: normalizeLogProjects(instance2.logProjects, allowedPathsForSourceRoots(instance2.sourceRoots), instance2.sourceRoots)
     })) });
   }));
-  app.post("/api/log-projects", managerAsync(async (request, response) => {
-    const id = registry.resolveId(request.body?.instanceId);
+  app.post("/api/log-projects", managerAsync(async (request2, response) => {
+    const id = registry.resolveId(request2.body?.instanceId);
     response.set("X-Remote-Debug-Instance-Id", id);
     const instance2 = registry.getInternal(id);
-    const projectId = request.body?.projectId;
+    const projectId = request2.body?.projectId;
     if (typeof projectId !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(projectId)) throw operationError("invalid projectId", { code: "INVALID_LOG_PROJECTS", statusCode: 400 });
     const projects = { ...instance2.logProjects || {} };
-    if (request.body.remove === true) delete projects[projectId];
-    else projects[projectId] = { root: request.body.root, directories: request.body.directories };
+    if (request2.body.remove === true) delete projects[projectId];
+    else projects[projectId] = { root: request2.body.root, directories: request2.body.directories };
     const updated = registry.update(id, { logProjects: projects });
     activity.publish({ type: "instance", stage: "log-projects-updated", instanceId: id });
     response.json({ ok: true, instanceId: id, projects: updated.logProjects || {} });
   }));
-  app.delete("/api/instances/:id", managerAsync(async (request, response) => {
-    const instance2 = await workerManager.deleteInstance(request.params.id);
+  app.delete("/api/instances/:id", managerAsync(async (request2, response) => {
+    const instance2 = await workerManager.deleteInstance(request2.params.id);
     manualWorkbench.invalidateInstance(instance2.id);
     outputPreview2.removeInstance(instance2.id);
     activity.publish({ type: "instance", stage: "deleted", instanceId: instance2.id });
     response.json({ ok: true, instance: instance2 });
   }));
-  app.post("/api/instances/:id/start", managerAsync(async (request, response) => {
-    const result = await workerManager.startInstance(request.params.id);
-    activity.publish({ type: "instance", stage: "started", instanceId: request.params.id });
+  app.post("/api/instances/:id/start", managerAsync(async (request2, response) => {
+    const result = await workerManager.startInstance(request2.params.id);
+    activity.publish({ type: "instance", stage: "started", instanceId: request2.params.id });
     response.json({ ok: true, ...result });
   }));
-  app.post("/api/instances/:id/refresh", managerAsync(async (request, response) => {
-    const result = await workerManager.refreshInstance(request.params.id);
-    activity.publish({ type: "instance", stage: "refreshed", instanceId: request.params.id });
+  app.post("/api/instances/:id/refresh", managerAsync(async (request2, response) => {
+    const result = await workerManager.refreshInstance(request2.params.id);
+    activity.publish({ type: "instance", stage: "refreshed", instanceId: request2.params.id });
     response.json({ ok: true, ...result });
   }));
-  app.post("/api/instances/:id/restart", managerAsync(async (request, response) => {
-    const result = await workerManager.restartInstance(request.params.id);
+  app.post("/api/instances/:id/restart", managerAsync(async (request2, response) => {
+    const result = await workerManager.restartInstance(request2.params.id);
     activity.publish({
       type: "instance",
       stage: result.restarted ? "restarted" : "restart-not-needed",
-      instanceId: request.params.id,
+      instanceId: request2.params.id,
       previousStatus: result.previousStatus
     });
     response.json({ ok: true, ...result });
   }));
-  app.post("/api/instances/:id/stop", managerAsync(async (request, response) => {
-    const result = await workerManager.stopInstance(request.params.id, "stopped");
-    activity.publish({ type: "instance", stage: "stopped", instanceId: request.params.id });
+  app.post("/api/instances/:id/stop", managerAsync(async (request2, response) => {
+    const result = await workerManager.stopInstance(request2.params.id, "stopped");
+    activity.publish({ type: "instance", stage: "stopped", instanceId: request2.params.id });
     response.json({ ok: true, ...result });
   }));
   app.post("/api/instances/:id/pause", (_request, response) => {
@@ -72683,18 +72736,18 @@ function createManagerApp(options = {}) {
   app.get("/api/capabilities", (_request, response) => {
     response.json({ ok: true, capabilities: managerPathCapabilities(config, registry) });
   });
-  app.post("/approved-command-drafts/review", async (request, response) => {
+  app.post("/approved-command-drafts/review", async (request2, response) => {
     const startedAt = import_node_perf_hooks.performance.now();
-    const rawDraftId = request.body?.draftId;
-    const rawInstanceId = request.body?.instanceId;
+    const rawDraftId = request2.body?.draftId;
+    const rawInstanceId = request2.body?.instanceId;
     const requestOperation = createRequestOperation(
-      request,
+      request2,
       response,
       "/approved-command-drafts/review",
       config,
       "manager"
     );
-    const operation = createOperation(request, config, "approved-command-review", {
+    const operation = createOperation(request2, config, "approved-command-review", {
       operationId: requestOperation.operationId,
       instanceId: requestText(rawInstanceId),
       draftId: requestText(rawDraftId),
@@ -72781,7 +72834,7 @@ function createManagerApp(options = {}) {
           timeoutMs: requestOperation.timeoutMs,
           deadlineAt: requestOperation.deadlineAt
         },
-        request.headers,
+        request2.headers,
         { signal: requestOperation.signal }
       );
       staticReview = inspectCommandDraft(draft2.commands, config.security);
@@ -72942,7 +72995,7 @@ function createManagerApp(options = {}) {
             timeoutMs: requestOperation.timeoutMs,
             deadlineAt: requestOperation.deadlineAt
           },
-          request.headers,
+          request2.headers,
           { signal: requestOperation.signal }
         );
       } catch (error2) {
@@ -72991,8 +73044,8 @@ function createManagerApp(options = {}) {
       }
     }
   });
-  app.post("/api/memory", managerAsync(async (request, response) => {
-    const instanceId2 = registry.resolveId(request.body?.instanceId);
+  app.post("/api/memory", managerAsync(async (request2, response) => {
+    const instanceId2 = registry.resolveId(request2.body?.instanceId);
     response.set("X-Remote-Debug-Instance-Id", instanceId2);
     const instance2 = registry.getInternal(instanceId2);
     if (!workerManager.memoryStore?.upsertNote) {
@@ -73004,8 +73057,8 @@ function createManagerApp(options = {}) {
     }
     const result = await workerManager.memoryStore.upsertNote(
       instance2,
-      request.body || {},
-      `mcp:${sourceFrom(request)}`
+      request2.body || {},
+      `mcp:${sourceFrom(request2)}`
     );
     activity.publish({
       type: "memory",
@@ -73019,25 +73072,25 @@ function createManagerApp(options = {}) {
       ...result
     });
   }));
-  app.post("/api/sandbox/local", managerAsync(async (request, response) => {
-    const instanceId2 = registry.resolveId(request.body?.instanceId);
+  app.post("/api/sandbox/local", managerAsync(async (request2, response) => {
+    const instanceId2 = registry.resolveId(request2.body?.instanceId);
     response.set("X-Remote-Debug-Instance-Id", instanceId2);
     const dataDir = import_node_path19.default.dirname(import_node_path19.default.dirname(config.runtime?.statePath || import_node_path19.default.join(process.cwd(), ".runtime", "agent-state.json")));
-    const result = await inspectLocalSandbox(dataDir, instanceId2, request.body || {});
+    const result = await inspectLocalSandbox(dataDir, instanceId2, request2.body || {});
     response.json({ ok: true, ...result });
   }));
-  async function proxyToInstance(pathName, request, response) {
+  async function proxyToInstance(pathName, request2, response) {
     const startedAt = import_node_perf_hooks.performance.now();
-    const instanceId2 = request.body?.instanceId;
+    const instanceId2 = request2.body?.instanceId;
     const requestOperation = createRequestOperation(
-      request,
+      request2,
       response,
       pathName,
       config,
       "manager"
     );
     const payload = {
-      ...bodyWithoutInstanceId(request.body),
+      ...bodyWithoutInstanceId(request2.body),
       operationId: requestOperation.operationId,
       timeoutMs: requestOperation.timeoutMs,
       deadlineAt: requestOperation.deadlineAt
@@ -73046,7 +73099,7 @@ function createManagerApp(options = {}) {
       type: "proxy",
       operationId: requestOperation.operationId,
       tool: pathName.replace(/^\//, ""),
-      source: sourceFrom(request),
+      source: sourceFrom(request2),
       request: {
         instanceId: instanceId2,
         timeoutMs: requestOperation.timeoutMs,
@@ -73062,7 +73115,7 @@ function createManagerApp(options = {}) {
         if (!instanceId2) throw serviceError("SERVICE_INSTANCE_REQUIRED", "Select an explicit instanceId for service lifecycle operations");
         const instance3 = registry.getInternal(resolvedId);
         if (!instance3.enabled) throw serviceError("INSTANCE_DISABLED");
-        validateServiceRequest(bodyWithoutInstanceId(request.body), pathName.split("/").pop());
+        validateServiceRequest(bodyWithoutInstanceId(request2.body), pathName.split("/").pop());
         selectServiceProfile(instance3.serviceProfiles, payload);
         payload._serviceTargetHash = serviceTargetHash(instance3, allowedPathsForSourceRoots(instance3.sourceRoots));
       }
@@ -73077,7 +73130,7 @@ function createManagerApp(options = {}) {
         resolvedId,
         pathName,
         payload,
-        request.headers,
+        request2.headers,
         { signal: requestOperation.signal }
       );
       let memory2 = null;
@@ -73106,7 +73159,7 @@ function createManagerApp(options = {}) {
       if (pathName.startsWith("/services/")) await audit(config, {
         tool: pathName.slice(1).replace("/", "-"),
         instanceId: typeof instanceId2 === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(instanceId2) ? instanceId2 : void 0,
-        ...serviceAuditFields(request.body),
+        ...serviceAuditFields(request2.body),
         operationId: requestOperation.operationId,
         ok: false,
         errorCode: error2.code
@@ -73124,41 +73177,41 @@ function createManagerApp(options = {}) {
       respondManagerError(response, error2);
     }
   }
-  for (const action of ["inspect", "start"]) app.post(`/services/${action}`, (request, response) => proxyToInstance(`/services/${action}`, request, response));
-  app.post("/run", (request, response) => proxyToInstance("/run", request, response));
+  for (const action of ["inspect", "start"]) app.post(`/services/${action}`, (request2, response) => proxyToInstance(`/services/${action}`, request2, response));
+  app.post("/run", (request2, response) => proxyToInstance("/run", request2, response));
   for (const route3 of ["status", "export", "prepare-cleanup", "cleanup"]) {
-    app.post(`/sandbox/${route3}`, (request, response) => proxyToInstance(`/sandbox/${route3}`, request, response));
+    app.post(`/sandbox/${route3}`, (request2, response) => proxyToInstance(`/sandbox/${route3}`, request2, response));
   }
-  app.post("/read-file", (request, response) => proxyToInstance("/read-file", request, response));
-  app.post("/list-dir", (request, response) => proxyToInstance("/list-dir", request, response));
-  app.post("/logs/list", (request, response) => proxyToInstance("/logs/list", request, response));
-  app.post("/logs/archive-members", (request, response) => proxyToInstance("/logs/archive-members", request, response));
-  app.post("/logs/read", (request, response) => proxyToInstance("/logs/read", request, response));
-  app.post("/logs/query", (request, response) => proxyToInstance("/logs/query", request, response));
+  app.post("/read-file", (request2, response) => proxyToInstance("/read-file", request2, response));
+  app.post("/list-dir", (request2, response) => proxyToInstance("/list-dir", request2, response));
+  app.post("/logs/list", (request2, response) => proxyToInstance("/logs/list", request2, response));
+  app.post("/logs/archive-members", (request2, response) => proxyToInstance("/logs/archive-members", request2, response));
+  app.post("/logs/read", (request2, response) => proxyToInstance("/logs/read", request2, response));
+  app.post("/logs/query", (request2, response) => proxyToInstance("/logs/query", request2, response));
   for (const action of ["start", "get", "control"]) {
-    app.post(`/logs/jobs/${action}`, (request, response) => proxyToInstance(`/logs/jobs/${action}`, request, response));
+    app.post(`/logs/jobs/${action}`, (request2, response) => proxyToInstance(`/logs/jobs/${action}`, request2, response));
   }
   installSourceExports(app, { config, registry, workerManager, createRequestOperation });
-  app.post("/mongodb/query", (request, response) => proxyToInstance("/mongodb/query", request, response));
-  app.post("/mongodb/imports/prepare", (request, response) => proxyToInstance("/mongodb/imports/prepare", request, response));
-  app.post("/mongodb/bulk/storage/prepare", (request, response) => proxyToInstance("/mongodb/bulk/storage/prepare", request, response));
+  app.post("/mongodb/query", (request2, response) => proxyToInstance("/mongodb/query", request2, response));
+  app.post("/mongodb/imports/prepare", (request2, response) => proxyToInstance("/mongodb/imports/prepare", request2, response));
+  app.post("/mongodb/bulk/storage/prepare", (request2, response) => proxyToInstance("/mongodb/bulk/storage/prepare", request2, response));
   for (const action of ["prepare", "execute"]) {
     const route3 = `/mongodb/sandbox/access/${action}`;
-    app.post(route3, (request, response) => proxyToInstance(route3, request, response));
+    app.post(route3, (request2, response) => proxyToInstance(route3, request2, response));
   }
-  app.post("/mongodb/bulk/prepare", (request, response) => proxyToInstance("/mongodb/bulk/prepare", request, response));
-  app.post("/mongodb/bulk/execute", (request, response) => proxyToInstance("/mongodb/bulk/execute", request, response));
-  app.post("/mongodb/bulk/job", (request, response) => proxyToInstance("/mongodb/bulk/job", request, response));
-  app.post("/mongodb/bulk/jobs", (request, response) => proxyToInstance("/mongodb/bulk/jobs", request, response));
-  app.post("/mongodb/bulk/control", (request, response) => proxyToInstance("/mongodb/bulk/control", request, response));
-  app.post("/mongodb/bulk/rollback", (request, response) => proxyToInstance("/mongodb/bulk/rollback", request, response));
-  app.post("/mongodb/mutations/prepare", (request, response) => proxyToInstance("/mongodb/mutations/prepare", request, response));
-  app.post("/mongodb/mutations/execute", (request, response) => proxyToInstance("/mongodb/mutations/execute", request, response));
-  app.post("/mongodb/mutations/rollback", (request, response) => proxyToInstance("/mongodb/mutations/rollback", request, response));
-  app.post("/mongodb/mutations/list", (request, response) => proxyToInstance("/mongodb/mutations/list", request, response));
-  app.post("/approved-command-drafts", (request, response) => proxyToInstance("/approved-command-drafts", request, response));
-  app.post("/approved-command-drafts/get", (request, response) => proxyToInstance("/approved-command-drafts/get", request, response));
-  app.post("/approved-command-drafts/execute", (request, response) => proxyToInstance("/approved-command-drafts/execute", request, response));
+  app.post("/mongodb/bulk/prepare", (request2, response) => proxyToInstance("/mongodb/bulk/prepare", request2, response));
+  app.post("/mongodb/bulk/execute", (request2, response) => proxyToInstance("/mongodb/bulk/execute", request2, response));
+  app.post("/mongodb/bulk/job", (request2, response) => proxyToInstance("/mongodb/bulk/job", request2, response));
+  app.post("/mongodb/bulk/jobs", (request2, response) => proxyToInstance("/mongodb/bulk/jobs", request2, response));
+  app.post("/mongodb/bulk/control", (request2, response) => proxyToInstance("/mongodb/bulk/control", request2, response));
+  app.post("/mongodb/bulk/rollback", (request2, response) => proxyToInstance("/mongodb/bulk/rollback", request2, response));
+  app.post("/mongodb/mutations/prepare", (request2, response) => proxyToInstance("/mongodb/mutations/prepare", request2, response));
+  app.post("/mongodb/mutations/execute", (request2, response) => proxyToInstance("/mongodb/mutations/execute", request2, response));
+  app.post("/mongodb/mutations/rollback", (request2, response) => proxyToInstance("/mongodb/mutations/rollback", request2, response));
+  app.post("/mongodb/mutations/list", (request2, response) => proxyToInstance("/mongodb/mutations/list", request2, response));
+  app.post("/approved-command-drafts", (request2, response) => proxyToInstance("/approved-command-drafts", request2, response));
+  app.post("/approved-command-drafts/get", (request2, response) => proxyToInstance("/approved-command-drafts/get", request2, response));
+  app.post("/approved-command-drafts/execute", (request2, response) => proxyToInstance("/approved-command-drafts/execute", request2, response));
   return app;
 }
 function isEnabledFlag(value) {

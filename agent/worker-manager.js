@@ -1,5 +1,7 @@
 import { mutationDiagnostic } from "../plugins/remote-debug-agent/mutation-diagnostic.js";
 import { fork } from "node:child_process";
+import { odCollectionRoute } from "./od-execution-budget.js";
+import { postOdCollection } from "./od-collection-http.js";
 import { createHash, randomBytes } from "node:crypto";
 import fsp from "node:fs/promises";
 import net from "node:net";
@@ -1223,7 +1225,8 @@ export class WorkerManager {
     let response;
     let parsed;
     try {
-      response = await this.fetchImpl(url, {
+      const send = pathName === odCollectionRoute ? postOdCollection : this.fetchImpl.bind(this);
+      response = await send(url, {
         method: "POST",
         redirect: "error",
         headers: {

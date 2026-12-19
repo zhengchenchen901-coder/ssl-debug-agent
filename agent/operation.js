@@ -1,5 +1,6 @@
 import { mutationDiagnostic } from "../plugins/remote-debug-agent/mutation-diagnostic.js";
 import { randomUUID } from "node:crypto";
+import { odBudgetPolicy, odCollectionRoute } from "./od-execution-budget.js";
 
 export const API_VERSION = 2;
 
@@ -85,6 +86,10 @@ export function operationPolicy(pathName, config = {}) {
     };
   }
   if (pathName === "/mongodb/source-export") return { defaultMs: 90000, maxMs: 90000 };
+  if (pathName === odCollectionRoute) {
+    const { serviceMs } = odBudgetPolicy("order-scenarios-export");
+    return { defaultMs: serviceMs, maxMs: serviceMs };
+  }
   if (pathName === "/mongodb/query" || pathName.startsWith("/sandbox/")) {
     return {
       defaultMs: OPERATION_TIMEOUTS.mongodb.defaultMs,

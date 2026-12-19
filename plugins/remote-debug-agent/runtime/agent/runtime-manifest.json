@@ -1,14 +1,14 @@
 {
   "version": 1,
   "pluginVersion": "2.4.0+codex.20261124.6",
-  "runtimeId": "2.4.0:d2097d982ce02df257dac4b69c2f17f266516e0ad797ebcdaab48bb2a187a268",
+  "runtimeId": "2.4.0:294ecac46eecb1b6fe7497261319214c2c14b544a4f9b211ab3e31da0b47becb",
   "node": ">=22.18 <23",
   "server": "server.cjs",
   "worker": "worker-entry.cjs",
   "privacyWorker": "privacy-worker.cjs",
   "hashes": {
-    "server.cjs": "4d4997d235df5eef2fbdbf327f751997bb6a886516da731ca01f17bc1da11f63",
-    "worker-entry.cjs": "fa9059a234b48c4f1aad16225d5d8cfc92ce40e6b9b28c464007212aa7b8979e",
+    "server.cjs": "dc8623e972d9c352592ed215732e6fa8ba7041d08fac7f3ac95d11befa1028f2",
+    "worker-entry.cjs": "f39ac0feb186aa2798908c27a6fb29edbc28151ed132fd08b0dfa94deae428ab",
     "privacy-worker.cjs": "fefc44c4345a1bd30c94319cd484964895d1df2266e073949347f90c32ccca0e",
     "public/admin-registration.js": "05de25066f3c69a1e9b22de7fad729297e3244f9502ef78ce16b3ba279c508e9",
     "public/dashboard.css": "76402f488f66f57eca750a822a5860a5d7051ab46c01f6944886719d1a92aa47",

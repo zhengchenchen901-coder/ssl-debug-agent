@@ -5,7 +5,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { order, syntheticSource } from "./helpers/order-source.js";
 import { firstGrantPatch, reviewOrders } from "../order-scenarios-review.mjs";
-import { issueOdTicket, odRoute } from "../od-execution-budget.js";
+import { issueOdTicket, odRoute, odBudgetPolicy } from "../od-execution-budget.js";
 import { normalizeMongoQuery } from "../mongodb.js";
 
 const through = Date.UTC(2026, 0, 3);
@@ -293,6 +293,15 @@ test("仓库运行包清单、两端路由和序列化执行器可用", async t 
   s.delay = 23000;
   const checked = await s.request(probe, undefined, odRoute, { "X-OD-Preflight": ticket.nonce });
   assert.equal(checked.result?.count, 0, checked.error?.code);
+  assert.equal(JSON.parse(s.wire).extensions, 1);
+  const task = s.approved(header);
+  const policy = odBudgetPolicy(task.type);
+  const grant = issueOdTicket(path.dirname(s.config.runtime.statePath), task);
+  s.elapsed = 0;
+  s.delay = 100000;
+  s.history = [order(11, new Date(through).toISOString())];
+  const collected = await s.request(task, undefined, policy.route, { [policy.header]: grant.nonce });
+  assert.equal(collected.result?.count, 1, collected.error?.code);
   assert.equal(JSON.parse(s.wire).extensions, 1);
 });
 

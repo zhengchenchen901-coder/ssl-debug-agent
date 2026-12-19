@@ -81,12 +81,17 @@ Manager 和 Worker 只审计类型、阶段、成功与否、耗时、数量或�
 
 Worker 注册独立批量任务，复用主机采样、共享预算及 SSH 传输节流。同一 SSH 通道与同一快照内串行读取，每轮最多 16 次检查，到一秒后在下一检查点重新请求预算。按游标读取和每 128 行检查，批次边界同步最新预算、等待压力解除并按调度延时派发。远端计量投影字节、处理器用时和进程内存。资源等待消耗总时限。正在执行的数据库命令受超时及行数限制，协作限速无法直接控制数据库进程的磁盘吞吐。控制器不可用时禁止退回普通 mongo_read。
 
-整批最多 50000 条候选和 24 MiB。单操作 maxTimeMS 不超过 10 秒，初始执行预算 45 秒，索引核验后至少预留 5 秒或一轮核验耗时加 1.5 秒，取较大值。普通入口的源端看门狗 55 秒，服务请求 90 秒。禁止磁盘排序，单进程只接纳一次导出。超限不得缩减门店、截断时间或推进原水位。
+整批最多 50000 条候选和 24 MiB。单操作 maxTimeMS 不超过 10 秒，普通入口初始执行预算 45 秒，索引核验后至少预留 5 秒或一轮核验耗时加 1.5 秒，取较大值。普通入口的源端看门狗 55 秒，服务请求 90 秒。禁止磁盘排序，单进程只接纳一次导出。超限不得缩减门店、截断时间或推进原水位。
 
-### OD 专用预检续期
+### OD 专用任务预算
 
-OD 在同级 OD-Release-Test 项目根目录以 `--od-release-test` 启动配套 CLI。CLI 核对目录和包名，使用原有本机鉴权及专用入口 `/mongodb/source-export/od-release-test`。Manager 在受保护运行目录核销一次性空票据，票据绑定本次请求，有效期 30 秒。Manager 和 Worker 均按代码名单校验请求类型，目前只允许 `order-scenarios-preflight`。该机制沿用本机账户和受控 Worker 的信任边界。原入口、普通 CLI、发现、正式采集及其他工具不续期。
+OD 在同级 OD-Release-Test 项目根目录以 `--od-release-test` 启动配套 CLI。CLI 核对目录和包名，使用原有本机鉴权。Manager 在受保护运行目录核销一次性空票据，票据绑定本次请求，有效期 30 秒。Manager 和 Worker 均按代码名单校验请求类型和专用入口。普通 CLI、原有 RDA 工具和发现门店保持原预算。
 
-源端在执行时间或所需预留不足时按需续期，每次增加 10 秒，每个任务最多 3 次。全程共享同一个截止时间，最多 75 秒，源端看门狗上限为 85 秒。预留检查可能提前消耗续期。续期用尽后仍不足则返回 `EXPORT_BUDGET`。不重启任务、不重试数据库命令、不延长事务寿命或增加资源配额。Worker 收到有效计数后在审计记录中写入 `budgetExtensions`，范围为 0 至 3。资源不足、单条命令超时等仍可提前失败。更新时同步部署 CLI、Manager 和 Worker，旧版缺少 OD 专用入口时预检停止。
+| OD 工具 | 专用入口 | 初始执行时间 | 每次续期 | 最长执行时间 | 看门狗 | 服务请求 | CLI 请求 |
+|---|---|---|---|---|---|---|---|
+| 只读预检 | `/mongodb/source-export/od-release-test` | 45 秒 | 10 秒 | 75 秒 | 85 秒 | 90 秒 | 95 秒 |
+| 正式采集 | `/mongodb/source-export/od-release-test/collect` | 180 秒 | 60 秒 | 360 秒 | 370 秒 | 390 秒 | 395 秒 |
+
+源端在执行时间或所需预留不足时按需续期，每个任务最多 3 次。全程共享同一个截止时间。预留检查可能提前消耗续期。续期用尽后仍不足则返回 `EXPORT_BUDGET`。不重启任务、不重试数据库命令、不延长事务寿命或增加资源配额。Worker 收到有效计数后在审计记录中写入 `budgetExtensions`，范围为 0 至 3。资源不足、单条命令超时等仍可提前失败。更新时同步部署 CLI、Manager 和 Worker，旧版缺少 OD 专用入口时相应操作停止。
 
 在 agent 目录运行 `node --test test/order-export.test.js test/mongodb.test.js test/resource-mongo-integration.test.js test/resources.test.js test/security.test.js`。跨仓验证在 OD-Release-Test 目录运行 `node --test tests/integration/order-rda.test.mjs`。测试仅使用临时本机服务和模拟源端。生产启用另见 OD-Release-Test 的 docs/order-scenes-production.md。

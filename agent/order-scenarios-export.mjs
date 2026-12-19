@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import auth from "../plugins/remote-debug-agent/local-auth.cjs";
 import { resolveDataDir } from "../plugins/remote-debug-agent/runtime-support.js";
 import { orderContract, safeExportCode } from "./order-export-contract.js";
-import { issueOdTicket, odBudgetPolicy, odRoute } from "./od-execution-budget.js";
+import { issueOdTicket, odBudgetPolicy, odCollectionRoute } from "./od-execution-budget.js";
+import { postOdCollection } from "./od-collection-http.js";
 
 async function main() {
   let request;
@@ -50,13 +51,15 @@ async function sendOrderSource(request, od) {
   auth.verifyHealthProof(token, nonce, origin, identity);
   if (!health.ok || identity.mode !== "manager") throw Error();
 
-  const ticket = od && issueOdTicket(path.join(dir, ".runtime"), request);
+  const policy = od ? odBudgetPolicy(request.type) : null;
+  const ticket = policy && issueOdTicket(path.join(dir, ".runtime"), request);
   let response;
   try {
     const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
-    if (ticket) headers["X-OD-Preflight"] = ticket.nonce;
-    response = await fetch(origin + (od ? odRoute : "/mongodb/source-export"), {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(95000),
+    if (ticket) headers[policy.header] = ticket.nonce;
+    const send = policy?.route === odCollectionRoute ? postOdCollection : fetch;
+    response = await send(origin + (policy?.route ?? "/mongodb/source-export"), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(policy?.clientMs ?? 95000),
       headers, body: JSON.stringify(request),
     });
   } finally { if (ticket) ticket.dispose(); }

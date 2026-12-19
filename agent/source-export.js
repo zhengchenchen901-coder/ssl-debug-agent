@@ -8,7 +8,7 @@ import { REMOTE_RESOURCE_RUNTIME_SOURCE } from "./remote-resource-runtime-source
 import { normalizeMongoConfig } from "./mongodb.js";
 import { createOrderContract, orderContract, exportErrors, safeExportCode } from "./order-export-contract.js";
 import { remoteOrders } from "./order-export-remote.js";
-import { consumeOdTicket, createExecutionBudget, odBudgetPolicy, odRoute } from "./od-execution-budget.js";
+import { consumeOdTicket, createExecutionBudget, odBudgetPolicy, odRoute, odCollectionRoute } from "./od-execution-budget.js";
 
 const route = "/mongodb/source-export";
 const maximum = 24 * 1024 * 1024;
@@ -35,7 +35,7 @@ function authorize(def, mongo) {
 async function runSource(remote, validate, runtime, errors, maximum, createBudget, policy) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
-  const timer = setTimeout(() => process.exit(1), 55000 + (policy ? policy.incrementMs * policy.maxExtensions : 0));
+  const timer = setTimeout(() => process.exit(1), policy ? policy.watchdogMs : 55000);
   const input = require("readline").createInterface({ input: process.stdin });
   const lines = input[Symbol.asyncIterator]();
   let budget;
@@ -72,7 +72,8 @@ async function runSource(remote, validate, runtime, errors, maximum, createBudge
     const json = JSON.stringify(result);
     if (Buffer.byteLength(json) > maximum) throw Error("EXPORT_LIMIT");
     budget.remaining();
-    if (policy) deliver(result);
+    // 正式采集可能接近输出上限，复用已校验的序列化结果。
+    if (policy) emit('{"extensions":' + budget.used() + ',"value":' + json + '}');
     else emit(json);
   } catch (e) {
     deliver({ code: errors.includes(e && e.message) ? e.message : "EXPORT_INCOMPLETE" });
@@ -103,7 +104,8 @@ async function execute(def, request, config, operation, runSSH, resources, polic
   const mongo = authorize(def, config.mongodb);
   mongo.grant = localGrant(config);
   if (!resources) fail("EXPORT_BUDGET");
-  const taskId = resources.register({ type: "mongo_export", label: "订单场景只读采集" });
+  const taskId = resources.register({ type: "mongo_export",
+    label: policy?.route === odCollectionRoute ? "OD 历史订单采集（长任务）" : "订单场景只读采集" });
   let status = "failed";
   const controller = new AbortController();
   const signal = AbortSignal.any([operation.signal, controller.signal]);
@@ -146,7 +148,8 @@ async function execute(def, request, config, operation, runSSH, resources, polic
           return;
         }
         bytes += chunk.length;
-        if (bytes > maximum) fail("EXPORT_LIMIT");
+        // 为固定续期计数信封保留空间，解包后仍执行原始载荷上限。
+        if (bytes > maximum + (policy ? 32 : 0)) fail("EXPORT_LIMIT");
         chunks.push(chunk);
       },
     });
@@ -159,6 +162,7 @@ async function execute(def, request, config, operation, runSSH, resources, polic
       if (!Number.isInteger(data?.extensions) || data.extensions < 0 || data.extensions > policy.maxExtensions) fail("EXPORT_INVALID");
       audit.budgetExtensions = data.extensions;
       data = data.value;
+      if (!data || Buffer.byteLength(JSON.stringify(data)) > maximum) fail("EXPORT_LIMIT");
     }
     if (data?.code) fail(safeExportCode(data.code));
     if (!batches) fail("EXPORT_BUDGET");
@@ -182,7 +186,7 @@ export function installExportParser(app) {
 export function installSourceExports(app, { config, registry, workerManager, resourceClient, runSSH, createRequestOperation }) {
   // 独立于通用查询、任务输出与实例记忆。两层都验证，审计失败也不交付。
   let busy = false;
-  app.post([route, odRoute], async (req, res) => {
+  app.post([route, odRoute, odCollectionRoute], async (req, res) => {
     const start = Date.now();
     const def = definitions.get(req.body?.type);
     const audit = { tool: def ? req.body.type : "source-export", phase: registry ? "manager" : "worker" };
@@ -190,19 +194,19 @@ export function installSourceExports(app, { config, registry, workerManager, res
     try {
       if (!def) fail("EXPORT_INVALID");
       try { def.validate(req.body); } catch { fail("EXPORT_INVALID"); }
-      const od = req.path === odRoute;
+      const od = req.path === odRoute || req.path === odCollectionRoute;
       const policy = od ? odBudgetPolicy(req.body.type) : null;
-      if (od && (!policy || (registry && !consumeOdTicket(path.dirname(config.runtime.statePath),
-        req.get("X-OD-Preflight"), req.body)))) fail("EXPORT_DENIED");
+      if (od && (policy?.route !== req.path || (registry && !consumeOdTicket(path.dirname(config.runtime.statePath),
+        req.get(policy.header), req.body)))) fail("EXPORT_DENIED");
       if (busy) fail("EXPORT_LIMIT");
       acquired = busy = true;
-      const operation = createRequestOperation(req, res, route, config, audit.phase);
+      const operation = createRequestOperation(req, res, policy?.route === odCollectionRoute ? odCollectionRoute : route, config, audit.phase);
       let result;
       if (registry) {
         const instance = registry.getInternal(def.instance);
         if (!instance?.enabled || instance.id !== def.instance) fail("EXPORT_DENIED");
         authorize(def, instance.mongodb);
-        const response = await workerManager.callInstance(def.instance, od ? odRoute : route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
+        const response = await workerManager.callInstance(def.instance, policy?.route ?? route, req.body, {}, { signal: operation.signal, deadlineAt: operation.deadlineAt });
         if (response.ok !== true || response.instanceId !== def.instance) fail("EXPORT_INCOMPLETE");
         result = response.result;
       } else {
