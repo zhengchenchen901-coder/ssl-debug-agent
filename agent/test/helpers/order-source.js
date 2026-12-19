@@ -85,7 +85,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
             const grant = (collection, ...actions) => ({ resource: { db: data.grantDatabase ?? "yenneferbak", collection }, actions });
             return { authInfo: { authenticatedUsers: [{ user: "synthetic" }], authenticatedUserPrivileges: data.privileges ||
               [grant("", "listCollections"), grant("Restaurant", "find"),
-                ...data.policy.restaurants.flatMap(id => ["_Order", "_History_Order"].map(suffix => grant("Res_" + id + suffix, "find", "listIndexes"))),
+                ...(data.policy.restaurants || data.stores.map(s => s.string_id)).flatMap(id => ["_Order", "_History_Order"].map(suffix => grant("Res_" + id + suffix, "find", "listIndexes"))),
                 ...(data.extra || [])] } };
           }
           if (cmd.isMaster) return { setName: "synthetic", ismaster: true, logicalSessionTimeoutMinutes: 30,
@@ -95,7 +95,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
         listCollections({ name: pattern }) {
           data.inventories++;
           return cursor(["Restaurant", ...names].filter(n => pattern.test(n)).map(name =>
-            ({ name, type: "collection", info: { uuid: name + (data.change && data.inventories) } })));
+            ({ name, type: "collection", info: { uuid: name + (data.change ? data.inventories : 0) } })));
         },
         collection(name) {
           const docs = data.byName[name] ?? (name === names[0] ? data.current : name === names[1] ? data.history : []);
@@ -161,6 +161,7 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
   async function runSSH(command, opts) {
     if (!command.startsWith("node --max-old-space-size=160 -e '") || opts.taskType !== "mongo_export" ||
         !opts.resourceTaskId || !opts.keepStdinOpen) throw Error();
+    data.command = command;
     data.executions++;
     const stdin = new PassThrough();
     stdin.write(opts.stdin);
@@ -218,7 +219,21 @@ export async function syntheticSource(t, apps = { createApp, createManagerApp })
   const app = apps.createManagerApp({ config, cwd: dir, registry, workerManager, privacyService: {}, resourceManager: {} });
   const port = await listen(app);
   fs.writeFileSync(statePath, JSON.stringify({ host: "127.0.0.1", port }));
+  // 独立合成旧范围，防止协议升级改变已有水位绑定。
+  data.approved = header => {
+    const ids = [...(data.policy.restaurants || data.stores.map(s => s.string_id))].sort();
+    const mac = text => crypto.createHmac("sha256", Buffer.from(data.policy.key || "00", "hex")).update(text).digest("hex");
+    const zone = id => data.stores.find(s => s.string_id === id)?.time_zone || "UTC";
+    const targets = ["Restaurant", ...ids.flatMap(id => ["Res_" + id + "_Order", "Res_" + id + "_History_Order"])];
+    const clock = "wall-iso/date-utc", currency = "EUR";
+    const scope = mac("scope:v3:registered-pairs:yenneferbak:" + JSON.stringify([
+      "example", clock, currency, ids.map(id => [id, zone(id)]), targets.map(n => [n, n + "0"])]));
+    const entries = ids.map(id => [mac("restaurant:v4:yenneferbak:" + id), zone(id)]).sort();
+    const digest = crypto.createHash("sha256").update(JSON.stringify([4, 1, scope, clock, currency, entries])).digest("hex");
+    return { ...header, version: 1, policy: { clock, currency, scope, entries }, digest };
+  };
   data.request = async (body, signal) => {
+    if (body.fixture) { const { fixture, ...header } = body; body = data.approved(header); }
     const response = await fetch("http://127.0.0.1:" + port + "/mongodb/source-export", {
       method: "POST", signal, headers: { Authorization: "Bearer " + app.locals.authToken, "Content-Type": "application/json" },
       body: JSON.stringify(body),

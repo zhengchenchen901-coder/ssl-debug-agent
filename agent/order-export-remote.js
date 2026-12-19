@@ -23,27 +23,21 @@ export async function remoteOrders(request, config, validate, checkpoint) {
       /^(.+)\1+$/.test(policy.key)) stop("EXPORT_KEY");
   const key = Buffer.from(policy.key, "hex");
   const mac = text => crypto.createHmac("sha256", key).update(text).digest("hex");
-  // 授权只包括在册且成对的门店，不沿用旧例外。
-  const ids = policy.restaurants, absent = policy.absent, retired = policy.retired;
-  requireScope(Object.keys(policy).sort().join() ===
-    "absent,clock,currency,database,historicalZones,key,profile,restaurants,retired");
+  const discover = request.type === "order-scenarios-discover";
+  const database = "yenneferbak";
   const validIds = list => Array.isArray(list) && list.length <= 512 && new Set(list).size === list.length &&
     list.every(id => typeof id === "string" && /^(?:[A-Z0-9]{5}|[A-Z0-9]{8})$/.test(id));
-  // 生产业务库与本地测试库异名。源端拒绝切库，摘要也绑定已核验的实际库名。
-  const database = "yenneferbak";
-  if (policy.database !== database || config.database !== database) stop("EXPORT_DATABASE");
-  requireScope(policy.currency === "EUR" && config.configProfile === policy.profile &&
-    validIds(ids) && ids.length && validIds(absent) && validIds(retired) &&
-    !absent.length && !retired.length);
-  const names = new Map();
-  for (const id of ids.sort()) {
-    names.set("Res_" + id + "_Order", id);
-    names.set("Res_" + id + "_History_Order", id);
-  }
-  const targets = new Set(["Restaurant", ...names.keys()]);
-  const zones = policy.historicalZones;
-  if (policy.clock !== "wall-iso/date-utc" || !zones || Array.isArray(zones) ||
-      Object.keys(zones).length !== ids.length) stop("EXPORT_CLOCK");
+  // 旧文件存在的每项约束都必须成立。未知字段和旧例外一律拒绝，客户端不能覆盖。
+  requireScope(Object.keys(policy).every(k => ["key", "profile", "database", "restaurants",
+    "absent", "retired", "clock", "currency", "historicalZones"].includes(k)));
+  if (config.database !== database || (policy.database !== undefined && policy.database !== database)) stop("EXPORT_DATABASE");
+  requireScope((policy.profile === undefined || policy.profile === config.configProfile) &&
+    (policy.currency === undefined || policy.currency === "EUR") &&
+    [policy.absent, policy.retired].every(list => list === undefined || (validIds(list) && !list.length)) &&
+    (policy.restaurants === undefined || validIds(policy.restaurants)));
+  if (policy.clock !== undefined && policy.clock !== "wall-iso/date-utc") stop("EXPORT_CLOCK");
+  const names = new Map(), targets = new Set(["Restaurant"]);
+  const zones = Object.create(null);
   const clocks = new Map();
   function makeClock(timeZone) {
     // ISO 的 Z 是 BE 写入的字面量。用真实日期的时区规则反解，保留毫秒。
@@ -73,12 +67,6 @@ export async function remoteOrders(request, config, validate, checkpoint) {
         return ms - matches[0];
       },
     };
-  }
-  for (const id of ids) {
-    const zone = zones[id];
-    if (!clocks.has(zone)) {
-      try { clocks.set(zone, makeClock(zone)); } catch { stop("EXPORT_CLOCK"); }
-    }
   }
   const file = JSON.parse(fs.readFileSync(config.configPath, "utf8"));
   const profile = file[config.configProfile];
@@ -261,27 +249,68 @@ export async function remoteOrders(request, config, validate, checkpoint) {
         collation: { locale: "simple" }, batchSize: 128, allowDiskUse: false,
         ...(hints.has(name) ? { hint: hints.get(name).hint } : {}) });
     }
-    const seen = new Set();
+    const seen = new Set(), current = new Map();
     await consume(aggregate("Restaurant", [{ $limit: 513 },
       { $project: { _id: 0, string_id: 1, time_zone: 1 } }]), doc => {
       const id = doc.string_id;
       requireScope(validIds([id]) && seen.size < 512 && !seen.has(id));
-      if (zones[id] && doc.time_zone !== zones[id]) stop("EXPORT_CLOCK");
+      current.set(id, doc.time_zone);
       seen.add(id);
     });
     if (!started || unsafe || !session.inTransaction()) stop("EXPORT_SNAPSHOT");
     stores.registered = seen.size;
     for (const id of before.pairs.keys()) if (!seen.has(id)) stores.orphan++;
+    const ids = [];
     for (const id of seen) {
       const field = ["missing", "currentOnly", "historyOnly", "paired"][before.pairs.get(id) || 0];
       stores[field]++;
-      // 新增完整门店必须先获授权，已授权门店缺表或离册也不能自动缩小水位范围。
-      requireScope((field === "paired") === ids.includes(id));
+      if (field === "paired") ids.push(id);
     }
-    requireScope(stores.paired === ids.length);
+    ids.sort();
+    if (policy.restaurants !== undefined) requireScope(JSON.stringify(ids) === JSON.stringify(policy.restaurants.sort()));
+    const legacy = policy.historicalZones;
+    if (legacy !== undefined && (!legacy || typeof legacy !== "object" || Array.isArray(legacy) ||
+        Object.keys(legacy).length !== ids.length)) stop("EXPORT_CLOCK");
+
+    const candidates = [], approved = new Map(discover ? [] : request.policy.entries);
+    for (const id of ids) {
+      const ref = mac("restaurant:v4:" + database + ":" + id);
+      let zone = current.get(id);
+      try {
+        if (typeof zone !== "string" || zone.length > 64 || !/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z_+-]+)+)$/.test(zone)) throw Error();
+        new Intl.DateTimeFormat("en", { timeZone: zone });
+      } catch { zone = null; }
+      candidates.push([ref, zone]);
+      zones[id] = zone;
+      if (legacy && (!zone || legacy[id] !== zone)) stop("EXPORT_CLOCK");
+      if (!discover) {
+        requireScope(approved.has(ref));
+        if (!zone || approved.get(ref) !== zone) stop("EXPORT_CLOCK");
+        if (!clocks.has(zone)) {
+          try { clocks.set(zone, makeClock(zone)); } catch { stop("EXPORT_CLOCK"); }
+        }
+      }
+      for (const suffix of ["_Order", "_History_Order"]) {
+        const name = "Res_" + id + suffix;
+        targets.add(name);
+        if (!discover) names.set(name, id);
+      }
+    }
+    candidates.sort(([a], [b]) => a < b ? -1 : 1);
+    // 保持既有范围与去重域。发现只读取元数据和门店投影，不查订单索引或内容。
     const scope = mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
-      policy.profile, policy.clock, policy.currency, ids.map(id => [id, zones[id]]),
+      config.configProfile, "wall-iso/date-utc", "EUR", ids.map(id => [id, zones[id]]),
       [...targets].map(name => [name, before.found.get(name)])]));
+    if (discover) {
+      targets.clear();
+      targets.add("Restaurant");
+    } else {
+      requireScope(approved.size === ids.length && request.policy.scope === scope);
+      // 密钥只用于脱敏。没有独立源端门店许可时，必须有 Worker 管理员绑定的范围。
+      if (config.grant !== null && config.grant !== scope) stop("EXPORT_SCOPE");
+      if (policy.restaurants === undefined && config.grant !== scope) stop("EXPORT_GRANT");
+      await privileges();
+    }
     phase = "EXPORT_INDEX";
     const indexStart = Date.now();
     const timeKey = { create_time: 1, _id: 1 };
@@ -377,7 +406,9 @@ export async function remoteOrders(request, config, validate, checkpoint) {
     if (!aborted || unsafe || expected !== aggregates) stop("EXPORT_SNAPSHOT");
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
-    const result = { ...request, complete: true, scope, stores, count: rows.length, rows };
+    const { policy: ignored, ...header } = request;
+    const result = discover ? { ...header, scope, stores, candidates } :
+      { ...header, complete: true, scope, stores, count: rows.length, rows };
     validate(request, result);
     budget();
     return result;

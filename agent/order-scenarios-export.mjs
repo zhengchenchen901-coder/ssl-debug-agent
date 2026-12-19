@@ -8,9 +8,19 @@ import { orderContract, safeExportCode } from "./order-export-contract.js";
 async function main() {
   let request;
   try {
-    if (process.argv.length !== 3 || process.argv[2].length > 512) throw Error();
-    request = JSON.parse(process.argv[2]);
-    orderContract(request);
+    if (process.argv.length !== 2) throw Error();
+    const timer = setTimeout(() => process.stdin.destroy(Error()), 10000);
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of process.stdin) {
+        size += chunk.length;
+        if (size > 98304) throw Error();
+        chunks.push(chunk);
+      }
+      request = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+      orderContract(request);
+    } finally { clearTimeout(timer); }
   } catch { throw Error("EXPORT_INVALID"); }
 
   const dir = resolveDataDir();
@@ -36,8 +46,7 @@ async function main() {
   const body = await response.json();
   if (!response.ok || body.ok !== true) throw Error(safeExportCode(body.error?.code));
   orderContract(request, body.result);
-  const summary = request.type === "order-scenarios-preflight" ? { ready: true, stores: body.result.stores } : body.result;
-  process.stdout.write(JSON.stringify(summary) + "\n");
+  process.stdout.write(JSON.stringify(body.result) + "\n");
 }
 
 main().catch(error => {

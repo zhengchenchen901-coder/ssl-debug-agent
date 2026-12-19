@@ -1,3 +1,4 @@
+import path from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -6,7 +7,7 @@ import { order, syntheticSource } from "./helpers/order-source.js";
 import { normalizeMongoQuery } from "../mongodb.js";
 
 const through = Date.UTC(2026, 0, 3);
-const request = { schema: 3, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
+const request = { schema: 4, fixture: true, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
 
 test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边界", async t => {
   const s = await syntheticSource(t);
@@ -306,4 +307,37 @@ test("独立预检不读订单内容，缺策略、权限或快照时关闭", as
   assert.equal(s.aborts, 2);
   assert.equal(s.audits, 0);
   assert.equal(s.pages, 0);
+});
+
+test("发现仅返回稳定引用和候选，拒绝旧协议、伪造配置与超限输入", async t => {
+  const s = await syntheticSource(t);
+  const discovery = { schema: 4, type: "order-scenarios-discover" };
+  const { fixture, ...header } = request;
+  const valid = s.approved(header);
+  const first = await s.request(discovery);
+  assert.deepEqual(first.result.candidates, valid.policy.entries);
+  assert.equal(first.result.scope, valid.policy.scope);
+  assert.doesNotMatch(s.wire, /EXAMPLE1|synthetic-private|rows|key/);
+  assert.equal(s.indexReads, undefined);
+  assert.equal(s.audits, 0);
+  assert.equal((await s.request(discovery)).result.scope, first.result.scope);
+  for (const bad of [{ ...header, schema: 3 }, { ...valid, version: 2 },
+    { ...valid, policy: { ...valid.policy, database: "other" } },
+    { ...discovery, extra: "x".repeat(100000) }]) {
+    assert.equal((await s.request(bad)).error.code, "EXPORT_INVALID");
+  }
+  s.policy.restaurants = [];
+  assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+  s.policy = { key: s.policy.key };
+  assert.equal((await s.request(valid)).error.code, "EXPORT_GRANT");
+  assert.equal((await s.request({ ...valid, grant: valid.policy.scope })).error.code, "EXPORT_INVALID");
+  const file = path.resolve(path.dirname(s.config.runtime.statePath), "..", "order-scenarios.scope");
+  fs.writeFileSync(file, "0".repeat(64));
+  assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+  fs.writeFileSync(file, valid.policy.scope);
+  assert.ok((await s.request(valid)).ok);
+  assert.ok(!s.command.includes(valid.policy.entries[0][0]));
+  assert.ok(!s.wire.includes(valid.policy.entries[0][0]));
+  s.policy.unrecognized = true;
+  assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
 });

@@ -1,4 +1,4 @@
-# 订单场景源端只读导出 v3
+# 订单场景源端只读导出 v4
 
 ## 接入
 
@@ -6,7 +6,7 @@
 
 CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件。独立运行可以通过 REMOTE_DEBUG_DATA_DIR 指定 RDA 数据目录。OD 子进程使用当前账户的默认数据目录，不能从任务传入路径或令牌。Manager 监听 IPv4 回环地址，CLI 先核验健康挑战响应，再向同一端口发出认证请求，禁止重定向。Manager 使用现有 WorkerManager 的实例运行态、配置指纹与认证检查，Worker 使用现有 SSH 调度和 mongo_export 批量资源池。只支持已启用的 default 实例和已启用的自动 MongoDB 连接，生产业务库固定为 yenneferbak。本地测试库为 yennefer，禁止作为生产源库或备用连接。Manager 和 Worker 均核实声明库及数据库许可。订单读范围由固定执行器、独立源端策略和快照内在册清单共同限定。保留现有实例写能力、批量开关和写入白名单，不向执行器传递这些字段。订单集合无需加入写白名单。不得扩展通用权限、绕开指纹或自动切库。
 
-源端必须单独批准。固定文件 `/etc/remote-debug-agent/order-scenarios.json` 由源端运行用户持有，0600、普通文件、无链接、最多 64 KiB，父目录受管理员保护且不在文件读取白名单内。文件由源端管理，不随代码发布。缺失时关闭导出。以下仅列字段定义。
+源端必须单独批准。固定文件 `/etc/remote-debug-agent/order-scenarios.json` 由源端运行用户持有，0600、普通文件、无链接、最多 64 KiB，父目录受管理员保护且不在文件读取白名单内。文件由源端管理，不随代码发布。缺失时关闭导出。密钥只在临时源端程序内使用。禁止读取回传、迁移或重置真实密钥。下表列出原文件的兼容约束。
 
 | 字段 | 约束 |
 |---|---|
@@ -20,7 +20,11 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 | historicalZones | 以 restaurants 编号为键、经核实全历史适用的 IANA 时区名为值，仅批准的在册成对门店，逐店一项 |
 | currency | 只允许 EUR。须确认所有门店和历史期间均符合 |
 
-所有字段必填，不接受额外策略字段。只读取 Restaurant 的 string_id、time_zone，最多在册 512 家，元数据最多 1024 个合法编号。严格匹配 Res_<编号>_Order 和 Res_<编号>_History_Order。在册且两表齐全的编号集合必须与 restaurants 完全相同，新增匹配未经批准、授权店缺表或离册、编号重复、异常命名、视图、UUID 缺失或批内变化均拒收。其余仅历史、仅当前、两表皆无、未在册各类只统计数量，不查索引或内容。忽略已知的 Customer_Order、Restaurant_Coupon_Order、ResServiceOrder、ResServiceOrderLog 及合法门店前缀下的 Booking_Order 及其 History、Log 表、Customer_Order、Order_Log 和 Order_Auto_Coupon_State。其余以 Res 开头含 order 或以 _Order、-Order 结尾的可疑名称按大小写不敏感方式发现，严格校验目标大小写。不能按抽样数量直接生成许可。
+密钥必填。其他字段只要存在就作为独立限制，缺项不从请求补写，不接受未知字段、冲突或旧例外。已有 restaurants 必须精确匹配，空清单不授权。严禁删除旧字段绕过限制。旧文件中的时区、时钟、分组、数据库或授权与实际情况不符时继续阻断，由负责人单独审核。
+
+没有 restaurants 时，仅持有密钥不能授权订单读取。经授权发现后，RDA 管理员独立核查范围、来源、身份和门店，才可在本机 default Worker 实例目录（与 .runtime 同级）的受控文件 `order-scenarios.scope` 中绑定发现结果的 scope。仅允许 64 位小写十六进制和可选换行，普通单链接文件，限制写入权限。此文件如存在也会约束已有门店许可。Worker 每次从固定位置读取，单独通过 SSH 标准输入交给源端，OD 无接口设置它。缺少必要授权返回 EXPORT_GRANT，绑定冲突返回 EXPORT_SCOPE。此授权不得随发现或业务批准自动签发。不向远端写入配置。
+
+发现与采集只读取 Restaurant 的 string_id、time_zone，最多在册 512 家，元数据最多 1024 个合法编号。严格匹配 Res_<编号>_Order 和 Res_<编号>_History_Order。在册且两表齐全的编号集合必须与 restaurants 完全相同，新增匹配未经批准、授权店缺表或离册、编号重复、异常命名、视图、UUID 缺失或批内变化均拒收。其余仅历史、仅当前、两表皆无、未在册各类只统计数量，不查索引或内容。忽略已知的 Customer_Order、Restaurant_Coupon_Order、ResServiceOrder、ResServiceOrderLog 及合法门店前缀下的 Booking_Order 及其 History、Log 表、Customer_Order、Order_Log 和 Order_Auto_Coupon_State。其余以 Res 开头含 order 或以 _Order、-Order 结尾的可疑名称按大小写不敏感方式发现，严格校验目标大小写。不能按抽样数量直接生成许可。
 
 ## 数据库准入
 
@@ -29,17 +33,13 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 
 ## 命令和契约
 
-从 RDA 根目录运行 `node agent/order-scenarios-export.mjs '<单个 JSON 参数>'`。以下是格式示意。只在已授权环境调用，禁止将成功输出重定向到日志。
+从 RDA 根目录运行 `node agent/order-scenarios-export.mjs`。仅通过标准输入传递单个 UTF-8 JSON 对象，输入后关闭管道。禁止在参数、环境、审计或日志放入配置。CLI 与专用 POST /mongodb/source-export 均限制为 96 KiB，Worker 生成的首个 SSH 输入帧上限为 128 KiB。CLI、Manager、Worker、远端和 OD 必须配套升级，旧协议直接拒绝。源端只运行固定程序，不接收客户端提供的查询、投影、脚本、连接或文件参数。
 
-```json
-{"type":"order-scenarios-export","schema":3,"batch":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","after":1767353400000,"through":1767360600000}
-```
+- 发现输入为 `{"type":"order-scenarios-discover","schema":4}`。返回 type、schema、scope、stores 和 candidates。候选为按引用排序的二元组数组，每项含源端 HMAC 引用和当前 IANA 时区，无法核验记为 null。无订单内容、订单索引或真实门店编号。只能在受控本地界面审阅，禁止转储。当前值不能证明历史时间。
+- 预检和导出分别用 order-scenarios-preflight 和 order-scenarios-export。请求字段严格为 type、schema、batch、after、through、version、digest、policy。batch 为部署组合摘要，时间为 UTC 毫秒，左开右闭，上界不超过当前时刻，最长 31 天。version 为正整数。policy 只含 scope、clock、currency、entries，分别为发现范围、wall-iso/date-utc、EUR 和按引用升序排列的已核准二元组。digest 为 JSON.stringify([4,version,scope,clock,currency,entries]) 的 UTF-8 SHA-256 小写十六进制。摘要只校验完整性。实际授权独立复核。仅允许核实全历史与当前一致的门店。
+- 成功退出码 0，stdout 只有一个 JSON 对象。预检与导出回显除 policy 外的七个字段，增加 complete=true、count、scope、stores、rows。预检使用拟采窗口，只核验门店、权限、索引和事务，返回空 rows，OD 验证后显示 ready。正式采集重复校验，源端按实时清单、集合身份和当前时区重新计算范围，变更即阻断。
 
-单次采集前可使用同一 CLI 把 type 改为 order-scenarios-preflight，其余四个字段使用拟采集部署组合与窗口。预检沿用实例、源端策略、范围、时钟、读取权限和资源核验，在只读快照内查询在册门店，核对索引元数据并中止事务。不会聚合订单内容。CLI 成功只返回 ready 和 stores。缺少源端策略时返回 EXPORT_POLICY_MISSING，不能自动创建。预检不能证明历史时间来源、实际订单数据质量或整窗耗时，正式采集仍重复全部准入检查。
-
-只接受这五个字段。batch 是部署组合 SHA-256，时间为 UTC 毫秒整数，左开右闭，上界不超过当前时刻，最长 31 天。专用接口 `POST /mongodb/source-export` 由源码中的固定类型表分派。新增类型须独立实现校验、目标策略、只读执行器和测试。禁止增加调用者提供的查询、投影、脚本、连接或文件参数。通用 Mongo 查询入口和返回上限保持原样。
-
-成功退出码 0，stdout 只有一个 UTF-8 JSON 对象，回显五个请求字段并增加 complete=true、count、scope、stores、rows。stores 只含在册 registered、成对 paired、仅历史 historyOnly、仅当前 currentOnly、两表皆无 missing、未在册编号 orphan、主键回退表数 fallback。旧响应缺字段拒收。count 必须等于行数，scope 绑定 v3、库、分组、币种、时间解释、逐店时区、在册成对策略、排序后的授权及目标集合 UUID。此前的旧范围、绑定 yennefer 的范围摘要和 v2 水位均不得直接续用，须保留原状态并单独评估迁移。每条记录包含 token、created、success=true。token 使用同一独立密钥计算 HMAC-SHA256，消息为固定域 order:v2:yenneferbak: 加小写 ObjectId，输出 64 位小写十六进制，跨窗口及归档稳定。明文标识不出源端。两种行结构互斥。
+stores 只含在册 registered、成对 paired、仅历史 historyOnly、仅当前 currentOnly、两表皆无 missing、未在册编号 orphan、主键回退表数 fallback。旧响应缺字段拒收。count 必须等于行数，scope 绑定 v3、库、分组、币种、时间解释、逐店时区、在册成对策略、排序后的授权及目标集合 UUID。此前的旧范围、绑定 yennefer 的范围摘要和 v2 水位均不得直接续用，须保留原状态并单独评估迁移。每条记录包含 token、created、success=true。token 使用同一独立密钥计算 HMAC-SHA256，消息为固定域 order:v2:yenneferbak: 加小写 ObjectId，输出 64 位小写十六进制，跨窗口及归档稳定。明文标识不出源端。两种行结构互斥。
 
 - 可核对金额的记录增加 input 和 expected。input 包含 fulfillment（pickup、delivery、park）、guest（固定 null）、mode（online、offline）、lines（1）、quantity（1–500）、unitCents（1–1000000）、couponCents（0–1000000）。expected 包含 amountCents（0–100000000）、discountCents（0–1000000）、currency（EUR）、status（字符串 0、1）。金额均为整数分。
 - 无法安全表达的记录只增加 unavailable，枚举为 origin、fulfillment、payment、items、adjustments 或 amount。计入完整性与频率，禁止生成候选。
@@ -48,9 +48,9 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 
 | 错误码 | 处置 |
 |---|---|
-| EXPORT_INVALID / EXPORT_UNAVAILABLE | 核验 v3 契约、CLI、专用路由和两级服务版本 |
+| EXPORT_INVALID / EXPORT_UNAVAILABLE | 核验 v4 契约、CLI、专用路由和两级服务版本 |
 | EXPORT_DENIED / EXPORT_DATABASE | 核验实例、白名单、声明库及连接默认库 |
-| EXPORT_INSTANCE_WRITE / EXPORT_PRIVILEGES | 分别核验实例写开关及账号实际最小只读授权 |
+| EXPORT_GRANT / EXPORT_PRIVILEGES | 分别核验独立门店许可及账号实际读取权限 |
 | EXPORT_KEY / EXPORT_SCOPE | 核验受保护策略和批准范围，禁止自动重置来源 |
 | EXPORT_CLOCK / EXPORT_SNAPSHOT | 分别核验历史时间解释及主节点快照事务 |
 | EXPORT_INDEX / EXPORT_BUDGET | 分别核验复合索引及耗时、超时预算 |
@@ -62,7 +62,7 @@ Manager 和 Worker 只审计类型、阶段、成功与否、耗时、数量或�
 
 核对本地 BE master 的 src/constants/status.constant.ts、src/models/order.entity.ts、src/controllers/v3/order-next.controller.ts、src/services/order.service.ts 和 src/constants/tools.constant.ts。按完成状态 4 且未退款或申请退款筛选，即 payment_status 仅 0、1。已确认、已取消、仅付款等不视为完成。BE 的 DT 与 convertDateByTimeZoneName 可能把墙钟写成带 Z 的标准毫秒串。按批准的历史时区用 Intl 计算窗口两侧各扩两天内的逐小时偏移，取最小和最大偏移形成候选墙钟窗口，再逐条按当地日期往返校验，精确裁切到 UTC 左开右闭区间。候选中跳时无解、回拨多解或当前时区不符均拒绝。BSON Date 仅按明确批准的 UTC 瞬时处理。对象标识仅用于排序与去重。当前门店配置不能证明过去的时区，曾换区、来源混写、历史不明或源端时区数据未经核验时不得批准此策略。
 
-仅尝试解释 OD_WEB、Ordelivery。type 0、1、4 分别是配送、自取和到店游玩。payment_type 0、1 是线上、线下，另核对单一支付类型，混合支付不映射。bags.dishs 的 num 和 origin_price 为数量和单价。仅识别单行且商品类型匹配的普通商品或游玩项目。固定金额券取 standard、discount_type 1 和 discount_value，实付取 total_price_with_tax，券优惠取 total_coupon_price。组合、加料、积分、额外费用或其他折扣不推导为普通商品。游客也会被关联顾客，已存订单无法证明创建时登录状态，v3 不提供可试跑身份。
+仅尝试解释 OD_WEB、Ordelivery。type 0、1、4 分别是配送、自取和到店游玩。payment_type 0、1 是线上、线下，另核对单一支付类型，混合支付不映射。bags.dishs 的 num 和 origin_price 为数量和单价。仅识别单行且商品类型匹配的普通商品或游玩项目。固定金额券取 standard、discount_type 1 和 discount_value，实付取 total_price_with_tax，券优惠取 total_coupon_price。组合、加料、积分、额外费用或其他折扣不推导为普通商品。游客也会被关联顾客，已存订单无法证明创建时登录状态，v4 不提供可试跑身份。
 
 按顺序选用已有的升序前缀 {status:1,payment_status:1,create_time:1,_id:1}、{create_time:1,_id:1} 或单列 {_id:1}，仅限可见、完整、非稀疏、简单排序的索引。按名称指定 hint，不建索引。时间前缀按原值和主键排序，四列前缀额外先按支付状态排序，主键回退按 _id 排序。所有路径先在快照内核对成功记录时间格式和候选总数。单表最多 20 万条、整批 200 万条，多读一条判定超限。四列前缀按成功记录计，其他路径先限制全表行数再筛选，主键回退取数也先限制再过滤。只在有候选时取数，每页 128 行，最多候选数加一。验证顺序、数量及跨表唯一性。截断、权限不足、审计失败均整批拒收。
 

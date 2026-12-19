@@ -1,10 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
 import express from "express";
 import { writeAuditLog } from "./audit.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { quotePosixArgument } from "./ssh.js";
 import { REMOTE_RESOURCE_RUNTIME_SOURCE } from "./remote-resource-runtime-source.js";
 import { normalizeMongoConfig } from "./mongodb.js";
-import { orderContract, exportErrors, safeExportCode } from "./order-export-contract.js";
+import { createOrderContract, orderContract, exportErrors, safeExportCode } from "./order-export-contract.js";
 import { remoteOrders } from "./order-export-remote.js";
 
 const route = "/mongodb/source-export";
@@ -12,6 +14,7 @@ const maximum = 24 * 1024 * 1024;
 // 仅允许在源码中注册完整的请求校验、执行器和目标策略。
 const orders = { validate: orderContract, remote: remoteOrders, instance: "default", database: "yenneferbak" };
 const definitions = new Map([
+  ["order-scenarios-discover", orders],
   ["order-scenarios-export", orders],
   ["order-scenarios-preflight", orders],
 ]);
@@ -35,7 +38,9 @@ async function runSource(remote, validate, runtime, errors, maximum) {
   const input = require("readline").createInterface({ input: process.stdin });
   const lines = input[Symbol.asyncIterator]();
   try {
-    const { request, mongo } = JSON.parse((await lines.next()).value);
+    const frame = (await lines.next()).value;
+    if (Buffer.byteLength(frame) > 131072) throw Error("EXPORT_LIMIT");
+    const { request, mongo } = JSON.parse(frame);
     let revision = 0, permits = 0, until = 0, pending = 0;
     const deadline = Date.now() + 45000;
     const meter = runtime({ cpuPercent: 30, rssLimitBytes: 256 * 1048576 });
@@ -72,9 +77,25 @@ async function runSource(remote, validate, runtime, errors, maximum) {
   }
 }
 
+// 由本机 RDA 管理员独立绑定范围，禁止请求体指定授权或文件路径。
+function localGrant(config) {
+  const file = path.resolve(path.dirname(config.runtime.statePath), "..", "order-scenarios.scope");
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 66) fail("EXPORT_DENIED");
+    const scope = fs.readFileSync(file, "utf8").trim();
+    if (!/^[a-f0-9]{64}$/.test(scope)) fail("EXPORT_DENIED");
+    return scope;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    fail("EXPORT_DENIED");
+  }
+}
+
 async function execute(def, request, config, operation, runSSH, resources) {
   if (config.instanceId !== def.instance) fail("EXPORT_DENIED");
   const mongo = authorize(def, config.mongodb);
+  mongo.grant = localGrant(config);
   if (!resources) fail("EXPORT_BUDGET");
   const taskId = resources.register({ type: "mongo_export", label: "订单场景只读采集" });
   let status = "failed";
@@ -84,7 +105,7 @@ async function execute(def, request, config, operation, runSSH, resources) {
     resources.update(taskId, { status: "starting", phase: "waiting_resources" });
     await resources.wait(taskId, signal);
     const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + "," +
-      def.validate + ",createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + ");";
+      "(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + ");";
     const command = "node --max-old-space-size=160 -e " + quotePosixArgument(source);
     let channel, waiting = false, batches = 0, bytes = 0;
     const chunks = [];
@@ -104,10 +125,12 @@ async function execute(def, request, config, operation, runSSH, resources) {
       waiting = false;
       channel.write(JSON.stringify(budget) + "\n");
     }
+    const stdin = JSON.stringify({ request, mongo }) + "\n";
+    if (Buffer.byteLength(stdin) > 131072) fail("EXPORT_LIMIT");
     const output = await runSSH(command, {
       config, operation: { ...operation, signal }, taskType: "mongo_export", resourceTaskId: taskId,
       priority: "background", captureStdout: false, keepStdinOpen: true,
-      stdin: JSON.stringify({ request, mongo }) + "\n",
+      stdin,
       onChannel(stream) { channel = stream; },
       onStdoutChunk(chunk) {
         // 源端等待单字节请求的答复后才继续，最终只接受一个 JSON 对象。
@@ -137,7 +160,7 @@ async function execute(def, request, config, operation, runSSH, resources) {
 }
 
 export function installExportParser(app) {
-  app.use(route, express.json({ limit: "512b", inflate: false }));
+  app.use(route, express.json({ limit: "96kb", inflate: false }));
   app.use(route, (_error, _req, res, _next) => {
     res.status(400).json({ ok: false, error: { code: "EXPORT_INVALID" } });
   });
