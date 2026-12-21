@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 
 const type = "order-scenarios-preflight";
-const header = { type, schema: 4, batch: "b".repeat(64), after: 100, through: 200 };
+const header = { type, schema: 5, batch: "b".repeat(64), after: 100, through: 200 };
 const collection = odBudgetPolicy("order-scenarios-export");
 
 test("正式采集初始三分钟，续期三次各一分钟，连接和清理有独立余量", t => {

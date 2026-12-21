@@ -60826,6 +60826,58 @@ var REMOTE_RESOURCE_PROBE_SOURCE = 'const readRemoteResources = function remoteR
 // order-export-contract.js
 var import_node_crypto12 = __toESM(require("node:crypto"), 1);
 function createOrderContract(crypto2) {
+  function structureOf(s, e, check) {
+    const shape = (v, keys) => v && typeof v === "object" && !Array.isArray(v) && JSON.stringify(Object.keys(v).sort()) === JSON.stringify(keys.split(" "));
+    const int = (v, max = 1e8) => Number.isSafeInteger(v) && v >= 0 && v <= max;
+    const optional = (v) => v === null || int(v);
+    let remaining = 128;
+    function sequence(values, min, max, map) {
+      check(Array.isArray(values) && values.length >= min && values.length <= max && Object.keys(values).length === values.length && (remaining -= values.length) >= 0);
+      return values.map(map);
+    }
+    check(shape(s, "bags channel couponCents deliveryCents fulfillment guest paymentCents serviceCents vipCents") && s.guest === null && ["pickup", "delivery", "park"].includes(s.fulfillment) && ["STRIPE", "COD", "VIVA", "PAYPAL", "2PAYNOW"].includes(s.channel) && optional(s.paymentCents) && int(s.couponCents, 1e6) && int(s.deliveryCents) && int(s.serviceCents) && int(s.vipCents));
+    check(shape(e, "amountCents currency discountCents status") && e.currency === "EUR" && ["0", "1"].includes(e.status) && int(e.amountCents) && int(e.discountCents) && (s.couponCents || !e.discountCents));
+    function items(lines, allowed, top) {
+      return sequence(lines, 1, 24, (d) => {
+        check(shape(d, "areas extraTotalCents extras kind lineCents quantity reductionCents unitCents") && allowed.includes(d.kind) && int(d.quantity, 500) && d.quantity && int(d.unitCents, 1e6) && optional(d.extraTotalCents) && optional(d.lineCents) && int(d.reductionCents) && (!d.reductionCents || top && s.couponCents));
+        const extras = sequence(d.extras, 0, 12, (v) => {
+          check(int(v, 1e6));
+          return v;
+        });
+        const meal = d.kind === "set" || d.kind === "package";
+        const areas = sequence(d.areas, meal ? 1 : 0, meal ? 12 : 0, (area) => {
+          check(shape(area, "feeCents items") && optional(area.feeCents));
+          return { feeCents: area.feeCents, items: items(area.items, d.kind === "package" ? ["dish", "set"] : ["dish"], false) };
+        });
+        check(!d.extraTotalCents || extras.length || areas.length);
+        return {
+          kind: d.kind,
+          quantity: d.quantity,
+          unitCents: d.unitCents,
+          extras,
+          areas,
+          extraTotalCents: d.extraTotalCents,
+          lineCents: d.lineCents,
+          reductionCents: d.reductionCents
+        };
+      });
+    }
+    const bags = sequence(s.bags, 1, 8, (lines) => items(lines, s.fulfillment === "park" ? ["park"] : ["dish", "set", "package"], true));
+    return {
+      structure: {
+        fulfillment: s.fulfillment,
+        guest: null,
+        channel: s.channel,
+        paymentCents: s.paymentCents,
+        couponCents: s.couponCents,
+        deliveryCents: s.deliveryCents,
+        serviceCents: s.serviceCents,
+        vipCents: s.vipCents,
+        bags
+      },
+      expected: { amountCents: e.amountCents, discountCents: e.discountCents, currency: "EUR", status: e.status }
+    };
+  }
   return function orderContract2(request2, result) {
     function check(condition) {
       if (!condition) throw new Error("EXPORT_INVALID");
@@ -60851,7 +60903,7 @@ function createOrderContract(crypto2) {
         last = pair[0];
       }
     }
-    check(request2 && request2.schema === 4 && Buffer.byteLength(JSON.stringify(request2)) <= 98304);
+    check(request2 && request2.schema === (discover ? 4 : 5) && Buffer.byteLength(JSON.stringify(request2)) <= 98304);
     if (discover) check(exact(request2, "schema type"));
     else {
       check(exact(request2, "after batch digest policy schema through type version") && ["order-scenarios-export", "order-scenarios-preflight"].includes(request2.type) && hash(request2.batch) && number(request2.after, 1, Date.now()) && number(request2.through, request2.after + 1, Math.min(Date.now(), request2.after + 31 * 864e5)) && number(request2.version, 1, Number.MAX_SAFE_INTEGER));
@@ -60861,7 +60913,7 @@ function createOrderContract(crypto2) {
       check(p.entries.length && request2.digest === crypto2.createHash("sha256").update(JSON.stringify([4, request2.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
     }
     if (arguments.length === 1) return;
-    check(result && result.schema === 4 && result.type === request2.type && hash(result.scope));
+    check(result && result.schema === request2.schema && result.type === request2.type && hash(result.scope));
     const stats = result.stores;
     check(exact(stats, "currentOnly fallback historyOnly missing orphan paired registered") && Object.values(stats).every((n) => number(n, 0, 1024)) && stats.registered <= 512 && stats.paired + stats.historyOnly + stats.currentOnly + stats.missing === stats.registered && stats.fallback <= 2 * stats.paired);
     if (discover) {
@@ -60870,19 +60922,33 @@ function createOrderContract(crypto2) {
       check(result.candidates.length === stats.paired);
       return;
     }
-    check(exact(result, "after batch complete count digest rows schema scope stores through type version") && Object.keys(request2).every((key) => key === "policy" || request2[key] === result[key]) && result.complete === true && result.scope === request2.policy.scope && stats.paired === request2.policy.entries.length && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
+    const exporting = request2.type === "order-scenarios-export";
+    check(exact(result, exporting ? "after batch breakdown complete count digest rows schema scope stores through type version" : "after batch complete count digest rows schema scope stores through type version") && Object.keys(request2).every((key) => key === "policy" || request2[key] === result[key]) && result.complete === true && result.scope === request2.policy.scope && stats.paired === request2.policy.entries.length && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
     if (request2.type === "order-scenarios-preflight") check(result.count === 0);
-    const tokens = /* @__PURE__ */ new Set();
+    const tokens = /* @__PURE__ */ new Set(), totals = { items: 0, payment: 0 };
+    let bytes = 0;
     for (const row of result.rows) {
       check(row && row.success === true && hash(row.token) && !tokens.has(row.token) && number(row.created, request2.after + 1, request2.through));
       tokens.add(row.token);
+      const size = Buffer.byteLength(JSON.stringify(row));
+      check(size <= 16384 && (bytes += size + 1) <= 24 * 1024 * 1024);
       if (exact(row, "created success token unavailable")) {
-        check(["origin", "fulfillment", "payment", "items", "adjustments", "amount"].includes(row.unavailable));
+        check(["fulfillment", "payment", "items", "adjustments", "amount"].includes(row.unavailable));
+        if (Object.prototype.hasOwnProperty.call(totals, row.unavailable)) totals[row.unavailable]++;
         continue;
       }
-      check(exact(row, "created expected input success token") && exact(row.input, "couponCents fulfillment guest lines mode quantity unitCents") && exact(row.expected, "amountCents currency discountCents status"));
-      const i = row.input, e = row.expected;
-      check(i.guest === null && ["pickup", "delivery", "park"].includes(i.fulfillment) && ["online", "offline"].includes(i.mode) && i.lines === 1 && number(i.quantity, 1, 500) && number(i.unitCents, 1, 1e6) && number(i.couponCents, 0, 1e6) && e.currency === "EUR" && ["0", "1"].includes(e.status) && number(e.amountCents, 0, 1e8) && number(e.discountCents, 0, 1e6));
+      check(exact(row, "created expected structure success token"));
+      structureOf(row.structure, row.expected, check);
+    }
+    if (exporting) {
+      check(exact(result.breakdown, "items payment"));
+      for (const [reason, keys] of Object.entries({
+        items: "bags lines malformed meals quantity type",
+        payment: "missing multiple unsupported"
+      })) {
+        const counts = result.breakdown[reason];
+        check(exact(counts, keys) && Object.values(counts).every((n) => number(n, 0, result.count)) && Object.values(counts).reduce((sum, n) => sum + n, 0) === totals[reason]);
+      }
     }
   };
 }
@@ -60913,8 +60979,208 @@ function safeExportCode(code) {
   return typeof code === "string" && Object.hasOwn(exportErrors, code) ? code : "EXPORT_UNAVAILABLE";
 }
 
+// order-governance.js
+function createOrderGovernance() {
+  function cents(n, max) {
+    if (typeof n !== "number") return null;
+    const value = Math.round(n * 100);
+    return n >= 0 && Math.abs(n * 100 - value) < 1e-6 && value <= max ? value : null;
+  }
+  const breakdown = {
+    payment: { missing: 0, multiple: 0, unsupported: 0 },
+    items: { bags: 0, meals: 0, lines: 0, type: 0, quantity: 0, malformed: 0 }
+  };
+  function sanitize(o, base) {
+    const skip = (unavailable, detail) => {
+      if (detail) breakdown[unavailable][detail]++;
+      return { ...base, unavailable };
+    };
+    if (o.currencyMismatch) return skip("amount");
+    if (!["0", "1", "4"].includes(o.type)) return skip("fulfillment");
+    const fulfillment = o.type === "0" ? "delivery" : o.type === "4" ? "park" : "pickup";
+    if (o.channels !== 1) return skip("payment", o.channels > 1 ? "multiple" : "missing");
+    const channel = o.channel === "stripe" ? "STRIPE" : o.channel === "cod" ? "COD" : o.channel;
+    if (!(o.payment_type === "1" ? channel === "COD" : o.payment_type === "0" && ["STRIPE", "PAYPAL", "VIVA", "2PAYNOW"].includes(channel))) return skip("payment", "unsupported");
+    let remaining = 128;
+    const reject = (reason, detail) => {
+      throw skip(reason, detail);
+    };
+    const money = (n, max = 1e8) => {
+      const v = cents(n, max);
+      if (v === null) reject("amount");
+      return v;
+    };
+    const optional = (n) => n == null ? null : money(n);
+    const zero = (n) => n == null ? 0 : money(n);
+    const empty = (list2) => list2 == null || Array.isArray(list2) && !list2.length;
+    function list(value, limit, detail) {
+      if (value == null) return [];
+      if (!Array.isArray(value) || value.length > limit || (remaining -= value.length) < 0) reject("items", detail);
+      return value;
+    }
+    function object5(value, detail) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) reject("items", detail);
+      return value;
+    }
+    function items(group, parent) {
+      object5(group, "malformed");
+      if (!empty(group.temp_dishs) || parent && !empty(group.package_meals) || parent === "set" && !empty(group.set_meals)) reject("items", "meals");
+      const lines = [];
+      function add(field, kind, type) {
+        for (const d of list(group[field], 24, "lines")) {
+          object5(d, "malformed");
+          if (d.dish_type !== type || fulfillment === "park" && kind !== "park") reject("items", "type");
+          if (!Number.isSafeInteger(d.num) || d.num < 1 || d.num > 500) reject("items", "quantity");
+          if (!empty(d.discounts) || d.old_price != null || d.is_points_redemption || d.is_return_dish || d.is_dine_in_package || d.discount_reduced_fees || parent && d.reduced_fees) reject("adjustments");
+          if (kind !== "set" && !empty(d.origin_set_meal_areas) || kind !== "package" && !empty(d.origin_package_meal_areas)) reject("items", "meals");
+          const extras = list(d.condiment, 12, "malformed").map((c) => {
+            object5(c, "malformed");
+            if (c.num != null || c.quantity != null) reject("items", "quantity");
+            return money(c.price, 1e6);
+          });
+          const areas = [];
+          if (kind === "package" || kind === "set") {
+            const field2 = kind === "package" ? "origin_package_meal_areas" : "origin_set_meal_areas";
+            for (const area of list(d[field2], 12, "meals")) {
+              object5(area, "meals");
+              if (area.origin_is_points_redemption) reject("adjustments");
+              areas.push({ feeCents: optional(area.origin_additional_fees), items: items(area, kind) });
+            }
+            if (!areas.length) reject("items", "meals");
+          }
+          if (d.total_condiment_price && !extras.length && !areas.length) reject("adjustments");
+          lines.push({
+            kind,
+            quantity: d.num,
+            unitCents: money(d.origin_price, 1e6),
+            extras,
+            areas,
+            extraTotalCents: optional(d.total_condiment_price),
+            lineCents: optional(d.total_price_with_tax),
+            reductionCents: zero(d.reduced_fees)
+          });
+        }
+      }
+      if (fulfillment === "park") add("dishs", "park", "4");
+      else add(parent ? "dishes" : "dishs", "dish", "0");
+      if (parent !== "set") add("set_meals", "set", "2");
+      if (!parent) add("package_meals", "package", "1");
+      if (!lines.length || lines.length > 24) reject("items", lines.length ? "lines" : "malformed");
+      return lines;
+    }
+    try {
+      const bags = list(o.bags, 8, "bags").map((bag) => items(bag, null));
+      if (!bags.length) return skip("items", "malformed");
+      if (o.adjusted || !empty(o.discounts)) return skip("adjustments");
+      let couponCents = 0;
+      if (!empty(o.coupons)) {
+        const c = Array.isArray(o.coupons) && o.coupons.length === 1 && o.coupons[0];
+        if (!c || c.coupon_type !== "standard" || c.discount_type !== "1" || !(couponCents = cents(c.discount_value, 1e6))) return skip("adjustments");
+      }
+      const expected = {
+        amountCents: money(o.total_price_with_tax),
+        discountCents: zero(o.total_coupon_price),
+        currency: "EUR",
+        status: o.payment_status
+      };
+      if (!couponCents && (expected.discountCents || bags.some((b) => b.some((d) => d.reductionCents)))) return skip("adjustments");
+      const structure = {
+        fulfillment,
+        guest: null,
+        channel,
+        paymentCents: optional(o.paymentAmount),
+        couponCents,
+        deliveryCents: zero(o.total_delivery_fee_with_tax),
+        serviceCents: zero(o.service_fee),
+        vipCents: zero(o.vip_discount),
+        bags
+      };
+      const row = { ...base, structure, expected };
+      return Buffer.byteLength(JSON.stringify(row)) <= 16384 ? row : skip("items", "lines");
+    } catch (error2) {
+      if (error2 && error2.success === true && error2.token === base.token) return error2;
+      throw error2;
+    }
+  }
+  const array = (path24, limit, as, value) => ({ $cond: [
+    { $isArray: path24 },
+    { $cond: [{ $lte: [{ $size: path24 }, limit] }, { $map: { input: path24, as, in: value } }, false] },
+    { $cond: [{ $eq: [{ $ifNull: [path24, null] }, null] }, [], false] }
+  ] });
+  const marked = (path24) => array(path24, 0, "unused", false);
+  function numericFields(prefix, names) {
+    const result = {};
+    for (const name2 of names.split(" ")) {
+      const path24 = prefix + "." + name2;
+      result[name2] = { $cond: [{ $in: [{ $type: path24 }, ["int", "long", "double", "bool", "missing", "null"]] }, path24, true] };
+    }
+    return result;
+  }
+  function projectedItems(prefix, parent) {
+    const result = {};
+    function add(name2, kind) {
+      const d = "$$item";
+      const shape = {
+        ...numericFields(d, "num origin_price old_price is_points_redemption is_return_dish is_dine_in_package discount_reduced_fees total_condiment_price reduced_fees total_price_with_tax"),
+        dish_type: { $cond: [{ $in: [d + ".dish_type", ["0", "1", "2", "4"]] }, d + ".dish_type", false] },
+        discounts: marked(d + ".discounts"),
+        condiment: array(d + ".condiment", 12, "extra", numericFields("$$extra", "price num quantity"))
+      };
+      if (kind !== "set") shape.origin_set_meal_areas = marked(d + ".origin_set_meal_areas");
+      if (kind !== "package") shape.origin_package_meal_areas = marked(d + ".origin_package_meal_areas");
+      if (kind) {
+        const key = kind === "package" ? "origin_package_meal_areas" : "origin_set_meal_areas";
+        shape[key] = array(d + "." + key, 12, "area", {
+          ...numericFields("$$area", "origin_additional_fees origin_is_points_redemption"),
+          ...projectedItems("$$area", kind)
+        });
+      }
+      result[name2] = array(prefix + "." + name2, 24, "item", shape);
+    }
+    add(parent ? "dishes" : "dishs");
+    if (parent !== "set") add("set_meals", "set");
+    else result.set_meals = marked(prefix + ".set_meals");
+    if (!parent) add("package_meals", "package");
+    else result.package_meals = marked(prefix + ".package_meals");
+    result.temp_dishs = marked(prefix + ".temp_dishs");
+    return result;
+  }
+  const enumValue = (path24, allowed) => ({ $cond: [{ $in: [path24, allowed] }, path24, false] });
+  const single = (value) => ({ $cond: [
+    { $isArray: "$payment_details" },
+    { $cond: [
+      { $eq: [{ $size: "$payment_details" }, 1] },
+      { $let: { vars: { detail: { $arrayElemAt: ["$payment_details", 0] } }, in: value } },
+      null
+    ] },
+    null
+  ] });
+  const projection = {
+    _id: 1,
+    create_time: 1,
+    status: 1,
+    payment_status: 1,
+    payment_type: enumValue("$payment_type", ["0", "1"]),
+    type: enumValue("$type", ["0", "1", "4"]),
+    ...numericFields("$$ROOT", "total_price_with_tax total_coupon_price total_delivery_fee_with_tax service_fee vip_discount"),
+    coupons: array("$coupons", 1, "coupon", {
+      discount_type: enumValue("$$coupon.discount_type", ["1"]),
+      ...numericFields("$$coupon", "discount_value"),
+      coupon_type: enumValue("$$coupon.coupon_type", ["standard"])
+    }),
+    currencyMismatch: { $not: [{ $in: [{ $ifNull: ["$currency", "EUR"] }, ["EUR", "eur"]] }] },
+    channels: { $cond: [{ $isArray: "$payment_details" }, { $size: "$payment_details" }, 0] },
+    channel: single(enumValue("$$detail.type", ["COD", "cod", "STRIPE", "stripe", "PAYPAL", "VIVA", "2PAYNOW"])),
+    paymentAmount: single(numericFields("$$detail", "amount").amount),
+    adjusted: { $or: ["$balance_consume", "$tip", "$driverTip", "$bagFee", "$serviceCharge", "$ignore_money", "$total_use_discount_price"] },
+    discounts: marked("$discounts"),
+    bags: array("$bags", 8, "bag", projectedItems("$$bag", null))
+  };
+  return { projection, sanitize, breakdown };
+}
+
 // order-export-remote.js
-async function remoteOrders(request2, config, validate2, checkpoint, budget) {
+async function remoteOrders(request2, config, validate2, checkpoint, budget, governance) {
   const fs17 = require("fs");
   const crypto2 = require("crypto");
   const stop = (code) => {
@@ -61022,89 +61288,7 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
   const profile = file[config.configProfile];
   const uri = config.uriKey.split(".").reduce((o, field) => o && o[field], profile);
   if (typeof uri !== "string" || !uri || [profile.database, profile.databaseName].some((db) => db !== void 0 && db !== config.database)) stop("EXPORT_DATABASE");
-  function cents(n, max) {
-    if (typeof n !== "number") return null;
-    const value = Math.round(n * 100);
-    return n >= 0 && Math.abs(n * 100 - value) < 1e-6 && value <= max ? value : null;
-  }
-  function sanitize(o, base) {
-    const skip = (unavailable) => ({ ...base, unavailable });
-    if (o.currencyMismatch) return skip("amount");
-    if (o.order_creation_origin !== "OD_WEB" || o.order_origin_program !== "Ordelivery") return skip("origin");
-    if (!["0", "1", "4"].includes(o.type)) return skip("fulfillment");
-    const fulfillment = o.type === "0" ? "delivery" : o.type === "4" ? "park" : "pickup";
-    const online = o.payment_type === "0";
-    if (!online && o.payment_type !== "1" || o.channels !== 1 || !(online ? ["STRIPE", "stripe"] : ["COD", "cod"]).includes(o.channel)) return skip("payment");
-    const empty2 = (list2) => list2 == null || Array.isArray(list2) && list2.length === 0;
-    const bag = Array.isArray(o.bags) && o.bags.length === 1 && o.bags[0];
-    const d = bag && Array.isArray(bag.dishs) && bag.dishs.length === 1 && bag.dishs[0];
-    if (!d || d.dish_type !== (fulfillment === "park" ? "4" : "0") || !empty2(bag.set_meals) || !empty2(bag.temp_dishs) || !empty2(bag.package_meals) || !Number.isSafeInteger(d.num) || d.num < 1 || d.num > 500) return skip("items");
-    if (!empty2(d.condiment) || !empty2(d.discounts) || d.old_price != null || d.is_points_redemption || d.is_return_dish || d.discount_reduced_fees || d.total_condiment_price || o.adjusted || !empty2(o.discounts)) return skip("adjustments");
-    let couponCents = 0;
-    if (!empty2(o.coupons)) {
-      const c = Array.isArray(o.coupons) && o.coupons.length === 1 && o.coupons[0];
-      if (!c || c.coupon_type !== "standard" || c.discount_type !== "1" || !(couponCents = cents(c.discount_value, 1e6))) return skip("adjustments");
-    }
-    const unitCents = cents(d.origin_price, 1e6);
-    const amountCents = cents(o.total_price_with_tax, 1e8);
-    const discountCents = cents(o.total_coupon_price == null ? 0 : o.total_coupon_price, 1e6);
-    if (!unitCents || amountCents === null || discountCents === null) return skip("amount");
-    if (!couponCents && (discountCents || d.reduced_fees)) return skip("adjustments");
-    return {
-      ...base,
-      input: { fulfillment, guest: null, mode: online ? "online" : "offline", lines: 1, quantity: d.num, unitCents, couponCents },
-      expected: { amountCents, discountCents, currency: "EUR", status: o.payment_status }
-    };
-  }
-  const projection = {
-    _id: 1,
-    create_time: 1,
-    status: 1,
-    payment_status: 1,
-    payment_type: 1,
-    type: 1,
-    order_creation_origin: 1,
-    order_origin_program: 1,
-    total_price_with_tax: 1,
-    total_coupon_price: 1,
-    "coupons.discount_type": 1,
-    "coupons.discount_value": 1,
-    "coupons.coupon_type": 1,
-    currencyMismatch: { $not: [{ $in: [{ $ifNull: ["$currency", "EUR"] }, ["EUR", "eur"]] }] },
-    channels: { $cond: [{ $isArray: "$payment_details" }, { $size: "$payment_details" }, 0] },
-    channel: { $arrayElemAt: [{ $ifNull: ["$payment_details.type", []] }, 0] },
-    adjusted: { $or: [
-      "$vip_discount",
-      "$balance_consume",
-      "$tip",
-      "$driverTip",
-      "$service_fee",
-      "$bagFee",
-      "$serviceCharge",
-      "$ignore_money",
-      "$total_use_discount_price",
-      "$total_delivery_fee_with_tax"
-    ] },
-    "discounts._id": 1,
-    "bags.set_meals._id": 1,
-    "bags.temp_dishs._id": 1,
-    "bags.package_meals._id": 1
-  };
-  for (const field of [
-    "dish_type",
-    "num",
-    "origin_price",
-    "old_price",
-    "is_points_redemption",
-    "is_return_dish",
-    "condiment._id",
-    "discounts._id",
-    "discount_reduced_fees",
-    "total_condiment_price",
-    "reduced_fees"
-  ]) {
-    projection["bags.dishs." + field] = 1;
-  }
+  const { projection, sanitize, breakdown } = governance();
   const driver = require(config.driverPath);
   const legacy = !!driver.ObjectID && !driver.MongoServerError;
   const client = new driver.MongoClient(uri, {
@@ -61422,6 +61606,7 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget) {
     await privileges();
     const { policy: ignored, ...header } = request2;
     const result = discover ? { ...header, scope: scope2, stores, candidates } : { ...header, complete: true, scope: scope2, stores, count: rows.length, rows };
+    if (exporting) result.breakdown = breakdown;
     validate2(request2, result);
     requireScope(readPolicy() === original);
     budget();
@@ -61469,7 +61654,7 @@ function authorize(def, mongo) {
   if (!Array.isArray(mongo.allowedDatabases) || !mongo.allowedDatabases.includes(def.database)) fail2("EXPORT_DENIED");
   return normalizeMongoConfig(mongo);
 }
-async function runSource(remote, validate2, runtime2, errors, maximum2, createBudget, policy) {
+async function runSource(remote, validate2, runtime2, errors, maximum2, createBudget, policy, governance) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
   const timer = setTimeout(() => process.exit(1), policy ? policy.watchdogMs : 55e3);
@@ -61506,7 +61691,7 @@ async function runSource(remote, validate2, runtime2, errors, maximum2, createBu
         throw Error("EXPORT_BUDGET");
       }
     }
-    const result = await remote(request2, mongo, validate2, checkpoint, budget.remaining);
+    const result = await remote(request2, mongo, validate2, checkpoint, budget.remaining, governance);
     await checkpoint(0, true);
     const json2 = JSON.stringify(result);
     if (Buffer.byteLength(json2) > maximum2) throw Error("EXPORT_LIMIT");
@@ -61549,7 +61734,7 @@ async function execute(def, request2, config, operation, runSSH2, resources, pol
   try {
     resources.update(taskId, { status: "starting", phase: "waiting_resources" });
     await resources.wait(taskId, signal);
-    const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + ",(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + ");";
+    const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + ",(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," + maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + "," + createOrderGovernance + ");";
     const command = "node --max-old-space-size=160 -e " + quotePosixArgument(source);
     let channel, waiting = false, batches = 0, bytes = 0;
     const chunks = [];

@@ -1,6 +1,45 @@
 import crypto from "node:crypto";
 
 export function createOrderContract(crypto) {
+  function structureOf(s, e, check) {
+    const shape = (v, keys) => v && typeof v === "object" && !Array.isArray(v) &&
+      JSON.stringify(Object.keys(v).sort()) === JSON.stringify(keys.split(" "));
+    const int = (v, max = 100000000) => Number.isSafeInteger(v) && v >= 0 && v <= max;
+    const optional = v => v === null || int(v);
+    let remaining = 128;
+    function sequence(values, min, max, map) {
+      check(Array.isArray(values) && values.length >= min && values.length <= max &&
+        Object.keys(values).length === values.length && (remaining -= values.length) >= 0);
+      return values.map(map);
+    }
+    check(shape(s, "bags channel couponCents deliveryCents fulfillment guest paymentCents serviceCents vipCents") &&
+      s.guest === null && ["pickup", "delivery", "park"].includes(s.fulfillment) &&
+      ["STRIPE", "COD", "VIVA", "PAYPAL", "2PAYNOW"].includes(s.channel) &&
+      optional(s.paymentCents) && int(s.couponCents, 1000000) && int(s.deliveryCents) && int(s.serviceCents) && int(s.vipCents));
+    check(shape(e, "amountCents currency discountCents status") && e.currency === "EUR" &&
+      ["0", "1"].includes(e.status) && int(e.amountCents) && int(e.discountCents) && (s.couponCents || !e.discountCents));
+    function items(lines, allowed, top) {
+      return sequence(lines, 1, 24, d => {
+        check(shape(d, "areas extraTotalCents extras kind lineCents quantity reductionCents unitCents") &&
+          allowed.includes(d.kind) && int(d.quantity, 500) && d.quantity && int(d.unitCents, 1000000) &&
+          optional(d.extraTotalCents) && optional(d.lineCents) && int(d.reductionCents) &&
+          (!d.reductionCents || (top && s.couponCents)));
+        const extras = sequence(d.extras, 0, 12, v => { check(int(v, 1000000)); return v; });
+        const meal = d.kind === "set" || d.kind === "package";
+        const areas = sequence(d.areas, meal ? 1 : 0, meal ? 12 : 0, area => {
+          check(shape(area, "feeCents items") && optional(area.feeCents));
+          return { feeCents: area.feeCents, items: items(area.items, d.kind === "package" ? ["dish", "set"] : ["dish"], false) };
+        });
+        check(!d.extraTotalCents || extras.length || areas.length);
+        return { kind: d.kind, quantity: d.quantity, unitCents: d.unitCents, extras, areas,
+          extraTotalCents: d.extraTotalCents, lineCents: d.lineCents, reductionCents: d.reductionCents };
+      });
+    }
+    const bags = sequence(s.bags, 1, 8, lines => items(lines, s.fulfillment === "park" ? ["park"] : ["dish", "set", "package"], true));
+    return { structure: { fulfillment: s.fulfillment, guest: null, channel: s.channel, paymentCents: s.paymentCents,
+      couponCents: s.couponCents, deliveryCents: s.deliveryCents, serviceCents: s.serviceCents, vipCents: s.vipCents, bags },
+      expected: { amountCents: e.amountCents, discountCents: e.discountCents, currency: "EUR", status: e.status } };
+  }
   return function orderContract(request, result) {
     function check(condition) {
       if (!condition) throw new Error("EXPORT_INVALID");
@@ -23,7 +62,7 @@ export function createOrderContract(crypto) {
         last = pair[0];
       }
     }
-    check(request && request.schema === 4 && Buffer.byteLength(JSON.stringify(request)) <= 98304);
+    check(request && request.schema === (discover ? 4 : 5) && Buffer.byteLength(JSON.stringify(request)) <= 98304);
     if (discover) check(exact(request, "schema type"));
     else {
       check(exact(request, "after batch digest policy schema through type version") &&
@@ -38,7 +77,7 @@ export function createOrderContract(crypto) {
         .update(JSON.stringify([4, request.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
     }
     if (arguments.length === 1) return;
-    check(result && result.schema === 4 && result.type === request.type && hash(result.scope));
+    check(result && result.schema === request.schema && result.type === request.type && hash(result.scope));
     const stats = result.stores;
     check(exact(stats, "currentOnly fallback historyOnly missing orphan paired registered") &&
       Object.values(stats).every(n => number(n, 0, 1024)) && stats.registered <= 512 &&
@@ -51,29 +90,38 @@ export function createOrderContract(crypto) {
       check(result.candidates.length === stats.paired);
       return;
     }
-    check(exact(result, "after batch complete count digest rows schema scope stores through type version") &&
+    const exporting = request.type === "order-scenarios-export";
+    check(exact(result, exporting ? "after batch breakdown complete count digest rows schema scope stores through type version"
+      : "after batch complete count digest rows schema scope stores through type version") &&
       Object.keys(request).every(key => key === "policy" || request[key] === result[key]) && result.complete === true &&
       result.scope === request.policy.scope && stats.paired === request.policy.entries.length &&
       number(result.count, 0, 50000) && Array.isArray(result.rows) && result.rows.length === result.count);
     if (request.type === "order-scenarios-preflight") check(result.count === 0);
-    const tokens = new Set();
+    const tokens = new Set(), totals = { items: 0, payment: 0 };
+    let bytes = 0;
     for (const row of result.rows) {
       check(row && row.success === true && hash(row.token) && !tokens.has(row.token) &&
         number(row.created, request.after + 1, request.through));
       tokens.add(row.token);
+      const size = Buffer.byteLength(JSON.stringify(row));
+      check(size <= 16384 && (bytes += size + 1) <= 24 * 1024 * 1024);
       if (exact(row, "created success token unavailable")) {
-        check(["origin", "fulfillment", "payment", "items", "adjustments", "amount"].includes(row.unavailable));
+        check(["fulfillment", "payment", "items", "adjustments", "amount"].includes(row.unavailable));
+        if (Object.prototype.hasOwnProperty.call(totals, row.unavailable)) totals[row.unavailable]++;
         continue;
       }
-      check(exact(row, "created expected input success token") &&
-        exact(row.input, "couponCents fulfillment guest lines mode quantity unitCents") &&
-        exact(row.expected, "amountCents currency discountCents status"));
-      const i = row.input, e = row.expected;
-      check(i.guest === null && ["pickup", "delivery", "park"].includes(i.fulfillment) &&
-        ["online", "offline"].includes(i.mode) && i.lines === 1 && number(i.quantity, 1, 500) &&
-        number(i.unitCents, 1, 1000000) && number(i.couponCents, 0, 1000000) &&
-        e.currency === "EUR" && ["0", "1"].includes(e.status) &&
-        number(e.amountCents, 0, 100000000) && number(e.discountCents, 0, 1000000));
+      check(exact(row, "created expected structure success token"));
+      structureOf(row.structure, row.expected, check);
+    }
+    if (exporting) {
+      check(exact(result.breakdown, "items payment"));
+      for (const [reason, keys] of Object.entries({
+        items: "bags lines malformed meals quantity type", payment: "missing multiple unsupported",
+      })) {
+        const counts = result.breakdown[reason];
+        check(exact(counts, keys) && Object.values(counts).every(n => number(n, 0, result.count)) &&
+          Object.values(counts).reduce((sum, n) => sum + n, 0) === totals[reason]);
+      }
     }
   };
 }

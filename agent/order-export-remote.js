@@ -1,5 +1,5 @@
 // 该函数整体序列化后在源端执行。只注入固定实现和已验证的配置，禁止引用模块闭包。
-export async function remoteOrders(request, config, validate, checkpoint, budget) {
+export async function remoteOrders(request, config, validate, checkpoint, budget, governance) {
   const fs = require("fs");
   const crypto = require("crypto");
   const stop = code => { throw new Error(code); };
@@ -93,62 +93,7 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
   if (typeof uri !== "string" || !uri || [profile.database, profile.databaseName].some(db =>
       db !== undefined && db !== config.database)) stop("EXPORT_DATABASE");
 
-  function cents(n, max) {
-    if (typeof n !== "number") return null;
-    const value = Math.round(n * 100);
-    return n >= 0 && Math.abs(n * 100 - value) < 1e-6 && value <= max ? value : null;
-  }
-  function sanitize(o, base) {
-    const skip = unavailable => ({ ...base, unavailable });
-    if (o.currencyMismatch) return skip("amount");
-    if (o.order_creation_origin !== "OD_WEB" || o.order_origin_program !== "Ordelivery") return skip("origin");
-    if (!["0", "1", "4"].includes(o.type)) return skip("fulfillment");
-    const fulfillment = o.type === "0" ? "delivery" : o.type === "4" ? "park" : "pickup";
-    const online = o.payment_type === "0";
-    if ((!online && o.payment_type !== "1") || o.channels !== 1 ||
-        !(online ? ["STRIPE", "stripe"] : ["COD", "cod"]).includes(o.channel)) return skip("payment");
-    const empty = list => list == null || (Array.isArray(list) && list.length === 0);
-    const bag = Array.isArray(o.bags) && o.bags.length === 1 && o.bags[0];
-    const d = bag && Array.isArray(bag.dishs) && bag.dishs.length === 1 && bag.dishs[0];
-    if (!d || d.dish_type !== (fulfillment === "park" ? "4" : "0") ||
-        !empty(bag.set_meals) || !empty(bag.temp_dishs) || !empty(bag.package_meals) ||
-        !Number.isSafeInteger(d.num) || d.num < 1 || d.num > 500) return skip("items");
-    if (!empty(d.condiment) || !empty(d.discounts) || d.old_price != null || d.is_points_redemption ||
-        d.is_return_dish || d.discount_reduced_fees || d.total_condiment_price ||
-        o.adjusted || !empty(o.discounts)) return skip("adjustments");
-    let couponCents = 0;
-    if (!empty(o.coupons)) {
-      const c = Array.isArray(o.coupons) && o.coupons.length === 1 && o.coupons[0];
-      if (!c || c.coupon_type !== "standard" || c.discount_type !== "1" ||
-          !(couponCents = cents(c.discount_value, 1000000))) return skip("adjustments");
-    }
-    const unitCents = cents(d.origin_price, 1000000);
-    const amountCents = cents(o.total_price_with_tax, 100000000);
-    const discountCents = cents(o.total_coupon_price == null ? 0 : o.total_coupon_price, 1000000);
-    if (!unitCents || amountCents === null || discountCents === null) return skip("amount");
-    if (!couponCents && (discountCents || d.reduced_fees)) return skip("adjustments");
-    // BE 在游客下单时也会关联顾客，不能从关联关系推断登录状态。
-    return { ...base,
-      input: { fulfillment, guest: null, mode: online ? "online" : "offline", lines: 1, quantity: d.num, unitCents, couponCents },
-      expected: { amountCents, discountCents, currency: "EUR", status: o.payment_status } };
-  }
-
-  // Mongo 只返回必要的数值、枚举、结构标志，支付对象和顾客信息不进入读取游标。
-  const projection = {
-    _id: 1, create_time: 1, status: 1, payment_status: 1, payment_type: 1, type: 1,
-    order_creation_origin: 1, order_origin_program: 1, total_price_with_tax: 1, total_coupon_price: 1,
-    "coupons.discount_type": 1, "coupons.discount_value": 1, "coupons.coupon_type": 1,
-    currencyMismatch: { $not: [{ $in: [{ $ifNull: ["$currency", "EUR"] }, ["EUR", "eur"]] }] },
-    channels: { $cond: [{ $isArray: "$payment_details" }, { $size: "$payment_details" }, 0] },
-    channel: { $arrayElemAt: [{ $ifNull: ["$payment_details.type", []] }, 0] },
-    adjusted: { $or: ["$vip_discount", "$balance_consume", "$tip", "$driverTip", "$service_fee",
-      "$bagFee", "$serviceCharge", "$ignore_money", "$total_use_discount_price", "$total_delivery_fee_with_tax"] },
-    "discounts._id": 1, "bags.set_meals._id": 1, "bags.temp_dishs._id": 1, "bags.package_meals._id": 1,
-  };
-  for (const field of ["dish_type", "num", "origin_price", "old_price", "is_points_redemption", "is_return_dish",
-    "condiment._id", "discounts._id", "discount_reduced_fees", "total_condiment_price", "reduced_fees"]) {
-    projection["bags.dishs." + field] = 1;
-  }
+  const { projection, sanitize, breakdown } = governance();
   const driver = require(config.driverPath);
   const legacy = !!driver.ObjectID && !driver.MongoServerError;
   const client = new driver.MongoClient(uri, {
@@ -462,6 +407,7 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     const { policy: ignored, ...header } = request;
     const result = discover ? { ...header, scope, stores, candidates } :
       { ...header, complete: true, scope, stores, count: rows.length, rows };
+    if (exporting) result.breakdown = breakdown;
     validate(request, result);
     requireScope(readPolicy() === original);
     budget();

@@ -1,4 +1,4 @@
-# 订单场景源端只读导出 v4
+# 订单场景源端只读导出 v5
 
 ## 接入
 
@@ -49,19 +49,25 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 从 RDA 根目录运行 `node agent/order-scenarios-export.mjs`。仅通过标准输入传递单个 UTF-8 JSON 对象，输入后关闭管道。禁止在参数、环境、审计或日志放入配置。CLI 与专用 POST /mongodb/source-export 均限制为 96 KiB，Worker 生成的首个 SSH 输入帧上限为 128 KiB。CLI、Manager、Worker、远端和 OD 必须配套升级，旧协议直接拒绝。源端只运行固定程序，不接收客户端提供的查询、投影、脚本、连接或文件参数。
 
 - 发现输入为 `{"type":"order-scenarios-discover","schema":4}`。返回 type、schema、scope、stores 和 candidates。候选为按引用排序的二元组数组，每项含源端 HMAC 引用和当前 IANA 时区，无法核验记为 null。无订单内容、订单索引或真实门店编号。只能在受控本地界面审阅，禁止转储。当前值不能证明历史时间。
-- 预检和导出分别用 order-scenarios-preflight 和 order-scenarios-export。请求字段严格为 type、schema、batch、after、through、version、digest、policy。batch 为部署组合摘要，时间为 UTC 毫秒，左开右闭，上界不超过当前时刻，最长 31 天。version 为正整数。policy 只含 scope、clock、currency、entries，分别为发现范围、wall-iso/date-utc、EUR 和按引用升序排列的已核准二元组。digest 为 JSON.stringify([4,version,scope,clock,currency,entries]) 的 UTF-8 SHA-256 小写十六进制。摘要只校验完整性。实际授权独立复核。仅允许核实全历史与当前一致的门店。
+- 预检和导出固定 schema 5，拒绝旧版。发现和策略摘要沿用 v4。预检和导出分别用 order-scenarios-preflight 和 order-scenarios-export。请求字段严格为 type、schema、batch、after、through、version、digest、policy。batch 为部署组合摘要，时间为 UTC 毫秒，左开右闭，上界不超过当前时刻，最长 31 天。version 为正整数。policy 只含 scope、clock、currency、entries，分别为发现范围、wall-iso/date-utc、EUR 和按引用升序排列的已核准二元组。digest 为 JSON.stringify([4,version,scope,clock,currency,entries]) 的 UTF-8 SHA-256 小写十六进制。摘要只校验完整性。实际授权独立复核。仅允许核实全历史与当前一致的门店。
 - 成功退出码 0，stdout 只有一个 JSON 对象。预检与导出回显除 policy 外的七个字段，增加 complete=true、count、scope、stores、rows。预检使用拟采窗口，只核验门店、权限、索引和事务，返回空 rows，OD 验证后显示 ready。正式采集重复校验，源端按实时清单、集合身份和当前时区重新计算范围，变更即阻断。
 
 stores 只含在册 registered、成对 paired、仅历史 historyOnly、仅当前 currentOnly、两表皆无 missing、未在册编号 orphan、主键回退表数 fallback。旧响应缺字段拒收。count 必须等于行数，scope 绑定 v3、库、分组、币种、时间解释、逐店时区、在册成对策略、排序后的授权及目标集合 UUID。此前的旧范围、绑定 yennefer 的范围摘要和 v2 水位均不得直接续用，须保留原状态并单独评估迁移。每条记录包含 token、created、success=true。token 使用同一独立密钥计算 HMAC-SHA256，消息为固定域 order:v2:yenneferbak: 加小写 ObjectId，输出 64 位小写十六进制，跨窗口及归档稳定。明文标识不出源端。两种行结构互斥。
 
-- 可核对金额的记录增加 input 和 expected。input 包含 fulfillment（pickup、delivery、park）、guest（固定 null）、mode（online、offline）、lines（1）、quantity（1–500）、unitCents（1–1000000）、couponCents（0–1000000）。expected 包含 amountCents（0–100000000）、discountCents（0–1000000）、currency（EUR）、status（字符串 0、1）。金额均为整数分。
-- 无法安全表达的记录只增加 unavailable，枚举为 origin、fulfillment、payment、items、adjustments 或 amount。计入完整性与频率，禁止生成候选。
+- 可安全表达的记录增加 structure 和 expected。structure 仅含 fulfillment（pickup、delivery、park）、guest（固定 null）、channel、paymentCents、couponCents、deliveryCents、serviceCents、vipCents 和 bags。单一渠道仅限线下 COD、线上 STRIPE、PAYPAL、VIVA、2PAYNOW，兼容小写 cod、stripe。支付明细缺额为 null，零可能是旧版占位。expected 仅含 amountCents、discountCents、currency（EUR）、status（字符串 0、1）。金额为非负整数分，最高 100000000，券面额与单价最高 1000000。
+- bags 最多 8 袋，每袋或区域最多 24 行。行仅含 kind（dish、park、set、package）、quantity（1–500）、unitCents、extras（最多 12 个加料价格）、areas（最多 12 个含 feeCents、items 的区域）、extraTotalCents、lineCents 和 reductionCents。区域费、加料汇总与历史行金额允许 null。包餐区域允许单品和套餐，套餐区域仅允许单品，游玩不混用。节点总数含袋、行、区域及加料最多 128，记录含头最多 16 KiB。禁止截断。
+- 无法安全表达的记录只增加 unavailable，枚举为 fulfillment、payment、items、adjustments 或 amount。计入完整性与频率，禁止生成候选。
+
+正式导出在响应顶层同时返回 breakdown。发现和预检不返回该字段。更新时需配套支持该字段的 OD、CLI、Manager 和 Worker。每个窗口只统计首个阻断原因，含重叠记录。各组只含以下非负整数，分别与对应 unavailable 行数核对。禁止携带原始值，禁止写入单条快照或改变去重语义。
+
+- payment 为 missing（无有效明细数组）、multiple（多笔）、unsupported（渠道或支付方式不符）。
+- items 为 bags（袋格式或数量超限）、meals（非法组合或临时菜）、lines（行数、节点或记录容量超限）、type（类型不符）、quantity（数量异常）、malformed（缺袋或缺菜等结构异常）。
 
 失败退出码 1，stdout 空，stderr 只给固定错误码。
 
 | 错误码 | 处置 |
 |---|---|
-| EXPORT_INVALID / EXPORT_UNAVAILABLE | 核验 v4 契约、CLI、专用路由和两级服务版本 |
+| EXPORT_INVALID / EXPORT_UNAVAILABLE | 核验 v5 契约、CLI、专用路由和两级服务版本 |
 | EXPORT_DENIED / EXPORT_DATABASE | 核验实例、白名单、声明库及连接默认库 |
 | EXPORT_DISCOVERY_DENIED | 请源端管理员单独审核 discovery 元数据许可，保持订单限制 |
 | EXPORT_GRANT_EMPTY | 源端 restaurants 为空数组，不允许预检或导出。管理员按首次迁移步骤审核。本机 scope 无法覆盖。发现仍报此码时检查运行版本 |
@@ -80,7 +86,7 @@ Manager 和 Worker 只审计类型、阶段、成功与否、耗时、数量或�
 
 核对本地 BE master 的 src/constants/status.constant.ts、src/models/order.entity.ts、src/controllers/v3/order-next.controller.ts、src/services/order.service.ts 和 src/constants/tools.constant.ts。按完成状态 4 且未退款或申请退款筛选，即 payment_status 仅 0、1。已确认、已取消、仅付款等不视为完成。BE 的 DT 与 convertDateByTimeZoneName 可能把墙钟写成带 Z 的标准毫秒串。按批准的历史时区用 Intl 计算窗口两侧各扩两天内的逐小时偏移，取最小和最大偏移形成候选墙钟窗口，再逐条按当地日期往返校验，精确裁切到 UTC 左开右闭区间。候选中跳时无解、回拨多解或当前时区不符均拒绝。BSON Date 仅按明确批准的 UTC 瞬时处理。对象标识仅用于排序与去重。当前门店配置不能证明过去的时区，曾换区、来源混写、历史不明或源端时区数据未经核验时不得批准此策略。
 
-仅尝试解释 OD_WEB、Ordelivery。type 0、1、4 分别是配送、自取和到店游玩。payment_type 0、1 是线上、线下，另核对单一支付类型，混合支付不映射。bags.dishs 的 num 和 origin_price 为数量和单价。仅识别单行且商品类型匹配的普通商品或游玩项目。固定金额券取 standard、discount_type 1 和 discount_value，实付取 total_price_with_tax，券优惠取 total_coupon_price。组合、加料、积分、额外费用或其他折扣不推导为普通商品。游客也会被关联顾客，已存订单无法证明创建时登录状态，v4 不提供可试跑身份。
+手动与定时采集统一忽略历史订单来源和所属程序，不投影、不筛选、不导出，测试固定通过 Web 下单。type 0、1、4 分别是配送、自取和到店游玩。payment_type 0、1 是线上、线下，另核对单一支付类型，混合支付不映射。bags.dishs 的 num 和 origin_price 为数量和单价。order-governance.js 在固定执行器内使用有界数组投影，按原袋与区域提取 dishs、set_meals、package_meals、origin_set_meal_areas、origin_package_meal_areas 和 condiment.price。子项原价不重复累加。固定金额券取 standard、discount_type 1 和 discount_value，实付取 total_price_with_tax，券优惠取 total_coupon_price。组合、加料、积分、额外费用或其他折扣不推导为普通商品。游客也会被关联顾客，已存订单无法证明创建时登录状态，v5 不提供可试跑身份。
 
 按顺序选用已有的升序前缀 {status:1,payment_status:1,create_time:1,_id:1}、{create_time:1,_id:1} 或单列 {_id:1}，仅限可见、完整、非稀疏、简单排序的索引。按名称指定 hint，不建索引。时间前缀按原值和主键排序，四列前缀额外先按支付状态排序，主键回退按 _id 排序。所有路径先在快照内核对成功记录时间格式和候选总数。单表最多 20 万条、整批 200 万条，多读一条判定超限。四列前缀按成功记录计，其他路径先限制全表行数再筛选，主键回退取数也先限制再过滤。只在有候选时取数，每页 128 行，最多候选数加一。验证顺序、数量及跨表唯一性。截断、权限不足、审计失败均整批拒收。
 
@@ -99,4 +105,4 @@ OD 在同级 OD-Release-Test 项目根目录以 `--od-release-test` 启动配套
 
 源端在执行时间或所需预留不足时按需续期，每个任务最多 3 次。全程共享同一个截止时间。预留检查可能提前消耗续期。续期用尽后仍不足则返回 `EXPORT_BUDGET`。不重启任务、不重试数据库命令、不延长事务寿命或增加资源配额。Worker 收到有效计数后在审计记录中写入 `budgetExtensions`，范围为 0 至 3。资源不足、单条命令超时等仍可提前失败。更新时同步部署 CLI、Manager 和 Worker，旧版缺少 OD 专用入口时相应操作停止。
 
-在 agent 目录运行 `node --test test/order-export.test.js test/mongodb.test.js test/resource-mongo-integration.test.js test/resources.test.js test/security.test.js`。跨仓验证在 OD-Release-Test 目录运行 `node --test tests/integration/order-rda.test.mjs`。测试仅使用临时本机服务和模拟源端。生产启用另见 OD-Release-Test 的 docs/order-scenes-production.md。
+在 agent 目录运行 `node --test test/order-export.test.js test/od-execution-budget.test.js test/mongodb.test.js test/resource-mongo-integration.test.js test/resources.test.js test/security.test.js`。跨仓验证在 OD-Release-Test 目录运行 `node --test tests/integration/order-rda.test.mjs`。测试仅使用临时本机服务和模拟源端。生产启用另见 OD-Release-Test 的 docs/order-scenes-production.md。

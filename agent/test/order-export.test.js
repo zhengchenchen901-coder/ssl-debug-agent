@@ -9,7 +9,7 @@ import { issueOdTicket, odRoute, odBudgetPolicy } from "../od-execution-budget.j
 import { normalizeMongoQuery } from "../mongodb.js";
 
 const through = Date.UTC(2026, 0, 3);
-const request = { schema: 4, fixture: true, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
+const request = { schema: 5, fixture: true, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
 
 test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边界", async t => {
   const s = await syntheticSource(t);
@@ -26,8 +26,8 @@ test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边�
   assert.equal(s.snapshot, "snapshot");
   const { rows, count } = response.result;
   assert.equal(count, 261);
-  assert.equal(rows[0].input.guest, null);
-  assert.equal(rows[0].input.unitCents, 617);
+  assert.equal(rows[0].structure.guest, null);
+  assert.equal(rows[0].structure.bags[0][0].unitCents, 617);
   assert.equal(rows[0].token, crypto.createHmac("sha256", Buffer.from(s.policy.key, "hex"))
     .update("order:v2:yenneferbak:" + s.current[0]._id.toHexString()).digest("hex"));
   assert.deepEqual(rows.slice(-4).map(r => r.unavailable), ["fulfillment", "payment", "adjustments", "items"]);
@@ -38,6 +38,40 @@ test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边�
   for (const privateValue of [s.policy.key, "synthetic-private", s.current[0]._id.toHexString()]) {
     assert.ok(!s.wire.includes(privateValue) && !audit.includes(privateValue));
   }
+});
+
+test("忽略历史来源，只按窗口细分支付和商品首因，不导出身份线索或商品内容", async t => {
+  const s = await syntheticSource(t);
+  const at = new Date(through);
+  const dish = { dish_type: "0", num: 2, origin_price: 6.17 };
+  const cases = [
+    { order_creation_origin: "OD_APP" }, { order_creation_origin: "synthetic-private" },
+    { order_creation_origin: undefined }, { order_origin_program: "Phone" },
+    { order_creation_origin: "OD_MOP", channels: 0 }, { channels: 2 }, { channel: "PAYPAL" },
+    { bags: [{}, {}] }, { bags: [{ dishs: [dish], package_meals: [{}] }] },
+    { bags: [{ dishs: [dish, dish] }] }, { bags: [{ dishs: [{ ...dish, dish_type: "4" }] }] },
+    { bags: [{ dishs: [{ ...dish, num: "2" }] }] }, { bags: [] },
+    { guest_info: "synthetic-private", belonged_customer: "synthetic-private", is_guest: true },
+    { type: "4", bags: [{ dishs: [{ ...dish, num: 1, dish_type: "4" }] }] },
+  ];
+  s.current = cases.map((fields, i) => ({ ...order(i, at), ...fields }));
+  const response = await s.request(request);
+  assert.equal(response.ok, true, response.error?.code);
+  const { rows, breakdown } = response.result;
+  assert.deepEqual(breakdown, {
+    payment: { missing: 1, multiple: 1, unsupported: 1 },
+    items: { bags: 0, meals: 0, lines: 0, type: 2, quantity: 1, malformed: 2 },
+  });
+  assert.equal(rows.length, cases.length);
+  assert.doesNotMatch(JSON.stringify(s.pipeline), /order_creation_origin|order_origin_program/);
+  for (const row of rows.slice(0, 4)) {
+    assert.deepEqual(row.structure, rows.at(-2).structure);
+    assert.deepEqual(row.expected, rows.at(-2).expected);
+  }
+  for (const row of rows.slice(4, -2).filter((_, i) => i !== 5)) assert.deepEqual(Object.keys(row).sort(), ["created", "success", "token", "unavailable"]);
+  assert.equal(rows[9].structure.bags[0].length, 2);
+  for (const row of rows.slice(-2)) assert.equal(row.structure.guest, null);
+  assert.doesNotMatch(s.wire, /synthetic-private|guest_info|belonged_customer|OD_APP|PAYPAL|dish_type/);
 });
 
 test("请求不得指定目标、查询、脚本或私密字段，通用查询限制不变", async t => {
@@ -558,4 +592,58 @@ test("发现仅返回稳定引用和候选，拒绝旧协议、伪造配置与�
   assert.ok(!s.wire.includes(valid.policy.entries[0][0]));
   s.policy.unrecognized = true;
   assert.equal((await s.request(valid)).error.code, "EXPORT_SCOPE");
+});
+
+test("v5 多袋、包餐嵌套套餐和加料仅保留逐层结构，超限不截断", async t => {
+  const s = await syntheticSource(t);
+  const at = new Date(through);
+  const dish = { dish_type: "0", origin_name: "synthetic-private", num: 2, origin_price: 0,
+    condiment: [{ price: 0.6, name: "synthetic-private" }] };
+  const set = { dish_type: "2", num: 1, origin_price: 3, origin_set_meal_areas: [
+    { origin_additional_fees: 1, dishes: [dish], origin_id: "synthetic-private" }] };
+  const meal = { dish_type: "1", num: 2, origin_price: 10, origin_package_meal_areas: [
+    { set_meals: [set], dishes: [dish] }] };
+  const normal = { dish_type: "0", origin_price: 2, num: 2, reduced_fees: 2, total_price_with_tax: 2 };
+  const cases = [
+    { bags: [{ dishs: [normal, dish] }, { package_meals: [meal] }], service_fee: 1, vip_discount: 0.5,
+      payment_type: "0", channel: "PAYPAL", paymentAmount: 22.5, total_price_with_tax: 22.5,
+      coupons: [{ coupon_type: "standard", discount_type: "1", discount_value: 2, coupon_code: "synthetic-private" }],
+      total_coupon_price: 2 },
+    { bags: Array(9).fill({ dishs: [dish] }) },
+    { bags: [{ dishs: Array(25).fill(dish) }] },
+    { bags: [{ set_meals: [{ ...set, origin_set_meal_areas: [] }] }] },
+    { bags: [{ dishs: [{ ...dish, condiment: [{ price: 1, num: 3 }] }] }] },
+    { bags: [{ dishs: [{ ...dish, num: 1.5 }] }] },
+    { bags: [{ dishs: [{ ...dish, origin_price: 1.235 }] }] },
+    { bags: [{ dishs: [{ ...dish, is_return_dish: true }] }] },
+    { bags: [{ dishs: [{ ...dish, origin_price: undefined }] }] },
+    { bags: Array(6).fill({ dishs: Array(22).fill(dish) }) },
+    { paymentAmount: "synthetic-private" },
+    { coupons: [{ coupon_type: "standard", discount_type: "0", discount_value: 1 }] },
+  ];
+  s.current = cases.map((o, n) => ({ ...order(n, at), ...o }));
+  const reply = await s.request(request);
+  assert.ok(reply.ok, reply.error?.code);
+  const [first, ...others] = reply.result.rows;
+  const { bags } = first.structure;
+  assert.equal(first.structure.paymentCents, 2250);
+  assert.equal(first.structure.couponCents, 200);
+  assert.equal(bags[0][0].reductionCents, 200);
+  assert.equal(bags[0].length, 2);
+  assert.equal(bags[1][0].kind, "package");
+  const nested = bags[1][0].areas[0].items[1];
+  assert.equal(nested.kind, "set");
+  assert.equal(nested.areas[0].items[0].unitCents, 0);
+  assert.deepEqual(nested.areas[0].items[0].extras, [60]);
+  assert.deepEqual(others.map(o => o.unavailable), ["items", "items", "items", "items", "items",
+    "amount", "adjustments", "amount", "items", "amount", "adjustments"]);
+  assert.doesNotMatch(s.wire, /synthetic-private|payment_details|origin_name|coupon_code/);
+  const projection = JSON.stringify(s.pipeline.at(-1).$project);
+  for (const key of ["$$ROOT.total_price_with_tax", "$$bag.package_meals", "$$detail.amount", "$$coupon.discount_value", "$$extra.price"]) {
+    assert.ok(projection.includes(key));
+  }
+  assert.doesNotMatch(projection, /order_creation_origin|order_origin_program|name|address|customer|coupon_code|credential/);
+  assert.equal((await s.request({ ...request, schema: 4 })).error.code, "EXPORT_INVALID");
+  s.tamper = v => v.replace('"extras":[60]', '"extras":[60],"name":"synthetic-private"');
+  assert.equal((await s.request(request)).error.code, "EXPORT_INVALID");
 });

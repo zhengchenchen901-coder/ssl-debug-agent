@@ -7,6 +7,7 @@ import { quotePosixArgument } from "./ssh.js";
 import { REMOTE_RESOURCE_RUNTIME_SOURCE } from "./remote-resource-runtime-source.js";
 import { normalizeMongoConfig } from "./mongodb.js";
 import { createOrderContract, orderContract, exportErrors, safeExportCode } from "./order-export-contract.js";
+import { createOrderGovernance } from "./order-governance.js";
 import { remoteOrders } from "./order-export-remote.js";
 import { consumeOdTicket, createExecutionBudget, odBudgetPolicy, odRoute, odCollectionRoute } from "./od-execution-budget.js";
 
@@ -32,7 +33,7 @@ function authorize(def, mongo) {
 }
 
 // 命令只包含固定代码。请求、只读连接描述和逐批预算经标准输入传递。
-async function runSource(remote, validate, runtime, errors, maximum, createBudget, policy) {
+async function runSource(remote, validate, runtime, errors, maximum, createBudget, policy, governance) {
   const emit = process.stdout.write.bind(process.stdout);
   process.stdout.write = process.stderr.write = () => true;
   const timer = setTimeout(() => process.exit(1), policy ? policy.watchdogMs : 55000);
@@ -67,7 +68,7 @@ async function runSource(remote, validate, runtime, errors, maximum, createBudge
         } else meter.health();
       } catch { throw Error("EXPORT_BUDGET"); }
     }
-    const result = await remote(request, mongo, validate, checkpoint, budget.remaining);
+    const result = await remote(request, mongo, validate, checkpoint, budget.remaining, governance);
     await checkpoint(0, true);
     const json = JSON.stringify(result);
     if (Buffer.byteLength(json) > maximum) throw Error("EXPORT_LIMIT");
@@ -114,7 +115,7 @@ async function execute(def, request, config, operation, runSSH, resources, polic
     await resources.wait(taskId, signal);
     const source = REMOTE_RESOURCE_RUNTIME_SOURCE + "\n(" + runSource + ")(" + def.remote + "," +
       "(" + createOrderContract + ")(require('crypto')),createRemoteResourceRuntime," + JSON.stringify(Object.keys(exportErrors)) + "," +
-      maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + ");";
+      maximum + "," + createExecutionBudget + "," + JSON.stringify(policy) + "," + createOrderGovernance + ");";
     const command = "node --max-old-space-size=160 -e " + quotePosixArgument(source);
     let channel, waiting = false, batches = 0, bytes = 0;
     const chunks = [];
