@@ -59127,27 +59127,46 @@ function createOrderContract(crypto2) {
         last = pair[0];
       }
     }
+    const dynamic = discover ? request2.mode === "blacklist" : request2?.policy?.mode === "blacklist";
+    const refs = (values) => Array.isArray(values) && values.length <= 512 && values.every((v, i) => hash(v) && (!i || v > values[i - 1]));
     check(request2 && request2.schema === (discover ? 4 : 5) && Buffer.byteLength(JSON.stringify(request2)) <= 98304);
-    if (discover) check(exact(request2, "schema type"));
+    if (discover && dynamic) {
+      check(exact(request2, "mode previous schema scope type") && (hash(request2.scope) || request2.scope === null) && (request2.previous === null || request2.scope && refs(request2.previous) && request2.previous.length));
+    } else if (discover) check(exact(request2, "schema type"));
     else {
       check(exact(request2, "after batch digest policy schema through type version") && ["order-scenarios-export", "order-scenarios-preflight"].includes(request2.type) && hash(request2.batch) && number(request2.after, 1, Date.now()) && number(request2.through, request2.after + 1, Math.min(Date.now(), request2.after + 31 * 864e5)) && number(request2.version, 1, Number.MAX_SAFE_INTEGER));
       const p = request2.policy;
-      check(exact(p, "clock currency entries scope") && p.clock === "wall-iso/date-utc" && p.currency === "EUR" && hash(p.scope));
-      entries(p.entries, false);
-      check(p.entries.length && request2.digest === crypto2.createHash("sha256").update(JSON.stringify([4, request2.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
+      check(p && p.clock === "wall-iso/date-utc" && p.currency === "EUR");
+      if (dynamic) {
+        check(exact(p, "clock currency entries excluded mode scope") && refs(p.excluded) && hash(p.scope) && refs(p.entries));
+        check(request2.digest === crypto2.createHash("sha256").update(JSON.stringify([
+          "blacklist:v1",
+          request2.version,
+          p.scope,
+          p.clock,
+          p.currency,
+          p.excluded
+        ])).digest("hex"));
+      } else {
+        check(exact(p, "clock currency entries scope") && hash(p.scope));
+        entries(p.entries, false);
+        check(p.entries.length && request2.digest === crypto2.createHash("sha256").update(JSON.stringify([4, request2.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
+      }
     }
     if (arguments.length === 1) return;
     check(result && result.schema === request2.schema && result.type === request2.type && hash(result.scope));
     const stats = result.stores;
-    check(exact(stats, "currentOnly fallback historyOnly missing orphan paired registered") && Object.values(stats).every((n) => number(n, 0, 1024)) && stats.registered <= 512 && stats.paired + stats.historyOnly + stats.currentOnly + stats.missing === stats.registered && stats.fallback <= 2 * stats.paired);
+    const filtered = dynamic && !discover;
+    check(exact(stats, filtered ? "currentOnly excluded fallback historyOnly missing orphan paired registered" : "currentOnly fallback historyOnly missing orphan paired registered") && Object.values(stats).every((n) => number(n, 0, 1024)) && stats.registered <= 512 && stats.paired + stats.historyOnly + stats.currentOnly + stats.missing === stats.registered && (!filtered || stats.excluded <= request2.policy.excluded.length) && stats.fallback <= 2 * (stats.paired - (filtered ? stats.excluded : 0)));
     if (discover) {
       check(exact(result, "candidates schema scope stores type") && !stats.fallback);
+      if (dynamic && request2.scope && !request2.previous) check(request2.scope === result.scope);
       entries(result.candidates, true);
       check(result.candidates.length === stats.paired);
       return;
     }
     const exporting = request2.type === "order-scenarios-export";
-    check(exact(result, exporting ? "after batch breakdown complete count digest rows schema scope stores through type version" : "after batch complete count digest rows schema scope stores through type version") && Object.keys(request2).every((key) => key === "policy" || request2[key] === result[key]) && result.complete === true && result.scope === request2.policy.scope && stats.paired === request2.policy.entries.length && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
+    check(exact(result, exporting ? "after batch breakdown complete count digest rows schema scope stores through type version" : "after batch complete count digest rows schema scope stores through type version") && Object.keys(request2).every((key) => key === "policy" || request2[key] === result[key]) && result.complete === true && result.scope === request2.policy.scope && stats.paired === request2.policy.entries.length && (!dynamic || stats.paired !== stats.excluded || result.count === 0) && number(result.count, 0, 5e4) && Array.isArray(result.rows) && result.rows.length === result.count);
     if (request2.type === "order-scenarios-preflight") check(result.count === 0);
     const tokens = /* @__PURE__ */ new Set(), totals = { items: 0, payment: 0 };
     let bytes = 0;
@@ -59464,10 +59483,13 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget, gov
   const list = policy.restaurants;
   const reviewed = list && typeof list === "object" && !Array.isArray(list) && Object.keys(list).length === 1 && typeof list.reviewedScope === "string" && /^[a-f0-9]{64}$/.test(list.reviewedScope);
   const empty = Array.isArray(list) && list.length === 0;
+  const dynamic = list && list.mode === "blacklist" && Object.keys(list).length === 1;
   if (config.database !== database || policy.database !== void 0 && policy.database !== database) stop("EXPORT_DATABASE");
-  requireScope((policy.profile === void 0 || policy.profile === config.configProfile) && (policy.currency === void 0 || policy.currency === "EUR") && [policy.absent, policy.retired].every((list2) => list2 === void 0 || validIds(list2) && !list2.length) && (policy.discovery === void 0 || typeof policy.discovery === "boolean") && (list === void 0 || validIds(list) || reviewed));
+  requireScope((policy.profile === void 0 || policy.profile === config.configProfile) && (policy.currency === void 0 || policy.currency === "EUR") && [policy.absent, policy.retired].every((list2) => list2 === void 0 || validIds(list2) && !list2.length) && (policy.discovery === void 0 || typeof policy.discovery === "boolean") && (list === void 0 || validIds(list) || reviewed || dynamic));
   if (discover && policy.discovery !== true) stop("EXPORT_DISCOVERY_DENIED");
   if (!discover && empty) stop("EXPORT_GRANT_EMPTY");
+  if (Boolean(dynamic) !== ((discover ? request2 : request2.policy).mode === "blacklist")) stop("EXPORT_SCOPE");
+  if (dynamic && (config.grant !== null || policy.historicalZones !== void 0)) stop("EXPORT_SCOPE");
   if (policy.clock !== void 0 && policy.clock !== "wall-iso/date-utc") stop("EXPORT_CLOCK");
   const names = /* @__PURE__ */ new Map(), targets = /* @__PURE__ */ new Set(["Restaurant"]);
   const zones = /* @__PURE__ */ Object.create(null);
@@ -59673,9 +59695,12 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget, gov
     const history = policy.historicalZones;
     const legacy2 = empty && history && typeof history === "object" && !Array.isArray(history) && !Object.keys(history).length ? void 0 : history;
     if (legacy2 !== void 0 && (!legacy2 || typeof legacy2 !== "object" || Array.isArray(legacy2) || Object.keys(legacy2).length !== ids.length)) stop("EXPORT_CLOCK");
-    const candidates = [], approved = new Map(discover ? [] : request2.policy.entries);
+    const candidates = [], approved = new Map(discover || dynamic ? [] : request2.policy.entries);
+    const excluded = new Set(!discover && dynamic ? request2.policy.excluded : []);
+    if (!discover && dynamic) stores.excluded = 0;
+    const refOf = (id) => mac("restaurant:v4:" + database + ":" + id);
     for (const id of ids) {
-      const ref = mac("restaurant:v4:" + database + ":" + id);
+      const ref = refOf(id);
       let zone = current.get(id);
       try {
         if (typeof zone !== "string" || zone.length > 64 || !/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z_+-]+)+)$/.test(zone)) throw Error();
@@ -59687,8 +59712,12 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget, gov
       zones[id] = zone;
       if (legacy2 && (!zone || legacy2[id] !== zone)) stop("EXPORT_CLOCK");
       if (!discover) {
-        requireScope(approved.has(ref));
-        if (!zone || approved.get(ref) !== zone) stop("EXPORT_CLOCK");
+        if (dynamic && excluded.has(crypto2.createHash("sha256").update(JSON.stringify(["order-exclude:v1", id])).digest("hex"))) {
+          stores.excluded++;
+          continue;
+        }
+        if (!dynamic) requireScope(approved.has(ref));
+        if (!zone || !dynamic && approved.get(ref) !== zone) stop("EXPORT_CLOCK");
         if (!clocks.has(zone)) {
           try {
             clocks.set(zone, makeClock(zone));
@@ -59704,19 +59733,32 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget, gov
       }
     }
     candidates.sort(([a], [b]) => a < b ? -1 : 1);
-    const scope2 = mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
+    const legacyScope = (selected) => mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
       config.configProfile,
       "wall-iso/date-utc",
       "EUR",
-      ids.map((id) => [id, zones[id]]),
-      [...targets].map((name2) => [name2, before.found.get(name2)])
+      selected.map((id) => [id, zones[id]]),
+      ["Restaurant", ...selected.flatMap((id) => ["Res_" + id + "_Order", "Res_" + id + "_History_Order"])].map((name2) => [name2, before.found.get(name2)])
     ]));
+    const scope2 = dynamic ? mac("scope:v4:blacklist:" + database + ":" + JSON.stringify([
+      config.configProfile,
+      "wall-iso/date-utc",
+      "EUR",
+      before.found.get("Restaurant")
+    ])) : legacyScope(ids);
     if (reviewed) requireScope(list.reviewedScope === crypto2.createHash("sha256").update(JSON.stringify(["order-review:v4", scope2])).digest("hex"));
     if (discover) {
+      if (dynamic && request2.previous) {
+        const refs = new Set(request2.previous);
+        const originalIds = ids.filter((id) => refs.has(refOf(id)));
+        requireScope(originalIds.length === refs.size && legacyScope(originalIds) === request2.scope);
+      } else if (dynamic && request2.scope) requireScope(request2.scope === scope2);
       targets.clear();
       targets.add("Restaurant");
     } else {
-      requireScope(approved.size === ids.length && request2.policy.scope === scope2);
+      if (dynamic) {
+        requireScope(request2.policy.scope === scope2 && request2.policy.entries.length === candidates.length && candidates.every(([ref], i) => ref === request2.policy.entries[i]));
+      } else requireScope(approved.size === ids.length && request2.policy.scope === scope2);
       if (config.grant !== null && config.grant !== scope2) stop("EXPORT_SCOPE");
       if (policy.restaurants === void 0 && config.grant !== scope2) stop("EXPORT_GRANT");
       requireScope(readPolicy() === original);
@@ -59829,7 +59871,7 @@ async function remoteOrders(request2, config, validate2, checkpoint, budget, gov
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
     const { policy: ignored, ...header } = request2;
-    const result = discover ? { ...header, scope: scope2, stores, candidates } : { ...header, complete: true, scope: scope2, stores, count: rows.length, rows };
+    const result = discover ? { type: request2.type, schema: request2.schema, scope: scope2, stores, candidates } : { ...header, complete: true, scope: scope2, stores, count: rows.length, rows };
     if (exporting) result.breakdown = breakdown;
     validate2(request2, result);
     requireScope(readPolicy() === original);

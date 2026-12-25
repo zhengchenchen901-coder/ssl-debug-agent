@@ -62,8 +62,14 @@ export function createOrderContract(crypto) {
         last = pair[0];
       }
     }
+    const dynamic = discover ? request.mode === "blacklist" : request?.policy?.mode === "blacklist";
+    const refs = values => Array.isArray(values) && values.length <= 512 &&
+      values.every((v, i) => hash(v) && (!i || v > values[i - 1]));
     check(request && request.schema === (discover ? 4 : 5) && Buffer.byteLength(JSON.stringify(request)) <= 98304);
-    if (discover) check(exact(request, "schema type"));
+    if (discover && dynamic) {
+      check(exact(request, "mode previous schema scope type") && (hash(request.scope) || request.scope === null) &&
+        (request.previous === null || (request.scope && refs(request.previous) && request.previous.length)));
+    } else if (discover) check(exact(request, "schema type"));
     else {
       check(exact(request, "after batch digest policy schema through type version") &&
         ["order-scenarios-export", "order-scenarios-preflight"].includes(request.type) &&
@@ -71,21 +77,32 @@ export function createOrderContract(crypto) {
         number(request.through, request.after + 1, Math.min(Date.now(), request.after + 31 * 86400000)) &&
         number(request.version, 1, Number.MAX_SAFE_INTEGER));
       const p = request.policy;
-      check(exact(p, "clock currency entries scope") && p.clock === "wall-iso/date-utc" && p.currency === "EUR" && hash(p.scope));
-      entries(p.entries, false);
-      check(p.entries.length && request.digest === crypto.createHash("sha256")
-        .update(JSON.stringify([4, request.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
+      check(p && p.clock === "wall-iso/date-utc" && p.currency === "EUR");
+      if (dynamic) {
+        check(exact(p, "clock currency entries excluded mode scope") && refs(p.excluded) && hash(p.scope) && refs(p.entries));
+        check(request.digest === crypto.createHash("sha256").update(JSON.stringify([
+          "blacklist:v1", request.version, p.scope, p.clock, p.currency, p.excluded])).digest("hex"));
+      } else {
+        check(exact(p, "clock currency entries scope") && hash(p.scope));
+        entries(p.entries, false);
+        check(p.entries.length && request.digest === crypto.createHash("sha256")
+          .update(JSON.stringify([4, request.version, p.scope, p.clock, p.currency, p.entries])).digest("hex"));
+      }
     }
     if (arguments.length === 1) return;
     check(result && result.schema === request.schema && result.type === request.type && hash(result.scope));
     const stats = result.stores;
-    check(exact(stats, "currentOnly fallback historyOnly missing orphan paired registered") &&
+    const filtered = dynamic && !discover;
+    check(exact(stats, filtered ? "currentOnly excluded fallback historyOnly missing orphan paired registered" :
+      "currentOnly fallback historyOnly missing orphan paired registered") &&
       Object.values(stats).every(n => number(n, 0, 1024)) && stats.registered <= 512 &&
       stats.paired + stats.historyOnly + stats.currentOnly + stats.missing === stats.registered &&
-      stats.fallback <= 2 * stats.paired);
+      (!filtered || stats.excluded <= request.policy.excluded.length) &&
+      stats.fallback <= 2 * (stats.paired - (filtered ? stats.excluded : 0)));
 
     if (discover) {
       check(exact(result, "candidates schema scope stores type") && !stats.fallback);
+      if (dynamic && request.scope && !request.previous) check(request.scope === result.scope);
       entries(result.candidates, true);
       check(result.candidates.length === stats.paired);
       return;
@@ -95,6 +112,7 @@ export function createOrderContract(crypto) {
       : "after batch complete count digest rows schema scope stores through type version") &&
       Object.keys(request).every(key => key === "policy" || request[key] === result[key]) && result.complete === true &&
       result.scope === request.policy.scope && stats.paired === request.policy.entries.length &&
+      (!dynamic || stats.paired !== stats.excluded || result.count === 0) &&
       number(result.count, 0, 50000) && Array.isArray(result.rows) && result.rows.length === result.count);
     if (request.type === "order-scenarios-preflight") check(result.count === 0);
     const tokens = new Set(), totals = { items: 0, payment: 0 };

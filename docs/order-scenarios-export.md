@@ -14,7 +14,7 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 | profile | 与已批准的 RDA 自动 MongoDB 配置分组完全一致 |
 | database | 固定 yenneferbak |
 | discovery | 仅布尔 true 允许专用元数据发现。缺失或 false 关闭发现，不改变订单许可 |
-| restaurants | 空数组明确拒绝订单。非空编号数组为原许可，1–512 项，五位或八位大写字母数字，不能重复。新模式只接受一个字段 reviewedScope 的对象，值为审核范围的 64 位小写十六进制指纹 |
+| restaurants | 空数组明确拒绝订单。非空编号数组为原许可，1–512 项，五位或八位大写字母数字，不能重复。逐店审核可用只有 reviewedScope 字段的对象。黑名单模式使用只有 mode 字段且值为 blacklist 的对象 |
 | absent | 保留字段，必须为空数组 |
 | retired | 保留字段，必须为空数组 |
 | clock | 固定 `wall-iso/date-utc`，仅接受已确认的墙钟字符串与 UTC BSON Date 语义 |
@@ -24,6 +24,14 @@ CLI 按插件的 resolveDataDir 规则查本机状态和受保护的鉴权文件
 密钥必填。其他字段只要存在就作为独立限制，缺项不从请求补写，不接受未知字段、冲突或旧例外。已有非空 restaurants 必须精确匹配，空清单不授权订单。重复字段拒绝，严禁删除旧字段绕过限制。旧文件中的时区、时钟、分组、数据库或授权与实际情况不符时继续阻断，由负责人单独审核。
 
 没有 restaurants 时，仅持有密钥不能授权订单读取。经授权发现后，RDA 管理员独立核查范围、来源、身份和门店，才可在本机 default Worker 实例目录（与 .runtime 同级）的受控文件 `order-scenarios.scope` 中绑定发现结果的 scope。仅允许 64 位小写十六进制和可选换行，普通单链接文件，限制写入权限。此文件如存在也会约束已有门店许可。Worker 每次从固定位置读取，单独通过 SSH 标准输入交给源端，OD 无接口设置它。缺少必要授权返回 EXPORT_GRANT，绑定冲突返回 EXPORT_SCOPE。此授权不得随发现或业务批准自动签发。不向远端写入配置。
+
+## 黑名单模式
+
+先升级 CLI、Manager、Worker 和 OD。由源端配置管理员核对当前授权，在原配置中单独将 `restaurants` 切换为 `{"mode":"blacklist"}` 并启用 `discovery`。保留现有密钥、配置分组、数据库、EUR 和时间语义。此模式使用在册餐厅的当前 IANA 时区解释墙钟时间，源端应确认所采窗口适用。历史时区表或 Worker 固定绑定存在时拒绝混用，须由原管理方独立审核迁移。旧空清单、逐店许可和缺省配置不会自动切换，客户端请求不能授予此权限。
+
+OD 在「采集策略」启用黑名单。发现使用 schema 4，附加 `mode: "blacklist"`、`scope` 和 `previous`。全新策略后两项为 null。首次迁移按 previous 中原引用定位旧子集，重建 v3 摘要并核验原 scope，原门店缺失、时区或 UUID 改变时拒绝。后续 previous 为 null，校验新 scope。黑名单来源绑定使用独立域，包含数据库、分组、时间口径、币种和 Restaurant 集合 UUID，由原密钥计算。每批仍复查集合身份和快照内的门店，不在批次之间绑定固定的门店集合。
+
+预检和采集使用 schema 5。策略含 mode、clock、currency、scope、entries 和 excluded。每批重新发现的全部成对门店引用按序放入 entries，源端逐项核对。excluded 为客户端配置编号的固定域摘要列表。策略摘要绑定版本、来源、时间口径、币种和排除项。源端按编号摘要过滤后才构建查询目标和检查订单索引。stores 额外返回 excluded 表示成对门店中的命中数，实际纳入数为 paired 减 excluded。空黑名单允许所有符合条件的门店，新增餐厅无需逐店授权。旧订单令牌域、去重和字段脱敏规则不变。以下授权说明适用于旧版逐店模式。
 
 ## 首次发现和空清单迁移
 

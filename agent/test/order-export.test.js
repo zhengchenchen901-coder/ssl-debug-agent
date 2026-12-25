@@ -11,6 +11,55 @@ import { normalizeMongoQuery } from "../mongodb.js";
 const through = Date.UTC(2026, 0, 3);
 const request = { schema: 5, fixture: true, type: "order-scenarios-export", batch: "a".repeat(64), after: through - 1000, through };
 
+test("黑名单同源迁移、自动纳入、移除与源端过滤，旧授权不能由请求覆盖", async t => {
+  const s = await syntheticSource(t);
+  const { fixture, ...header } = request;
+  const old = s.approved(header);
+  const discover = { type: "order-scenarios-discover", schema: 4, mode: "blacklist",
+    scope: old.policy.scope, previous: old.policy.entries.map(([ref]) => ref) };
+  assert.equal((await s.request(discover)).error.code, "EXPORT_SCOPE");
+  s.policy.restaurants = { mode: "blacklist" };
+  delete s.policy.historicalZones;
+  s.stores.push({ string_id: "NEW01", time_zone: "UTC" });
+  s.names.push("Res_NEW01_Order", "Res_NEW01_History_Order");
+  s.current = [order(1, new Date(through))];
+  s.byName.Res_NEW01_Order = [order(2, new Date(through))];
+  assert.equal((await s.request({ ...discover, scope: "b".repeat(64) })).error.code, "EXPORT_SCOPE");
+  const first = await s.request(discover);
+  assert.equal(first.ok, true, first.error?.code);
+  const { scope } = first.result;
+  const hash = data => crypto.createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  function body(found, codes) {
+    const excluded = codes.map(id => hash(["order-exclude:v1", id])).sort();
+    const clock = "wall-iso/date-utc", currency = "EUR";
+    return { ...header, version: 2, policy: { mode: "blacklist", clock, currency, scope,
+      excluded, entries: found.candidates.map(([ref]) => ref) },
+      digest: hash(["blacklist:v1", 2, scope, clock, currency, excluded]) };
+  }
+  const blocked = body(first.result, ["EXAMPLE1", "LATER"]);
+  const result = await s.request(blocked);
+  assert.equal(result.result?.count, 1, result.error?.code);
+  assert.equal(result.result.stores.excluded, 1);
+  assert.deepEqual(s.indexReads, ["Res_NEW01_Order", "Res_NEW01_History_Order"]);
+  assert.ok(!s.opened.includes("Res_EXAMPLE1_Order"));
+  const all = await s.request(body(first.result, []));
+  assert.equal(all.result.count, 2);
+  assert.equal(all.result.rows[1].token, result.result.rows[0].token);
+  s.stores.push({ string_id: "LATER", time_zone: null });
+  s.names.push("Res_LATER_Order", "Res_LATER_History_Order");
+  const refreshed = await s.request({ ...discover, scope, previous: null });
+  assert.equal(refreshed.result.scope, scope);
+  assert.equal(refreshed.result.stores.paired, 3);
+  assert.equal((await s.request(blocked)).error.code, "EXPORT_SCOPE");
+  const probe = { ...body(refreshed.result, ["LATER"]), type: "order-scenarios-preflight" };
+  assert.equal((await s.request(probe)).result.stores.excluded, 1);
+  assert.ok(!s.opened.includes("Res_LATER_Order"));
+  assert.equal((await s.request(body(refreshed.result, []))).error.code, "EXPORT_CLOCK");
+  assert.equal((await s.request({ ...probe, digest: "a".repeat(64) })).error.code, "EXPORT_INVALID");
+  s.policy.restaurants = [];
+  assert.equal((await s.request(probe)).error.code, "EXPORT_GRANT_EMPTY");
+});
+
 test("源端快照、同毫秒跨页、历史集合、成功口径与脱敏边界", async t => {
   const s = await syntheticSource(t);
   const at = new Date(through);

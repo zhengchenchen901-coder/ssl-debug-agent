@@ -46,14 +46,18 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
   const reviewed = list && typeof list === "object" && !Array.isArray(list) &&
     Object.keys(list).length === 1 && typeof list.reviewedScope === "string" && /^[a-f0-9]{64}$/.test(list.reviewedScope);
   const empty = Array.isArray(list) && list.length === 0;
+  const dynamic = list && list.mode === "blacklist" && Object.keys(list).length === 1;
   if (config.database !== database || (policy.database !== undefined && policy.database !== database)) stop("EXPORT_DATABASE");
   requireScope((policy.profile === undefined || policy.profile === config.configProfile) &&
     (policy.currency === undefined || policy.currency === "EUR") &&
     [policy.absent, policy.retired].every(list => list === undefined || (validIds(list) && !list.length)) &&
     (policy.discovery === undefined || typeof policy.discovery === "boolean") &&
-    (list === undefined || validIds(list) || reviewed));
+    (list === undefined || validIds(list) || reviewed || dynamic));
   if (discover && policy.discovery !== true) stop("EXPORT_DISCOVERY_DENIED");
   if (!discover && empty) stop("EXPORT_GRANT_EMPTY");
+  // 旧的明确拒绝、逐店许可和本机绑定不能由客户端覆盖。
+  if (Boolean(dynamic) !== ((discover ? request : request.policy).mode === "blacklist")) stop("EXPORT_SCOPE");
+  if (dynamic && (config.grant !== null || policy.historicalZones !== undefined)) stop("EXPORT_SCOPE");
   if (policy.clock !== undefined && policy.clock !== "wall-iso/date-utc") stop("EXPORT_CLOCK");
   const names = new Map(), targets = new Set(["Restaurant"]);
   const zones = Object.create(null);
@@ -257,9 +261,12 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     if (legacy !== undefined && (!legacy || typeof legacy !== "object" || Array.isArray(legacy) ||
         Object.keys(legacy).length !== ids.length)) stop("EXPORT_CLOCK");
 
-    const candidates = [], approved = new Map(discover ? [] : request.policy.entries);
+    const candidates = [], approved = new Map(discover || dynamic ? [] : request.policy.entries);
+    const excluded = new Set(!discover && dynamic ? request.policy.excluded : []);
+    if (!discover && dynamic) stores.excluded = 0;
+    const refOf = id => mac("restaurant:v4:" + database + ":" + id);
     for (const id of ids) {
-      const ref = mac("restaurant:v4:" + database + ":" + id);
+      const ref = refOf(id);
       let zone = current.get(id);
       try {
         if (typeof zone !== "string" || zone.length > 64 || !/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z_+-]+)+)$/.test(zone)) throw Error();
@@ -269,8 +276,14 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
       zones[id] = zone;
       if (legacy && (!zone || legacy[id] !== zone)) stop("EXPORT_CLOCK");
       if (!discover) {
-        requireScope(approved.has(ref));
-        if (!zone || approved.get(ref) !== zone) stop("EXPORT_CLOCK");
+        // 在构建订单表、权限和索引读取清单前过滤，未命中编号可提前配置。
+        if (dynamic && excluded.has(crypto.createHash("sha256")
+          .update(JSON.stringify(["order-exclude:v1", id])).digest("hex"))) {
+          stores.excluded++;
+          continue;
+        }
+        if (!dynamic) requireScope(approved.has(ref));
+        if (!zone || (!dynamic && approved.get(ref) !== zone)) stop("EXPORT_CLOCK");
         if (!clocks.has(zone)) {
           try { clocks.set(zone, makeClock(zone)); } catch { stop("EXPORT_CLOCK"); }
         }
@@ -283,16 +296,28 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     }
     candidates.sort(([a], [b]) => a < b ? -1 : 1);
     // 保持既有范围与去重域。发现只读取元数据和门店投影，不查订单索引或内容。
-    const scope = mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
-      config.configProfile, "wall-iso/date-utc", "EUR", ids.map(id => [id, zones[id]]),
-      [...targets].map(name => [name, before.found.get(name)])]));
+    const legacyScope = selected => mac("scope:v3:registered-pairs:" + database + ":" + JSON.stringify([
+      config.configProfile, "wall-iso/date-utc", "EUR", selected.map(id => [id, zones[id]]),
+      ["Restaurant", ...selected.flatMap(id => ["Res_" + id + "_Order", "Res_" + id + "_History_Order"])]
+        .map(name => [name, before.found.get(name)])]));
+    // 来源身份与名单分离。订单令牌保持原域，名单增减不改变水位绑定。
+    const scope = dynamic ? mac("scope:v4:blacklist:" + database + ":" + JSON.stringify([
+      config.configProfile, "wall-iso/date-utc", "EUR", before.found.get("Restaurant")])) : legacyScope(ids);
     if (reviewed) requireScope(list.reviewedScope === crypto.createHash("sha256")
       .update(JSON.stringify(["order-review:v4", scope])).digest("hex"));
     if (discover) {
+      if (dynamic && request.previous) {
+        const refs = new Set(request.previous);
+        const originalIds = ids.filter(id => refs.has(refOf(id)));
+        requireScope(originalIds.length === refs.size && legacyScope(originalIds) === request.scope);
+      } else if (dynamic && request.scope) requireScope(request.scope === scope);
       targets.clear();
       targets.add("Restaurant");
     } else {
-      requireScope(approved.size === ids.length && request.policy.scope === scope);
+      if (dynamic) {
+        requireScope(request.policy.scope === scope && request.policy.entries.length === candidates.length &&
+          candidates.every(([ref], i) => ref === request.policy.entries[i]));
+      } else requireScope(approved.size === ids.length && request.policy.scope === scope);
       // 密钥只用于脱敏。没有独立源端门店许可时，必须有 Worker 管理员绑定的范围。
       if (config.grant !== null && config.grant !== scope) stop("EXPORT_SCOPE");
       if (policy.restaurants === undefined && config.grant !== scope) stop("EXPORT_GRANT");
@@ -405,7 +430,7 @@ export async function remoteOrders(request, config, validate, checkpoint, budget
     requireScope(before.signature === (await inventory()).signature);
     await privileges();
     const { policy: ignored, ...header } = request;
-    const result = discover ? { ...header, scope, stores, candidates } :
+    const result = discover ? { type: request.type, schema: request.schema, scope, stores, candidates } :
       { ...header, complete: true, scope, stores, count: rows.length, rows };
     if (exporting) result.breakdown = breakdown;
     validate(request, result);
